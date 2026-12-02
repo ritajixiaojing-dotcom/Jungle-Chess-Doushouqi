@@ -39,6 +39,7 @@ fun JungleVictoryDialog(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 val isPlayerWin = winner == PlayerColor.BLUE
+                val isPositiveVictory = !isVsAI || isPlayerWin
                 val title = if (isVsAI) {
                     if (isPlayerWin) lang.victoryTitle else lang.defeatTitle
                 } else {
@@ -46,7 +47,7 @@ fun JungleVictoryDialog(
                 }
 
                 Text(
-                    text = if (isPlayerWin) "🏆" else "💔",
+                    text = if (isPositiveVictory) "🏆" else "💔",
                     fontSize = 48.sp
                 )
 
@@ -54,7 +55,7 @@ fun JungleVictoryDialog(
                     text = title,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Black,
-                    color = if (isPlayerWin) Color(0xFF2E7D32) else Color(0xFFD32F2F),
+                    color = if (isPositiveVictory) Color(0xFF2E7D32) else Color(0xFFD32F2F),
                     textAlign = TextAlign.Center
                 )
 

@@ -11,6 +11,10 @@ import android.util.Log
 import com.ritastudio.junglechess.R
 
 class JungleSoundManager private constructor(private val context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences("jungle_chess_prefs", Context.MODE_PRIVATE)
+    var isMuted: Boolean = prefs.getBoolean(KEY_SOUND_MUTED, false)
+        private set
+
     private val soundPool: SoundPool
     private var moveSoundId: Int = 0
     private var captureSoundId: Int = 0
@@ -56,37 +60,49 @@ class JungleSoundManager private constructor(private val context: Context) {
         }
     }
 
+    fun setMuted(muted: Boolean) {
+        isMuted = muted
+        prefs.edit().putBoolean(KEY_SOUND_MUTED, muted).apply()
+    }
+
     fun playMove() {
+        if (isMuted) return
         if (moveSoundId != 0) soundPool.play(moveSoundId, 0.9f, 0.9f, 1, 0, 1.0f)
         vibrate(30)
     }
 
     fun playCapture() {
+        if (isMuted) return
         if (captureSoundId != 0) soundPool.play(captureSoundId, 1.0f, 1.0f, 1, 0, 1.0f)
         vibrate(60)
     }
 
     fun playSelect() {
+        if (isMuted) return
         if (selectSoundId != 0) soundPool.play(selectSoundId, 0.6f, 0.6f, 1, 0, 1.0f)
         vibrate(15)
     }
 
     fun playJump() {
+        if (isMuted) return
         if (jumpSoundId != 0) soundPool.play(jumpSoundId, 1.0f, 1.0f, 1, 0, 1.0f)
         vibrate(50)
     }
 
     fun playUndo() {
+        if (isMuted) return
         if (undoSoundId != 0) soundPool.play(undoSoundId, 0.8f, 0.8f, 1, 0, 1.0f)
         vibrate(25)
     }
 
     fun playWin() {
+        if (isMuted) return
         if (winSoundId != 0) soundPool.play(winSoundId, 1.0f, 1.0f, 1, 0, 1.0f)
         vibrate(100)
     }
 
     private fun vibrate(milliseconds: Long) {
+        if (isMuted) return
         try {
             vibrator?.let { v ->
                 if (v.hasVibrator()) {
@@ -104,6 +120,8 @@ class JungleSoundManager private constructor(private val context: Context) {
     }
 
     companion object {
+        private const val KEY_SOUND_MUTED = "jungle_chess_sound_muted_v1"
+
         @Volatile
         private var instance: JungleSoundManager? = null
 

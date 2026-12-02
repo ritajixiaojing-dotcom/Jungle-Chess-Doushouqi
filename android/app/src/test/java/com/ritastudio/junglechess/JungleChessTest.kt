@@ -657,4 +657,140 @@ class JungleChessTest {
             }
         }
     }
+
+    @Test
+    fun testUndoAfterShieldRecallSwap_PreservesBothPiecesAndNoDeadlock() {
+        val engine = JungleGameEngine()
+        engine.isVsAI = true
+        val customBoard = mutableMapOf<Position, Piece>()
+        val blueRat = Piece(type = AnimalType.RAT, owner = PlayerColor.BLUE)
+        val blueElephant = Piece(type = AnimalType.ELEPHANT, owner = PlayerColor.BLUE)
+        val blueDog = Piece(type = AnimalType.DOG, owner = PlayerColor.BLUE)
+        val redTiger = Piece(type = AnimalType.TIGER, owner = PlayerColor.RED)
+        customBoard[Position(7, 3)] = blueRat
+        customBoard[Position(6, 0)] = blueElephant
+        customBoard[Position(7, 5)] = blueDog
+        customBoard[Position(0, 0)] = redTiger
+        engine.board = customBoard
+        engine.currentTurn = PlayerColor.BLUE
+
+        // Blue moves Dog, Red moves Tiger manually (bypassing UI delay)
+        engine.isVsAI = false
+        engine.makeMove(Position(7, 5), Position(7, 4))
+        engine.makeMove(Position(0, 0), Position(1, 0))
+        engine.isVsAI = true
+        assertEquals(PlayerColor.BLUE, engine.currentTurn)
+
+        // Blue triggers Shield Recall swapping Rat at (7,3) and Elephant at (6,0)
+        engine.activateShieldRecallSkill(PlayerColor.BLUE)
+        assertEquals(AnimalType.ELEPHANT, engine.board[Position(7, 3)]?.type)
+        assertEquals(AnimalType.RAT, engine.board[Position(6, 0)]?.type)
+        assertEquals(0, engine.blueShieldSkillCount)
+
+        // Undo immediately after Shield Recall must restore swap losslessly AND keep Blue turn (no Red deadlock!)
+        engine.undo()
+        assertEquals("Turn must stay BLUE after undoing skill in vsAI", PlayerColor.BLUE, engine.currentTurn)
+        assertEquals(1, engine.blueShieldSkillCount)
+        assertEquals(AnimalType.RAT, engine.board[Position(7, 3)]?.type)
+        assertEquals(AnimalType.ELEPHANT, engine.board[Position(6, 0)]?.type)
+    }
+
+    @Test
+    fun testFreezeSoleRemainingPiece_SkipsTurnAndThawsInsteadOfInstantWin() {
+        val engine = JungleGameEngine()
+        engine.isVsAI = false
+        val blueRat = Piece(type = AnimalType.RAT, owner = PlayerColor.BLUE)
+        val redTiger = Piece(type = AnimalType.TIGER, owner = PlayerColor.RED)
+        engine.board = mapOf(
+            Position(6, 6) to blueRat,
+            Position(2, 2) to redTiger
+        )
+        engine.currentTurn = PlayerColor.BLUE
+
+        engine.activateFreezeSkill(PlayerColor.BLUE)
+        assertEquals(Position(2, 2), engine.frozenPiecePos)
+
+        engine.makeMove(Position(6, 6), Position(5, 6))
+        assertNull("Freezing sole remaining piece should skip turn & thaw instead of instant stalemate win", engine.winner)
+        assertNull("Ice should thaw after frozen turn skip", engine.frozenPiecePos)
+        assertEquals("Turn should advance cleanly back to BLUE", PlayerColor.BLUE, engine.currentTurn)
+    }
+
+    @Test
+    fun testDangerousMovesRespectsFrenzyAndFreeze() {
+        val engine = JungleGameEngine()
+        engine.isVsAI = false
+        val blueElephant = Piece(type = AnimalType.ELEPHANT, owner = PlayerColor.BLUE)
+        val redCat = Piece(type = AnimalType.CAT, owner = PlayerColor.RED)
+        // Central land bridge: (6,3) -> (5,3) adjacent to Red Cat on land at (4,3)
+        engine.board = mapOf(
+            Position(6, 3) to blueElephant,
+            Position(4, 3) to redCat
+        )
+        engine.currentTurn = PlayerColor.BLUE
+        // Normally Cat cannot capture Elephant on land at (5,3) -> not dangerous
+        val normalDanger = engine.calculateDangerousMoves(Position(6, 3), listOf(Position(5, 3)))
+        assertFalse(normalDanger.contains(Position(5, 3)))
+
+        // With Red Frenzy active, Red Cat CAN capture Blue Elephant on land at (5,3)
+        engine.redFrenzyRemainingTurns = 1
+        val frenzyDanger = engine.calculateDangerousMoves(Position(6, 3), listOf(Position(5, 3)))
+        assertTrue("Dangerous moves must detect enemy Frenzy threat on land", frenzyDanger.contains(Position(5, 3)))
+
+        // If Red Cat is frozen, it cannot capture on its next turn
+        engine.frozenPiecePos = Position(4, 3)
+        engine.frozenTurns = 1
+        val frozenDanger = engine.calculateDangerousMoves(Position(6, 3), listOf(Position(5, 3)))
+        assertFalse("Frozen enemy piece should not mark destination as dangerous next turn", frozenDanger.contains(Position(5, 3)))
+    }
+
+    @Test
+    fun testPvPSuperpowersAndSoundMuteToggle() {
+        val engine = JungleGameEngine()
+        engine.isVsAI = false
+        assertEquals(PlayerColor.BLUE, engine.activeControlPlayer)
+
+        // Move Blue piece to pass turn to Red
+        engine.makeMove(Position(6, 6), Position(5, 6))
+        assertEquals(PlayerColor.RED, engine.currentTurn)
+        assertEquals(PlayerColor.RED, engine.activeControlPlayer)
+
+        // Red can trigger activeControlPlayer skills in PvP
+        engine.activateFrenzySkill()
+        assertEquals(0, engine.redFrenzySkillCount)
+        assertEquals(2, engine.redFrenzyRemainingTurns)
+        assertNotNull(engine.skillBannerText)
+        assertFalse("PvP skill banner should not say AI", engine.skillBannerText!!.contains("AI"))
+
+        assertFalse(engine.isSoundMuted)
+        engine.toggleSoundMute()
+        assertTrue(engine.isSoundMuted)
+        engine.toggleSoundMute()
+        assertFalse(engine.isSoundMuted)
+    }
+
+    @Test
+    fun testSearchPreservesSimStateAndRunsEndgameDepth3() {
+        val engine = JungleGameEngine()
+        engine.isVsAI = false
+        engine.aiDifficulty = AIDifficulty.HARD
+        // Endgame board <= 12 pieces triggers depth-3 search (6-ply tactical horizon)
+        engine.board = mapOf(
+            Position(0, 0) to Piece(type = AnimalType.LION, owner = PlayerColor.RED),
+            Position(1, 3) to Piece(type = AnimalType.DOG, owner = PlayerColor.RED),
+            Position(3, 3) to Piece(type = AnimalType.CAT, owner = PlayerColor.RED),
+            Position(6, 3) to Piece(type = AnimalType.TIGER, owner = PlayerColor.BLUE),
+            Position(7, 3) to Piece(type = AnimalType.RAT, owner = PlayerColor.BLUE),
+            Position(5, 1) to Piece(type = AnimalType.LEOPARD, owner = PlayerColor.BLUE)
+        )
+        engine.frozenPiecePos = Position(3, 3)
+        engine.frozenTurns = 1
+        engine.blueFrenzyRemainingTurns = 2
+
+        val candidates = engine.searchOptimalMoveCandidates(PlayerColor.BLUE)
+        assertTrue("Endgame depth-3 search must produce valid candidates", candidates.isNotEmpty())
+        assertEquals("Search must not mutate engine frozenPiecePos", Position(3, 3), engine.frozenPiecePos)
+        assertEquals("Search must not mutate engine frozenTurns", 1, engine.frozenTurns)
+        assertEquals("Search must not mutate engine blueFrenzyRemainingTurns", 2, engine.blueFrenzyRemainingTurns)
+    }
 }

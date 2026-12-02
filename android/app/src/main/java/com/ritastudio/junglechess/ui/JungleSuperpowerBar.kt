@@ -61,15 +61,21 @@ fun JungleSuperpowerBar(
             }
         }
 
-        // Row 1: The Three Superpowers
+        // Row 1: The Three Superpowers (Supports active player in PvP as well as Blue in VsAI)
+        val activePlayer = engine.activeControlPlayer
+        val activeShieldCount = if (activePlayer == PlayerColor.BLUE) engine.blueShieldSkillCount else engine.redShieldSkillCount
+        val activeFrenzyCount = if (activePlayer == PlayerColor.BLUE) engine.blueFrenzySkillCount else engine.redFrenzySkillCount
+        val activeFreezeCount = if (activePlayer == PlayerColor.BLUE) engine.blueFreezeSkillCount else engine.redFreezeSkillCount
+        val controlsLocked = engine.isThinking || engine.winner != null || engine.currentTurn != activePlayer
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             // Shield Skill
             Button(
-                onClick = { engine.activateShieldRecallSkill(PlayerColor.BLUE) },
-                enabled = engine.blueShieldSkillCount > 0 && engine.currentTurn == PlayerColor.BLUE,
+                onClick = { engine.activateShieldRecallSkill(activePlayer) },
+                enabled = activeShieldCount > 0 && !controlsLocked,
                 modifier = Modifier
                     .weight(1f)
                     .height(36.dp),
@@ -81,18 +87,18 @@ fun JungleSuperpowerBar(
                 contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp)
             ) {
                 Text(
-                    text = lang.shieldSkillText(engine.blueShieldSkillCount),
+                    text = lang.shieldSkillText(activeShieldCount),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (engine.blueShieldSkillCount > 0) Color.White else Color.Gray,
+                    color = if (activeShieldCount > 0 && !controlsLocked) Color.White else Color.Gray,
                     maxLines = 1
                 )
             }
 
             // Frenzy Skill
             Button(
-                onClick = { engine.activateFrenzySkill(PlayerColor.BLUE) },
-                enabled = engine.blueFrenzySkillCount > 0 && engine.currentTurn == PlayerColor.BLUE,
+                onClick = { engine.activateFrenzySkill(activePlayer) },
+                enabled = activeFrenzyCount > 0 && !controlsLocked,
                 modifier = Modifier
                     .weight(1f)
                     .height(36.dp),
@@ -104,18 +110,18 @@ fun JungleSuperpowerBar(
                 contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp)
             ) {
                 Text(
-                    text = lang.frenzySkillText(engine.blueFrenzySkillCount),
+                    text = lang.frenzySkillText(activeFrenzyCount),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (engine.blueFrenzySkillCount > 0) Color.White else Color.Gray,
+                    color = if (activeFrenzyCount > 0 && !controlsLocked) Color.White else Color.Gray,
                     maxLines = 1
                 )
             }
 
             // Freeze Skill
             Button(
-                onClick = { engine.activateFreezeSkill(PlayerColor.BLUE) },
-                enabled = engine.blueFreezeSkillCount > 0 && engine.currentTurn == PlayerColor.BLUE,
+                onClick = { engine.activateFreezeSkill(activePlayer) },
+                enabled = activeFreezeCount > 0 && !controlsLocked,
                 modifier = Modifier
                     .weight(1f)
                     .height(36.dp),
@@ -127,10 +133,10 @@ fun JungleSuperpowerBar(
                 contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp)
             ) {
                 Text(
-                    text = lang.freezeSkillText(engine.blueFreezeSkillCount),
+                    text = lang.freezeSkillText(activeFreezeCount),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (engine.blueFreezeSkillCount > 0) Color.White else Color.Gray,
+                    color = if (activeFreezeCount > 0 && !controlsLocked) Color.White else Color.Gray,
                     maxLines = 1
                 )
             }

@@ -1,25 +1,60 @@
 package com.ritastudio.junglechess.localization
 
+import android.content.Context
+import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.ritastudio.junglechess.model.*
 
 class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.detectSystem()) {
+    private var prefs: SharedPreferences? = null
+
     var isFollowingSystem by mutableStateOf(true)
     var currentLanguage by mutableStateOf(initialLanguage)
+
+    fun init(context: Context) {
+        val sp = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs = sp
+        val manualOverride = sp.getBoolean(KEY_MANUAL_OVERRIDE, false)
+        val savedCode = sp.getString(KEY_SELECTED_LANG, null)
+        if (manualOverride && savedCode != null) {
+            isFollowingSystem = false
+            currentLanguage = JungleLanguage.fromCode(savedCode)
+        } else {
+            isFollowingSystem = true
+            currentLanguage = JungleLanguage.detectSystem()
+        }
+    }
+
+    fun refreshSystemLocaleIfFollowing() {
+        if (isFollowingSystem) {
+            currentLanguage = JungleLanguage.detectSystem()
+        }
+    }
 
     fun setLanguage(lang: JungleLanguage) {
         isFollowingSystem = false
         currentLanguage = lang
+        prefs?.edit()
+            ?.putBoolean(KEY_MANUAL_OVERRIDE, true)
+            ?.putString(KEY_SELECTED_LANG, lang.code)
+            ?.apply()
     }
 
     fun setFollowSystem() {
         isFollowingSystem = true
         currentLanguage = JungleLanguage.detectSystem()
+        prefs?.edit()
+            ?.putBoolean(KEY_MANUAL_OVERRIDE, false)
+            ?.remove(KEY_SELECTED_LANG)
+            ?.apply()
     }
 
     companion object {
+        private const val PREFS_NAME = "jungle_chess_prefs"
+        private const val KEY_MANUAL_OVERRIDE = "app_user_has_manual_language_override_v1"
+        private const val KEY_SELECTED_LANG = "app_selected_jungle_language_v1"
         val shared = JungleLanguageManager()
     }
 // MARK: - Localized Accessors
@@ -2176,5 +2211,71 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.JA -> "💡 深謀遠慮 · 智勇兼備 · 必勝の手筋\n全手順を多分岐の深層ゲーム木で評価"
             JungleLanguage.KO -> "💡 심모원려 · 지용겸비 · 필승의 한 수\n모든 수는 심층 탐색을 통해 최적화됩니다"
         }
+
+    fun moveCountLabel(count: Int): String = when (currentLanguage) {
+        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "第${count}步"
+        JungleLanguage.EN -> "M${count}"
+        JungleLanguage.JA -> "${count}手目"
+        JungleLanguage.KO -> "${count}수"
+        JungleLanguage.ES -> "T${count}"
+        JungleLanguage.FR -> "C${count}"
+        JungleLanguage.DE -> "Z${count}"
+    }
+
+    val soundToggleAccessibility: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "切换音效"
+            JungleLanguage.ZH_HANT -> "切換音效"
+            JungleLanguage.EN -> "Toggle Sound"
+            JungleLanguage.JA -> "サウンド切替"
+            JungleLanguage.KO -> "사운드 전환"
+            JungleLanguage.ES -> "Alternar sonido"
+            JungleLanguage.FR -> "Activer/Couper le son"
+            JungleLanguage.DE -> "Ton umschalten"
+        }
+
+    fun pvpShieldBannerText(player: String, pieceName: String): String = when (currentLanguage) {
+        JungleLanguage.ZH_HANS -> "🛡️ ${player}【神兽天降】：【${pieceName}】已回防大本营咽喉要道！"
+        JungleLanguage.ZH_HANT -> "🛡️ ${player}【神獸天降】：【${pieceName}】已回防大本營咽喉要道！"
+        JungleLanguage.EN -> "🛡️ ${player} [Guardian Teleport]: [${pieceName}] defended the home den gate!"
+        JungleLanguage.JA -> "🛡️ ${player}【神獣防衛ワープ】：[${pieceName}]が自陣要所へ回防！"
+        JungleLanguage.KO -> "🛡️ ${player} 【수호신 소환】：[${pieceName}] 진영 요충지 방어!"
+        JungleLanguage.ES -> "🛡️ ${player} [Guardia]: ¡[${pieceName}] defiende la guarida!"
+        JungleLanguage.FR -> "🛡️ ${player} [Garde] : [${pieceName}] défend la tanière !"
+        JungleLanguage.DE -> "🛡️ ${player} [Wächter]: [${pieceName}] schützt die Höhle!"
+    }
+
+    fun pvpFrenzyBannerText(player: String): String = when (currentLanguage) {
+        JungleLanguage.ZH_HANS -> "✨ ${player}启动【妙手越级】：2回合内可越级捕食对方棋子！"
+        JungleLanguage.ZH_HANT -> "✨ ${player}啟動【妙手越級】：2回合內可越級捕食對方棋子！"
+        JungleLanguage.EN -> "✨ ${player} [Master Leap]: Can capture higher ranks for 2 turns!"
+        JungleLanguage.JA -> "✨ ${player}【妙手跳躍】：2ターンの間、格上の駒も捕獲可能！"
+        JungleLanguage.KO -> "✨ ${player} 【묘수 도약】：2턴 동안 상위 말 포획 가능!"
+        JungleLanguage.ES -> "✨ ${player} [Salto Magistral]: ¡Captura rangos superiores 2 turnos!"
+        JungleLanguage.FR -> "✨ ${player} [Saut Magistral] : Capture supérieure pendant 2 tours !"
+        JungleLanguage.DE -> "✨ ${player} [Meister-Sprung]: Schlägt höhere Ränge für 2 Züge!"
+    }
+
+    fun pvpFreezeBannerText(player: String, pieceName: String): String = when (currentLanguage) {
+        JungleLanguage.ZH_HANS -> "❄️ ${player}启动【寒冰禁锢】：对手【${pieceName}】被冰封 1 回合！"
+        JungleLanguage.ZH_HANT -> "❄️ ${player}啟動【寒冰禁錮】：對手【${pieceName}】被冰封 1 回合！"
+        JungleLanguage.EN -> "❄️ ${player} [Frost Freeze]: Opponent's [${pieceName}] frozen for 1 turn!"
+        JungleLanguage.JA -> "❄️ ${player}【氷霜結界】：相手の[${pieceName}]が1ターン氷結！"
+        JungleLanguage.KO -> "❄️ ${player} 【빙결 결계】：상대 [${pieceName}] 1턴 빙결!"
+        JungleLanguage.ES -> "❄️ ${player} [Congelación]: ¡[${pieceName}] rival congelado 1 turno!"
+        JungleLanguage.FR -> "❄️ ${player} [Gel] : [${pieceName}] adverse gelé 1 tour !"
+        JungleLanguage.DE -> "❄️ ${player} [Frost]: Gegnerischer [${pieceName}] 1 Zug eingefroren!"
+    }
+
+    fun freezeThawedSkipBanner(skippedPlayer: String): String = when (currentLanguage) {
+        JungleLanguage.ZH_HANS -> "❄️ ${skippedPlayer}因主力冰封无路可走，跳过本回合后寒冰融化！"
+        JungleLanguage.ZH_HANT -> "❄️ ${skippedPlayer}因主力冰封無路可走，跳過本回合後寒冰融化！"
+        JungleLanguage.EN -> "❄️ $skippedPlayer has no unfrozen moves — turn skipped and ice thawed!"
+        JungleLanguage.JA -> "❄️ ${skippedPlayer}は氷結で動けずパスし、氷が解けました！"
+        JungleLanguage.KO -> "❄️ $skippedPlayer 빙결로 이동 불가 — 턴을 넘기고 빙결이 해제됩니다!"
+        JungleLanguage.ES -> "❄️ $skippedPlayer sin jugadas por congelación — ¡turno saltado y deshielo!"
+        JungleLanguage.FR -> "❄️ $skippedPlayer gelé sans coup légal — tour passé et dégel !"
+        JungleLanguage.DE -> "❄️ $skippedPlayer eingefroren ohne Zug — Zug übersprungen & aufgetaut!"
+    }
 
 }

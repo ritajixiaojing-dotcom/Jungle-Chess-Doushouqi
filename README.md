@@ -2,11 +2,11 @@
 
 [![iOS Platform](https://img.shields.io/badge/Platform-iOS%2016%2B%20%7C%20iPadOS%20%7C%20macOS-blue?logo=apple)](https://apps.apple.com)
 [![Android Platform](https://img.shields.io/badge/Platform-Android%208.0%2B%20(API%2026--36)-green?logo=android)](https://play.google.com)
-[![iOS Status](https://img.shields.io/badge/App%20Store-v1.7.3%20Waiting%20for%20Review-success?logo=apple)]()
-[![Android Status](https://img.shields.io/badge/Google%20Play-Closed%20Testing%20(v1.7.3)-orange?logo=google-play)]()
+[![iOS Status](https://img.shields.io/badge/App%20Store-v1.8.0%20Release-success?logo=apple)]()
+[![Android Status](https://img.shields.io/badge/Google%20Play-Closed%20Testing%20(v1.8.0)-orange?logo=google-play)]()
 [![License](https://img.shields.io/badge/License-MIT-purple.svg)](LICENSE)
 
-> 一款基于 **双原生架构 (iOS SwiftUI + Android Jetpack Compose)** 深度打造的现代化经典单机益智斗兽棋游戏。内置统一的 4-Ply / 6-Ply Alpha-Beta 剪枝博弈 AI 引擎、实时深度战术推演预判、三大神兽战略绝技（神兽天降、妙手越级、寒冰禁锢）、动态动物台词规则全显与纯净零广告体验。
+> 一款基于 **双原生架构 (iOS SwiftUI + Android Jetpack Compose)** 深度打造的现代化经典单机益智斗兽棋游戏。内置统一的 4-Ply / 6-Ply Alpha-Beta 剪枝与置换表博弈 AI 引擎、实时深度战术推演预判、三大神兽战略绝技（神兽天降、妙手越级、寒冰禁锢）、双人同屏技能对战、全局音效开关及 8 国语言无缝体验。
 
 ---
 
@@ -14,14 +14,20 @@
 
 | 平台 | 技术栈 | 当前版本 | 状态 / 渠道 | 说明 |
 | :--- | :--- | :--- | :--- | :--- |
-| 🍏 **iOS / iPadOS / macOS** | SwiftUI / Swift 6 | **v1.7.3 (Build 5)** | 🚀 **App Store 提审版本** | 绝对恒定防抖、固定棋盘与长方形提示卡、无物理缩放 |
-| 🤖 **Android** | Jetpack Compose / Kotlin | **v1.7.3 (Build 8)** | 🧪 **Google Play 封闭测试 (Closed Testing)** | 绝对恒定防抖、固定棋盘与长方形提示卡、无物理缩放 |
+| 🍏 **iOS / iPadOS / macOS** | SwiftUI / Swift 6 | **v1.8.0 (Build 10)** | 🚀 **最新版本已就绪** | Zobrist 置换表、6-Ply 残局深化、丝滑 Piece-ID 动画、双人技能栏与静音开关 |
+| 🤖 **Android** | Jetpack Compose / Kotlin | **v1.8.0 (Build 13)** | 🧪 **Google Play 封闭测试 (Closed Testing)** | 协程后台推演、语言持久化、渲染性能 252→2 动画优化、双人技能栏与静音开关 |
 
 ### 🤖 Android 封闭测试 (Google Play Closed Testing) 参与方式
 Android 版本目前已正式发布至 Google Play 封闭测试（Closed Testing - Alpha Track）阶段，采用 Google Groups 自动化分发机制：
 1. **加入测试组**: 点击申请加入 [Jungle Chess Testers Google Group](https://groups.google.com/g/jungle-chess-testers) （群组邮箱：`jungle-chess-testers@googlegroups.com`）
 2. **网页端接受测试邀请**: 访问 [Google Play Web Testing 计划](https://play.google.com/apps/testing/com.ritastudio.junglechess) 点击“Become a tester”
 3. **移动端下载体验**: 通过 [Google Play Store 详情页](https://play.google.com/store/apps/details?id=com.ritastudio.junglechess) 下载安装并自动接收版本热更新
+
+### 🆕 v1.8.0 升级亮点 (Release Highlights)
+* **🧠 Zobrist 置换表 + 自适应 6-Ply 残局搜索**: 残局（≤12 子）自动升维至更深战术视界，并将 AI 交互式推演全量卸载至后台并发队列/协程，零主线程卡顿；
+* **🔧 博弈规则与悔棋闭环修复**: 修复【神兽天降】友方换防后悔棋丢失棋子与 AI 回合锁死问题；完善【寒冰禁锢】冻结末子时的自动让步解冻机制；搜索树每步准确模拟冰封与越级状态衰变；
+* **👥 双人同屏全技能 & 静音控制**: PvP 双人对战下蓝红双方均可独立激活三大神兽绝技；双端顶部新增全局音效/震动静音开关与实时步数显示；
+* **✨ 性能与动画打磨**: iOS 棋子采用稳定 ID 实现丝滑位移飞跃动画；Android 棋盘共享单一脉冲动画源（252→2 个动画实例）并持久化语言偏好与动态版本读取。
 
 ---
 

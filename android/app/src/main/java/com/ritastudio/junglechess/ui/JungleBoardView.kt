@@ -15,12 +15,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ritastudio.junglechess.engine.JungleGameEngine
@@ -33,6 +33,27 @@ fun JungleBoardView(
     lang: JungleLanguageManager = JungleLanguageManager.shared,
     modifier: Modifier = Modifier
 ) {
+    // Share a single board-level infinite transition across all 63 tiles instead of 63 independent transitions.
+    val infiniteTransition = rememberInfiniteTransition(label = "boardPulse")
+    val pulseAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(750, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulseAlpha"
+    )
+    val opponentGlowAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(650, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "opponentGlowAlpha"
+    )
+
     Card(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(12.dp),
@@ -66,13 +87,13 @@ fun JungleBoardView(
 
                             val lastOpMove = engine.lastOpponentMove
                             val isOpponentTarget = (lastOpMove?.to == pos) && (piece != null && piece.owner == lastOpMove.movedPiece.owner && piece.owner != engine.currentTurn)
-                            val isOpponentSource = (lastOpMove?.from == pos) && (lastOpMove.movedPiece.owner != engine.currentTurn)
+                            val isOpponentSource = (lastOpMove?.from == pos) && (lastOpMove.movedPiece.owner != engine.currentTurn) && (piece == null)
 
                             val selPos = engine.selectedPos
                             val actionBadge = if (selPos != null) {
                                 engine.getActionBadge(pos, selPos)
-                            } else if (isRecommendedTarget) {
-                                advice?.badgeText
+                            } else if (advice != null && advice.to == pos && isPlayerTurn) {
+                                advice.badgeText
                             } else null
 
                             Box(
@@ -95,6 +116,8 @@ fun JungleBoardView(
                                     isOpponentTarget = isOpponentTarget,
                                     isOpponentSource = isOpponentSource,
                                     actionBadge = actionBadge,
+                                    pulseAlpha = pulseAlpha,
+                                    opponentGlowAlpha = opponentGlowAlpha,
                                     lang = lang,
                                     onClick = { engine.handleTileTap(pos) }
                                 )
@@ -120,48 +143,12 @@ fun TileCellView(
     isOpponentTarget: Boolean = false,
     isOpponentSource: Boolean = false,
     actionBadge: String?,
+    pulseAlpha: Float,
+    opponentGlowAlpha: Float,
     lang: JungleLanguageManager,
     onClick: () -> Unit
 ) {
     val tileType = engine.getTileType(pos)
-
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(750, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulseAlpha"
-    )
-    val pulseScale by infiniteTransition.animateFloat(
-        initialValue = 1.03f,
-        targetValue = 1.11f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(750, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulseScale"
-    )
-    val opponentGlowAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(650, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "opponentGlowAlpha"
-    )
-    val opponentGlowScale by infiniteTransition.animateFloat(
-        initialValue = 1.02f,
-        targetValue = 1.12f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(650, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "opponentGlowScale"
-    )
 
     val tileBgColor = when (tileType) {
         is TileType.Land -> LandColor
@@ -482,24 +469,25 @@ fun TileCellView(
             )
         }
 
-        // Floating Action Badge for capture or destination
+        // Floating Action Badge for capture or destination (kept within tile bounds to prevent clipping)
         if (actionBadge != null && (!isRecommendedTarget || piece != null)) {
             val badgeBg = if (isRecommendedTarget) Color(0xFF00C853) else Color(0xE6263238)
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .offset(y = (-7).dp)
-                    .shadow(3.dp, RoundedCornerShape(4.dp))
+                    .padding(top = 1.dp, start = 1.dp, end = 1.dp)
+                    .shadow(2.dp, RoundedCornerShape(4.dp))
                     .clip(RoundedCornerShape(4.dp))
                     .background(badgeBg)
                     .padding(horizontal = 3.dp, vertical = 1.dp)
             ) {
                 Text(
                     text = actionBadge,
-                    fontSize = 7.sp,
+                    fontSize = 6.5.sp,
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

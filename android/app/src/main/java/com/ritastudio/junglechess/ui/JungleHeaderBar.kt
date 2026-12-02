@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -53,9 +55,27 @@ fun JungleHeaderBar(
             )
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Mute Toggle Button
+                Surface(
+                    onClick = { engine.toggleSoundMute() },
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White,
+                    shadowElevation = 2.dp,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (engine.isSoundMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                            contentDescription = lang.soundToggleAccessibility,
+                            tint = if (engine.isSoundMuted) Color.Gray else Color(0xFF2E7D32),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+
                 // Language Dropdown
                 Box {
                     Button(
@@ -147,7 +167,7 @@ fun JungleHeaderBar(
             }
         }
 
-        // Sub-row: Advantage & Doctrine & AI Skills (Fixed height 20dp)
+        // Sub-row: Advantage & Move Counter & AI Skills (Fixed height 20dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -155,20 +175,24 @@ fun JungleHeaderBar(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val playerLabel = if (engine.currentTurn == PlayerColor.BLUE) {
-                "🔵 ${lang.playerName(PlayerColor.BLUE)}"
+            val bluePct = engine.winAdvantagePercent
+            val redPct = 100 - bluePct
+            val statusSummary = if (engine.isVsAI) {
+                "🔵 ${lang.playerName(PlayerColor.BLUE)}: $bluePct% · ${lang.moveCountLabel(engine.moveCount)}"
             } else {
-                "🔴 ${lang.playerName(PlayerColor.RED)}"
+                val activeDot = if (engine.currentTurn == PlayerColor.BLUE) "🔵" else "🔴"
+                "$activeDot ${lang.playerName(engine.currentTurn)} · 🔵$bluePct% / 🔴$redPct% · ${lang.moveCountLabel(engine.moveCount)}"
             }
-            val doctrineText = lang.doctrineName(engine.currentDoctrine)
+            val statusColor = if (engine.isVsAI || engine.currentTurn == PlayerColor.BLUE) BluePlayerColor else RedPlayerColor
 
             Text(
-                text = "$playerLabel: ${engine.winAdvantagePercent}% ($doctrineText)",
-                fontSize = 11.sp,
+                text = statusSummary,
+                fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold,
-                color = BluePlayerColor,
+                color = statusColor,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
 
             if (engine.isThinking) {
@@ -186,6 +210,20 @@ fun JungleHeaderBar(
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = RedPlayerColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            } else {
+                val passivePlayer = engine.currentTurn.opponent
+                val passiveDot = if (passivePlayer == PlayerColor.RED) "🔴" else "🔵"
+                val pShield = if (passivePlayer == PlayerColor.RED) engine.redShieldSkillCount else engine.blueShieldSkillCount
+                val pFrenzy = if (passivePlayer == PlayerColor.RED) engine.redFrenzySkillCount else engine.blueFrenzySkillCount
+                val pFreeze = if (passivePlayer == PlayerColor.RED) engine.redFreezeSkillCount else engine.blueFreezeSkillCount
+                Text(
+                    text = "$passiveDot ${lang.playerName(passivePlayer)}: 🛡️$pShield ✨$pFrenzy ❄️$pFreeze",
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (passivePlayer == PlayerColor.RED) RedPlayerColor else BluePlayerColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

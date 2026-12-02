@@ -4,7 +4,7 @@ import AudioToolbox
 
 // MARK: - 1. 基础数据模型
 
-enum Player: String, Codable {
+nonisolated enum Player: String, Codable, Sendable {
     case red = "red"
     case blue = "blue"
     
@@ -17,26 +17,26 @@ enum Player: String, Codable {
     }
 }
 
-enum AIDifficulty: String, CaseIterable, Identifiable {
+nonisolated enum AIDifficulty: String, CaseIterable, Identifiable, Sendable {
     case easy = "easy"
     case normal = "normal"
     case hard = "hard"
     
     var id: String { rawValue }
     
-    var shortName: String {
+    @MainActor var shortName: String {
         return JungleLanguageManager.shared.difficultyName(self)
     }
 }
 
-enum StrategicDoctrine: String, CaseIterable {
+nonisolated enum StrategicDoctrine: String, CaseIterable, Sendable {
     case lionBlitz = "lionBlitz"
     case elephantTank = "elephantTank"
     case ratStealth = "ratStealth"
     case packHunt = "packHunt"
 }
 
-enum AnimalType: Int, CaseIterable, Identifiable {
+nonisolated enum AnimalType: Int, CaseIterable, Identifiable, Sendable {
     case rat = 1      // 鼠
     case cat = 2      // 猫
     case dog = 3      // 狗
@@ -48,7 +48,7 @@ enum AnimalType: Int, CaseIterable, Identifiable {
     
     var id: Int { rawValue }
     
-    var name: String {
+    @MainActor var name: String {
         return JungleLanguageManager.shared.animalName(self)
     }
     
@@ -78,34 +78,35 @@ enum AnimalType: Int, CaseIterable, Identifiable {
         }
     }
     
-    var ruleCanEatDescription: String {
+    @MainActor var ruleCanEatDescription: String {
         return JungleLanguageManager.shared.animalEatRule(self)
     }
 }
 
-struct Piece: Identifiable, Equatable {
+nonisolated struct Piece: Identifiable, Equatable, Sendable {
     let id = UUID()
     let type: AnimalType
     let owner: Player
 }
 
-struct Position: Hashable, Equatable {
+nonisolated struct Position: Hashable, Equatable, Sendable {
     let row: Int
     let col: Int
 }
 
-enum TileType: Equatable {
+nonisolated enum TileType: Equatable, Sendable {
     case land
     case river
     case trap(owner: Player)
     case den(owner: Player)
 }
 
-struct MoveRecord: Equatable {
+nonisolated struct MoveRecord: Equatable, Sendable {
     let from: Position
     let to: Position
     let movedPiece: Piece
     let capturedPiece: Piece?
+    var isSkillAction: Bool = false
     var blueShieldCount: Int = 1
     var redShieldCount: Int = 1
     var blueFrenzyCount: Int = 1
@@ -117,6 +118,59 @@ struct MoveRecord: Equatable {
     var frozenPos: Position? = nil
     var frozenTurnsCount: Int = 0
     var bannerText: String? = nil
+}
+
+nonisolated struct SimState: Hashable, Sendable {
+    var frozenPos: Position? = nil
+    var frozenTurns: Int = 0
+    var blueFrenzyTurns: Int = 0
+    var redFrenzyTurns: Int = 0
+
+    init(
+        frozenPos: Position? = nil,
+        frozenTurns: Int = 0,
+        blueFrenzyTurns: Int = 0,
+        redFrenzyTurns: Int = 0
+    ) {
+        self.frozenPos = frozenPos
+        self.frozenTurns = frozenTurns
+        self.blueFrenzyTurns = blueFrenzyTurns
+        self.redFrenzyTurns = redFrenzyTurns
+    }
+}
+
+nonisolated private enum JungleZobrist {
+    private static let table: [UInt64] = {
+        var seed: UInt64 = 0x5EED_CAFE_BABE_1337
+        func nextRand() -> UInt64 {
+            seed &+= 0x9E37_79B9_7F4A_7C15
+            var z = seed
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return z ^ (z >> 31)
+        }
+        // 63 squares * 2 owners * 8 animal types = 1008 keys, plus extras
+        return (0..<1152).map { _ in nextRand() }
+    }()
+
+    static func computeHash(board: [Position: Piece], player: Player, state: SimState) -> UInt64 {
+        var h: UInt64 = 0
+        for (pos, piece) in board {
+            let sq = pos.row * 7 + pos.col
+            let ownerIdx = (piece.owner == .blue) ? 0 : 1
+            let typeIdx = piece.type.rawValue - 1
+            let idx = (sq * 16) + (ownerIdx * 8) + typeIdx
+            h ^= table[idx]
+        }
+        if player == .red { h ^= table[1008] }
+        if let f = state.frozenPos {
+            h ^= table[1009 + (f.row * 7 + f.col)]
+        }
+        h ^= table[1072 + min(2, max(0, state.blueFrenzyTurns))]
+        h ^= table[1076 + min(2, max(0, state.redFrenzyTurns))]
+        h ^= table[1080 + min(2, max(0, state.frozenTurns))]
+        return h
+    }
 }
 
 // 战术最优解模型
@@ -163,19 +217,41 @@ class JungleGameEngine: ObservableObject {
     @Published var frozenTurns: Int = 0
     @Published var skillBannerText: String? = nil
     
-    var shieldSkillCount: Int { blueShieldSkillCount }
-    var frenzySkillCount: Int { blueFrenzySkillCount }
-    var freezeSkillCount: Int { blueFreezeSkillCount }
-    var frenzyRemainingTurns: Int { blueFrenzyRemainingTurns }
+    var shieldSkillCount: Int { skillOwnerCount(\.blueShieldSkillCount, \.redShieldSkillCount) }
+    var frenzySkillCount: Int { skillOwnerCount(\.blueFrenzySkillCount, \.redFrenzySkillCount) }
+    var freezeSkillCount: Int { skillOwnerCount(\.blueFreezeSkillCount, \.redFreezeSkillCount) }
+    var frenzyRemainingTurns: Int {
+        activeControlPlayer == .blue ? blueFrenzyRemainingTurns : redFrenzyRemainingTurns
+    }
+    var activeControlPlayer: Player { isVsAI ? .blue : currentTurn }
+    var moveCount: Int { history.filter { !$0.isSkillAction }.count }
+
+    private func skillOwnerCount(_ blueKP: KeyPath<JungleGameEngine, Int>, _ redKP: KeyPath<JungleGameEngine, Int>) -> Int {
+        activeControlPlayer == .blue ? self[keyPath: blueKP] : self[keyPath: redKP]
+    }
     
     @Published var inspectPiece: Piece? = nil
     @Published var isVsAI: Bool = true
     @Published var aiDifficulty: AIDifficulty = .hard
     @Published var isThinking: Bool = false
+    @Published var isSoundMuted: Bool = UserDefaults.standard.bool(forKey: "jungle_chess_sound_muted_v1") {
+        didSet {
+            UserDefaults.standard.set(isSoundMuted, forKey: "jungle_chess_sound_muted_v1")
+        }
+    }
     @Published var history: [MoveRecord] = []
     @Published var lastOpponentMove: MoveRecord? = nil
     private var gameEpoch: Int = 0
     
+    private var currentSimState: SimState {
+        SimState(
+            frozenPos: frozenPiecePos,
+            frozenTurns: frozenTurns,
+            blueFrenzyTurns: blueFrenzyRemainingTurns,
+            redFrenzyTurns: redFrenzyRemainingTurns
+        )
+    }
+
     init() {
         resetGame()
         if CommandLine.arguments.contains("-mockOpponentMove") {
@@ -185,6 +261,13 @@ class JungleGameEngine: ObservableObject {
         }
     }
     
+    func toggleSoundMute() {
+        isSoundMuted.toggle()
+        if !isSoundMuted {
+            playSound(type: .select)
+        }
+    }
+
     func setupMockOpponentMove() {
         let from = Position(row: 2, col: 2)
         let to = Position(row: 3, col: 2)
@@ -220,7 +303,7 @@ class JungleGameEngine: ObservableObject {
         updateRoundEvaluation()
     }
     
-    func getTileType(at pos: Position) -> TileType {
+    nonisolated static func getTileType(at pos: Position) -> TileType {
         let r = pos.row
         let c = pos.col
         
@@ -239,6 +322,10 @@ class JungleGameEngine: ObservableObject {
         }
         
         return .land
+    }
+
+    func getTileType(at pos: Position) -> TileType {
+        Self.getTileType(at: pos)
     }
     
     func resetGame() {
@@ -291,185 +378,156 @@ class JungleGameEngine: ObservableObject {
         
         updateRoundEvaluation()
     }
-    
-    func activateFrenzySkill(for player: Player = .blue) {
+
+    private func makeSkillSnapshotRecord(from: Position, to: Position, piece: Piece, existing: Piece?) -> MoveRecord {
+        MoveRecord(
+            from: from, to: to, movedPiece: piece,
+            capturedPiece: existing,
+            isSkillAction: true,
+            blueShieldCount: blueShieldSkillCount,
+            redShieldCount: redShieldSkillCount,
+            blueFrenzyCount: blueFrenzySkillCount,
+            redFrenzyCount: redFrenzySkillCount,
+            blueFreezeCount: blueFreezeSkillCount,
+            redFreezeCount: redFreezeSkillCount,
+            blueFrenzyTurns: blueFrenzyRemainingTurns,
+            redFrenzyTurns: redFrenzyRemainingTurns,
+            frozenPos: frozenPiecePos,
+            frozenTurnsCount: frozenTurns,
+            bannerText: skillBannerText
+        )
+    }
+
+    func activateFrenzySkill(for player: Player? = nil) {
+        let targetPlayer = player ?? activeControlPlayer
         guard winner == nil && !isThinking else { return }
-        if player == .blue {
-            guard blueFrenzySkillCount > 0, currentTurn == .blue else { return }
+        guard currentTurn == targetPlayer else { return }
+
+        if targetPlayer == .blue {
+            guard blueFrenzySkillCount > 0 else { return }
             blueFrenzySkillCount -= 1
             blueFrenzyRemainingTurns = 2
-            skillBannerText = JungleLanguageManager.shared.frenzyBannerText
-            playSound(type: .win)
-            updateRoundEvaluation()
+            skillBannerText = isVsAI
+                ? JungleLanguageManager.shared.frenzyBannerText
+                : JungleLanguageManager.shared.pvpFrenzyBannerText(player: JungleLanguageManager.shared.playerName(.blue))
         } else {
-            guard redFrenzySkillCount > 0, currentTurn == .red else { return }
+            guard redFrenzySkillCount > 0 else { return }
             redFrenzySkillCount -= 1
             redFrenzyRemainingTurns = 2
-            skillBannerText = JungleLanguageManager.shared.aiFrenzyBannerText
-            playSound(type: .win)
-            updateRoundEvaluation()
+            skillBannerText = isVsAI
+                ? JungleLanguageManager.shared.aiFrenzyBannerText
+                : JungleLanguageManager.shared.pvpFrenzyBannerText(player: JungleLanguageManager.shared.playerName(.red))
         }
+        playSound(type: .win)
+        updateRoundEvaluation()
     }
     
-    func activateShieldRecallSkill(for player: Player = .blue) {
+    func activateShieldRecallSkill(for player: Player? = nil) {
+        let targetPlayer = player ?? activeControlPlayer
         guard winner == nil && !isThinking else { return }
-        if player == .blue {
-            guard blueShieldSkillCount > 0, currentTurn == .blue else { return }
-            
-            var bestPiecePos: Position? = nil
-            var bestPiece: Piece? = nil
-            let targetGate = Position(row: 7, col: 3)
-            
-            for (pos, p) in board where p.owner == .blue {
-                if pos != targetGate && (bestPiece == nil || p.type.rawValue > (bestPiece?.type.rawValue ?? 0)) {
-                    bestPiecePos = pos
-                    bestPiece = p
-                }
+        guard currentTurn == targetPlayer else { return }
+
+        let hasCharge = (targetPlayer == .blue) ? (blueShieldSkillCount > 0) : (redShieldSkillCount > 0)
+        guard hasCharge else { return }
+
+        let targetGate = (targetPlayer == .blue) ? Position(row: 7, col: 3) : Position(row: 1, col: 3)
+        var bestPiecePos: Position? = nil
+        var bestPiece: Piece? = nil
+
+        for (pos, p) in board where p.owner == targetPlayer {
+            if pos != targetGate && (bestPiece == nil || p.type.rawValue > (bestPiece?.type.rawValue ?? 0)) {
+                bestPiecePos = pos
+                bestPiece = p
             }
-            
-            if let fromPos = bestPiecePos, let piece = bestPiece {
-                let existing = board[targetGate]
-                let record = MoveRecord(
-                    from: fromPos, to: targetGate, movedPiece: piece,
-                    capturedPiece: (existing?.owner == .blue) ? nil : existing,
-                    blueShieldCount: blueShieldSkillCount,
-                    redShieldCount: redShieldSkillCount,
-                    blueFrenzyCount: blueFrenzySkillCount,
-                    redFrenzyCount: redFrenzySkillCount,
-                    blueFreezeCount: blueFreezeSkillCount,
-                    redFreezeCount: redFreezeSkillCount,
-                    blueFrenzyTurns: blueFrenzyRemainingTurns,
-                    redFrenzyTurns: redFrenzyRemainingTurns,
-                    frozenPos: frozenPiecePos,
-                    frozenTurnsCount: frozenTurns,
-                    bannerText: skillBannerText
-                )
-                history.append(record)
-                blueShieldSkillCount -= 1
-                
-                if let existing = existing, existing.owner == .blue {
-                    // 卫队换防：若门前已有己方棋子，两者对调位置，确保己方单位绝不被破坏
-                    board[fromPos] = existing
-                    board[targetGate] = piece
-                    if fromPos == frozenPiecePos { frozenPiecePos = targetGate }
-                    else if targetGate == frozenPiecePos { frozenPiecePos = fromPos }
-                } else {
-                    board.removeValue(forKey: fromPos)
-                    board[targetGate] = piece
-                    if fromPos == frozenPiecePos { frozenPiecePos = targetGate }
-                    if existing != nil && checkWin(afterMoveTo: targetGate, by: .blue) {
-                        winner = .blue
-                        playSound(type: .win)
-                        return
-                    }
-                }
-                skillBannerText = JungleLanguageManager.shared.shieldBannerText(pieceName: piece.type.name)
-                playSound(type: .win)
-                updateRoundEvaluation()
-            }
+        }
+
+        guard let fromPos = bestPiecePos, let piece = bestPiece else { return }
+        let existing = board[targetGate]
+        // Store `existing` even for friendly swaps so `undo()` restores both pieces losslessly.
+        let record = makeSkillSnapshotRecord(from: fromPos, to: targetGate, piece: piece, existing: existing)
+        history.append(record)
+
+        if targetPlayer == .blue {
+            blueShieldSkillCount -= 1
         } else {
-            guard redShieldSkillCount > 0, currentTurn == .red else { return }
-            
-            var bestPiecePos: Position? = nil
-            var bestPiece: Piece? = nil
-            let targetGate = Position(row: 1, col: 3)
-            
-            for (pos, p) in board where p.owner == .red {
-                if pos != targetGate && (bestPiece == nil || p.type.rawValue > (bestPiece?.type.rawValue ?? 0)) {
-                    bestPiecePos = pos
-                    bestPiece = p
-                }
-            }
-            
-            if let fromPos = bestPiecePos, let piece = bestPiece {
-                let existing = board[targetGate]
-                let record = MoveRecord(
-                    from: fromPos, to: targetGate, movedPiece: piece,
-                    capturedPiece: (existing?.owner == .red) ? nil : existing,
-                    blueShieldCount: blueShieldSkillCount,
-                    redShieldCount: redShieldSkillCount,
-                    blueFrenzyCount: blueFrenzySkillCount,
-                    redFrenzyCount: redFrenzySkillCount,
-                    blueFreezeCount: blueFreezeSkillCount,
-                    redFreezeCount: redFreezeSkillCount,
-                    blueFrenzyTurns: blueFrenzyRemainingTurns,
-                    redFrenzyTurns: redFrenzyRemainingTurns,
-                    frozenPos: frozenPiecePos,
-                    frozenTurnsCount: frozenTurns,
-                    bannerText: skillBannerText
-                )
-                history.append(record)
-                redShieldSkillCount -= 1
-                
-                if let existing = existing, existing.owner == .red {
-                    // 卫队换防：若门前已有己方棋子，两者对调位置
-                    board[fromPos] = existing
-                    board[targetGate] = piece
-                    if fromPos == frozenPiecePos { frozenPiecePos = targetGate }
-                    else if targetGate == frozenPiecePos { frozenPiecePos = fromPos }
-                } else {
-                    board.removeValue(forKey: fromPos)
-                    board[targetGate] = piece
-                    if fromPos == frozenPiecePos { frozenPiecePos = targetGate }
-                    if existing != nil && checkWin(afterMoveTo: targetGate, by: .red) {
-                        winner = .red
-                        playSound(type: .win)
-                        return
-                    }
-                }
-                skillBannerText = JungleLanguageManager.shared.aiShieldBannerText(pieceName: piece.type.name)
+            redShieldSkillCount -= 1
+        }
+
+        if let existing = existing, existing.owner == targetPlayer {
+            board[fromPos] = existing
+            board[targetGate] = piece
+            if fromPos == frozenPiecePos { frozenPiecePos = targetGate }
+            else if targetGate == frozenPiecePos { frozenPiecePos = fromPos }
+        } else {
+            board.removeValue(forKey: fromPos)
+            board[targetGate] = piece
+            if fromPos == frozenPiecePos { frozenPiecePos = targetGate }
+            if existing != nil && checkWin(afterMoveTo: targetGate, by: targetPlayer) {
+                winner = targetPlayer
                 playSound(type: .win)
-                updateRoundEvaluation()
+                return
             }
         }
+
+        // Refresh selection hints if the recalled piece was currently selected.
+        if selectedPos == fromPos || selectedPos == targetGate {
+            selectedPos = nil
+            validMoves = []
+            dangerousMoves = []
+        }
+
+        if targetPlayer == .blue {
+            skillBannerText = isVsAI
+                ? JungleLanguageManager.shared.shieldBannerText(pieceName: piece.type.name)
+                : JungleLanguageManager.shared.pvpShieldBannerText(player: JungleLanguageManager.shared.playerName(.blue), pieceName: piece.type.name)
+        } else {
+            skillBannerText = isVsAI
+                ? JungleLanguageManager.shared.aiShieldBannerText(pieceName: piece.type.name)
+                : JungleLanguageManager.shared.pvpShieldBannerText(player: JungleLanguageManager.shared.playerName(.red), pieceName: piece.type.name)
+        }
+        playSound(type: .win)
+        updateRoundEvaluation()
     }
     
-    func activateFreezeSkill(for player: Player = .blue) {
+    func activateFreezeSkill(for player: Player? = nil) {
+        let targetPlayer = player ?? activeControlPlayer
         guard winner == nil && !isThinking else { return }
-        let opponent = player.opponent
-        if player == .blue {
-            guard blueFreezeSkillCount > 0, currentTurn == .blue else { return }
-            var targetPos: Position? = nil
-            var highestScore = -99999
-            
-            for (pos, p) in board where p.owner == opponent {
-                let distToDen = abs(pos.row - 8) + abs(pos.col - 3)
-                let score = p.type.pieceValue - (distToDen * 150)
-                if score > highestScore {
-                    highestScore = score
-                    targetPos = pos
-                }
+        guard currentTurn == targetPlayer else { return }
+
+        let hasCharge = (targetPlayer == .blue) ? (blueFreezeSkillCount > 0) : (redFreezeSkillCount > 0)
+        guard hasCharge else { return }
+
+        let opponent = targetPlayer.opponent
+        let defendedDen = (targetPlayer == .blue) ? Position(row: 8, col: 3) : Position(row: 0, col: 3)
+        var targetPos: Position? = nil
+        var highestScore = -99999
+
+        for (pos, p) in board where p.owner == opponent && pos != frozenPiecePos {
+            let distToDen = abs(pos.row - defendedDen.row) + abs(pos.col - defendedDen.col)
+            let legalCount = calculateValidMoves(from: pos).isEmpty ? 0 : 1
+            let score = p.type.pieceValue - (distToDen * 150) + (legalCount * 500)
+            if score > highestScore {
+                highestScore = score
+                targetPos = pos
             }
-            
-            guard let freezeTarget = targetPos, let targetPiece = board[freezeTarget] else { return }
+        }
+
+        guard let freezeTarget = targetPos, let targetPiece = board[freezeTarget] else { return }
+        if targetPlayer == .blue {
             blueFreezeSkillCount -= 1
-            frozenPiecePos = freezeTarget
-            frozenTurns = 1
-            skillBannerText = JungleLanguageManager.shared.freezeBannerText(pieceName: targetPiece.type.name)
-            playSound(type: .win)
-            updateRoundEvaluation()
+            skillBannerText = isVsAI
+                ? JungleLanguageManager.shared.freezeBannerText(pieceName: targetPiece.type.name)
+                : JungleLanguageManager.shared.pvpFreezeBannerText(player: JungleLanguageManager.shared.playerName(.blue), pieceName: targetPiece.type.name)
         } else {
-            guard redFreezeSkillCount > 0, currentTurn == .red else { return }
-            var targetPos: Position? = nil
-            var highestScore = -99999
-            
-            for (pos, p) in board where p.owner == opponent {
-                let distToDen = abs(pos.row - 0) + abs(pos.col - 3)
-                let score = p.type.pieceValue - (distToDen * 150)
-                if score > highestScore {
-                    highestScore = score
-                    targetPos = pos
-                }
-            }
-            
-            guard let freezeTarget = targetPos, let targetPiece = board[freezeTarget] else { return }
             redFreezeSkillCount -= 1
-            frozenPiecePos = freezeTarget
-            frozenTurns = 1
-            skillBannerText = JungleLanguageManager.shared.aiFreezeBannerText(pieceName: targetPiece.type.name)
-            playSound(type: .win)
-            updateRoundEvaluation()
+            skillBannerText = isVsAI
+                ? JungleLanguageManager.shared.aiFreezeBannerText(pieceName: targetPiece.type.name)
+                : JungleLanguageManager.shared.pvpFreezeBannerText(player: JungleLanguageManager.shared.playerName(.red), pieceName: targetPiece.type.name)
         }
+        frozenPiecePos = freezeTarget
+        frozenTurns = 1
+        playSound(type: .win)
+        updateRoundEvaluation()
     }
     
     func handleTileTap(at pos: Position) {
@@ -515,6 +573,7 @@ class JungleGameEngine: ObservableObject {
         
         let record = MoveRecord(
             from: from, to: to, movedPiece: movingPiece, capturedPiece: capturedPiece,
+            isSkillAction: false,
             blueShieldCount: blueShieldSkillCount,
             redShieldCount: redShieldSkillCount,
             blueFrenzyCount: blueFrenzySkillCount,
@@ -548,25 +607,18 @@ class JungleGameEngine: ObservableObject {
         dangerousMoves = []
         threatenedPieces = []
         optimalAdvice = nil
-        
-        if movingPiece.owner == .blue && blueFrenzyRemainingTurns > 0 {
-            blueFrenzyRemainingTurns -= 1
-        }
-        if movingPiece.owner == .red && redFrenzyRemainingTurns > 0 {
-            redFrenzyRemainingTurns -= 1
-        }
-        
-        if let fPos = frozenPiecePos {
-            if board[fPos] == nil || to == fPos {
-                frozenPiecePos = nil
-                frozenTurns = 0
-            } else if let fPiece = board[fPos], fPiece.owner == movingPiece.owner {
-                frozenTurns -= 1
-                if frozenTurns <= 0 {
-                    frozenPiecePos = nil
-                }
-            }
-        }
+
+        let nextState = Self.advanceSimState(
+            state: currentSimState,
+            afterMoveFrom: from,
+            to: to,
+            mover: movingPiece.owner,
+            boardAfterMove: board
+        )
+        blueFrenzyRemainingTurns = nextState.blueFrenzyTurns
+        redFrenzyRemainingTurns = nextState.redFrenzyTurns
+        frozenPiecePos = nextState.frozenPos
+        frozenTurns = nextState.frozenTurns
         
         if blueFrenzyRemainingTurns == 0 && redFrenzyRemainingTurns == 0 && frozenPiecePos == nil {
             skillBannerText = nil
@@ -580,30 +632,70 @@ class JungleGameEngine: ObservableObject {
         
         currentTurn = currentTurn.opponent
         
-        // 困毙胜负判定：若轮到行动的一方无任何合法走步，直接判负
+        // 困毙胜负判定：先检查是否仅因寒冰禁锢导致唯一棋子无法动弹，若解除冰封也无合法走步才是真困毙
         if !hasLegalMoves(for: currentTurn) {
-            winner = currentTurn.opponent
-            playSound(type: .win)
-            return
+            if frozenPiecePos != nil && hasLegalMoves(for: currentTurn, ignoreFreeze: true) {
+                let skippedName = JungleLanguageManager.shared.playerName(currentTurn)
+                frozenPiecePos = nil
+                frozenTurns = 0
+                skillBannerText = JungleLanguageManager.shared.freezeThawedSkipBanner(skippedPlayer: skippedName)
+                currentTurn = currentTurn.opponent
+            } else {
+                winner = currentTurn.opponent
+                playSound(type: .win)
+                return
+            }
         }
         
         updateRoundEvaluation()
         
         if isVsAI && currentTurn == .red {
-            isThinking = true
-            let epoch = gameEpoch
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-                guard let self = self else { return }
-                guard self.gameEpoch == epoch, self.isVsAI, self.currentTurn == .red, self.winner == nil, self.isThinking else { return }
-                self.triggerAIMove()
+            scheduleAIMove()
+        }
+    }
+
+    private func scheduleAIMove() {
+        isThinking = true
+        let epoch = gameEpoch
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            guard let self = self else { return }
+            guard self.gameEpoch == epoch, self.isVsAI, self.currentTurn == .red, self.winner == nil, self.isThinking else { return }
+            self.evaluateAndTriggerAISkills()
+            if self.winner != nil || self.currentTurn != .red {
+                self.isThinking = false
+                return
+            }
+
+            let boardSnap = self.board
+            let stateSnap = self.currentSimState
+            let historySnap = self.history
+            let doctrineSnap = self.currentDoctrine
+            let difficultySnap = self.aiDifficulty
+
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let rawCandidates = JungleGameEngine.searchRawCandidates(
+                    boardState: boardSnap,
+                    playerSide: .red,
+                    state: stateSnap,
+                    history: historySnap,
+                    doctrine: doctrineSnap,
+                    difficulty: difficultySnap
+                )
+
+                DispatchQueue.main.async {
+                    guard let self = self else { return }
+                    guard self.gameEpoch == epoch, self.isVsAI, self.currentTurn == .red, self.winner == nil, self.isThinking else { return }
+                    self.isThinking = false
+                    self.commitAIChoice(rawCandidates: rawCandidates)
+                }
             }
         }
     }
     
-    func hasLegalMoves(for player: Player) -> Bool {
+    func hasLegalMoves(for player: Player, ignoreFreeze: Bool = false) -> Bool {
+        let state = ignoreFreeze ? SimState(frozenPos: nil, frozenTurns: 0, blueFrenzyTurns: blueFrenzyRemainingTurns, redFrenzyTurns: redFrenzyRemainingTurns) : currentSimState
         for (pos, piece) in board where piece.owner == player {
-            let moves = calculateValidMoves(from: pos)
-            if !moves.isEmpty {
+            if !Self.calculateValidMovesOnBoard(boardState: board, from: pos, state: state).isEmpty {
                 return true
             }
         }
@@ -614,10 +706,9 @@ class JungleGameEngine: ObservableObject {
         guard !history.isEmpty, winner == nil else { return }
         gameEpoch += 1
         isThinking = false
-        let stepsToUndo = (isVsAI && history.count >= 2) ? 2 : 1
-        
-        for _ in 0..<stepsToUndo {
-            guard let last = history.popLast() else { break }
+
+        var undoneOnce = false
+        while let last = history.popLast() {
             board[last.from] = last.movedPiece
             if let captured = last.capturedPiece {
                 board[last.to] = captured
@@ -637,13 +728,23 @@ class JungleGameEngine: ObservableObject {
             frozenPiecePos = last.frozenPos
             frozenTurns = last.frozenTurnsCount
             skillBannerText = last.bannerText
+            undoneOnce = true
+
+            // In vsAI mode, never stop on Red's turn (deadlock) — keep popping until Blue's action is restored.
+            if !isVsAI || currentTurn == .blue {
+                break
+            }
+        }
+
+        if isVsAI && currentTurn != .blue && undoneOnce {
+            currentTurn = .blue
         }
         
         selectedPos = nil
         validMoves = []
         dangerousMoves = []
         threatenedPieces = []
-        lastOpponentMove = history.last(where: { $0.movedPiece.owner != currentTurn })
+        lastOpponentMove = history.last(where: { !$0.isSkillAction && $0.movedPiece.owner != currentTurn })
         updateRoundEvaluation()
         playSound(type: .undo)
     }
@@ -678,24 +779,25 @@ class JungleGameEngine: ObservableObject {
         let playerTarget: Player = isVsAI ? .blue : currentTurn
         scanThreatenedPieces(for: playerTarget)
         
-        var bluePower = 0
-        var redPower = 0
         var blueDistToDen = 99
         var redDistToDen = 99
         for (pos, piece) in board {
-            let power = piece.type.pieceValue
             if piece.owner == .blue {
-                bluePower += power
                 let dist = abs(pos.row - 0) + abs(pos.col - 3)
                 blueDistToDen = min(blueDistToDen, dist)
             } else {
-                redPower += power
                 let dist = abs(pos.row - 8) + abs(pos.col - 3)
                 redDistToDen = min(redDistToDen, dist)
             }
         }
-        let total = max(1, bluePower + redPower)
-        var percent = Int((Double(bluePower) / Double(total)) * 100.0)
+        let boardScore = Self.evaluateBoardScore(
+            customBoard: board,
+            for: .blue,
+            state: currentSimState,
+            doctrine: currentDoctrine,
+            moveCount: moveCount
+        )
+        var percent = Int((100.0 / (1.0 + exp(-Double(boardScore) / 4800.0))).rounded())
         if blueDistToDen <= 3 { percent = max(percent, 85) }
         if blueDistToDen <= 1 { percent = 98 }
         if redDistToDen <= 2 { percent = min(percent, 25) }
@@ -712,8 +814,9 @@ class JungleGameEngine: ObservableObject {
     private func scanThreatenedPieces(for player: Player) {
         var threatened = Set<Position>()
         let opponent = player.opponent
+        let state = currentSimState
         for (oppPos, oppPiece) in board where oppPiece.owner == opponent {
-            let oppMoves = calculateValidMoves(from: oppPos)
+            let oppMoves = Self.calculateValidMovesOnBoard(boardState: board, from: oppPos, state: state)
             for targetPos in oppMoves {
                 if let targetPiece = board[targetPos], targetPiece.owner == player {
                     threatened.insert(targetPos)
@@ -722,25 +825,64 @@ class JungleGameEngine: ObservableObject {
         }
         self.threatenedPieces = threatened
     }
+
+    nonisolated static func advanceSimState(
+        state: SimState,
+        afterMoveFrom from: Position,
+        to: Position,
+        mover: Player,
+        boardAfterMove: [Position: Piece]
+    ) -> SimState {
+        var next = state
+        if mover == .blue && next.blueFrenzyTurns > 0 {
+            next.blueFrenzyTurns -= 1
+        }
+        if mover == .red && next.redFrenzyTurns > 0 {
+            next.redFrenzyTurns -= 1
+        }
+        if let fPos = next.frozenPos {
+            if boardAfterMove[fPos] == nil || to == fPos {
+                next.frozenPos = nil
+                next.frozenTurns = 0
+            } else if let fPiece = boardAfterMove[fPos], fPiece.owner == mover {
+                next.frozenTurns -= 1
+                if next.frozenTurns <= 0 {
+                    next.frozenPos = nil
+                }
+            }
+        }
+        return next
+    }
     
     // 检查某个位置的棋子是否正在被敌人直接威胁
-    private func isPositionThreatened(pos: Position, piece: Piece, boardState: [Position: Piece]) -> Bool {
+    nonisolated static func isPositionThreatened(pos: Position, piece: Piece, boardState: [Position: Piece], state: SimState = SimState()) -> Bool {
         let opponent = piece.owner.opponent
         for (oppPos, oppPiece) in boardState where oppPiece.owner == opponent {
-            let oppMoves = calculateValidMovesOnBoard(boardState: boardState, from: oppPos)
+            let oppMoves = calculateValidMovesOnBoard(boardState: boardState, from: oppPos, state: state)
             if oppMoves.contains(pos) {
                 return true
             }
         }
         return false
     }
+
+    private func isPositionThreatened(pos: Position, piece: Piece, boardState: [Position: Piece]) -> Bool {
+        Self.isPositionThreatened(pos: pos, piece: piece, boardState: boardState, state: currentSimState)
+    }
     
-    // 检查重复往复循环步数 (禁长捉/破死循环 - 智能版：逃命与吃子绝不惩罚)
-    private func calculateRepetitionPenalty(from: Position, to: Position, piece: Piece, isUnderThreat: Bool, isCapture: Bool) -> Int {
+    // 检查重复往复循环步数 (禁长捉/破死循环 - 扩大16步检测并捕捉三步绕圈，逃命与吃子绝不惩罚)
+    nonisolated static func calculateRepetitionPenalty(
+        history: [MoveRecord],
+        from: Position,
+        to: Position,
+        piece: Piece,
+        isUnderThreat: Bool,
+        isCapture: Bool
+    ) -> Int {
         if isUnderThreat || isCapture { return 0 }
         
         var penalty = 0
-        let recentMoves = history.suffix(10).filter { $0.movedPiece.owner == piece.owner }
+        let recentMoves = history.filter { !$0.isSkillAction }.suffix(16).filter { $0.movedPiece.owner == piece.owner }
         
         var backAndForthCount = 0
         var visitedCount = 0
@@ -764,7 +906,13 @@ class JungleGameEngine: ObservableObject {
     }
     
     // MARK: - 🧠 棋局估值函数 (宗师级位置热力图与战术矩阵)
-    func evaluateBoardScore(customBoard: [Position: Piece], for player: Player) -> Int {
+    nonisolated static func evaluateBoardScore(
+        customBoard: [Position: Piece],
+        for player: Player,
+        state: SimState = SimState(),
+        doctrine: StrategicDoctrine = .lionBlitz,
+        moveCount: Int = 20
+    ) -> Int {
         let blueDen = Position(row: 8, col: 3)
         let redDen = Position(row: 0, col: 3)
         
@@ -802,6 +950,7 @@ class JungleGameEngine: ObservableObject {
         var oppRatPos: Position? = nil
         var oppElephantPos: Position? = nil
         var myRatPos: Position? = nil
+        let isOpening = moveCount < 10
         
         for (pos, piece) in customBoard {
             if piece.owner == player {
@@ -836,7 +985,7 @@ class JungleGameEngine: ObservableObject {
                 if pos.row == 2 || pos.row == 6 {
                     posBonus += 600
                     if [1, 2, 4, 5].contains(pos.col) {
-                        posBonus += 700 // 正对河道发射阵地
+                        posBonus += 700
                     }
                 }
             }
@@ -845,25 +994,40 @@ class JungleGameEngine: ObservableObject {
             if piece.type == .rat && getTileType(at: pos) == .river {
                 posBonus += 750
             }
+
+            // 开局棋风流派细微偏好（不干扰战术大局）
+            if isOpening {
+                switch doctrine {
+                case .lionBlitz:
+                    if piece.type == .lion || piece.type == .tiger { posBonus += 70 }
+                case .elephantTank:
+                    if piece.type == .elephant || piece.type == .dog { posBonus += 70 }
+                case .ratStealth:
+                    if piece.type == .rat { posBonus += 80 }
+                case .packHunt:
+                    if piece.type == .wolf || piece.type == .leopard { posBonus += 70 }
+                }
+            }
+
+            // 冰封与越级状态感知
+            if state.frozenPos == pos && state.frozenTurns > 0 {
+                posBonus -= 450
+            }
             
             // 5. 陷阱禁区与防守认知
             if isMine {
                 if enemyTraps.contains(pos) {
-                    // 处于敌方陷阱中：极度虚弱，战力降为0，极为危险
                     posBonus -= 3500
                 }
                 if myTraps.contains(pos) {
-                    // 驻守己方陷阱：守门人
                     posBonus += 400
                 }
                 score += (baseVal + posBonus)
             } else {
                 if myTraps.contains(pos) {
-                    // 敌方落入我方陷阱：敌方被大幅削弱
                     posBonus -= 3500
                 }
                 if enemyTraps.contains(pos) {
-                    // 敌方守其自家陷阱
                     posBonus += 400
                 }
                 score -= (baseVal + posBonus)
@@ -885,13 +1049,30 @@ class JungleGameEngine: ObservableObject {
                 else if dist == 2 { score += 2200 }
             }
         }
+
+        // 7. 越级技能残余价值
+        let myFrenzy = (player == .blue) ? state.blueFrenzyTurns : state.redFrenzyTurns
+        let oppFrenzy = (player == .blue) ? state.redFrenzyTurns : state.blueFrenzyTurns
+        if myFrenzy > 0 { score += 900 }
+        if oppFrenzy > 0 { score -= 900 }
         
         return score
     }
+
+    func evaluateBoardScore(customBoard: [Position: Piece], for player: Player) -> Int {
+        Self.evaluateBoardScore(
+            customBoard: customBoard,
+            for: player,
+            state: currentSimState,
+            doctrine: currentDoctrine,
+            moveCount: moveCount
+        )
+    }
     
     func isSquareCoveredByFriendly(boardState: [Position: Piece], pos: Position, owner: Player) -> Bool {
+        let state = currentSimState
         for (friendPos, friendPiece) in boardState where friendPiece.owner == owner && friendPos != pos {
-            let moves = calculateValidMovesOnBoard(boardState: boardState, from: friendPos)
+            let moves = Self.calculateValidMovesOnBoard(boardState: boardState, from: friendPos, state: state)
             if moves.contains(pos) {
                 return true
             }
@@ -900,18 +1081,64 @@ class JungleGameEngine: ObservableObject {
     }
     
     // MARK: - 👑 宗师级 Alpha-Beta 搜索核心辅助模型与算法
-    struct SimMove: Equatable {
+    struct SimMove: Equatable, Sendable {
         let from: Position
         let to: Position
         let piece: Piece
         let captured: Piece?
         var isWin: Bool = false
     }
+
+    private enum TTFlag: Int, Sendable {
+        case exact = 0
+        case lowerBound = 1
+        case upperBound = 2
+    }
+
+    private struct TTEntry: Sendable {
+        let depth: Int
+        let flag: TTFlag
+        let score: Int
+    }
+
+    private enum AdviceKind: Sendable {
+        case win
+        case counterKill(invaderType: AnimalType)
+        case blockGate(invaderType: AnimalType)
+        case fallBack(invaderType: AnimalType)
+        case ratSwimEvade
+        case ratFlee
+        case pieceRetreat
+        case huntRiverRat
+        case underwaterPursuit
+        case protectElephant
+        case elephantEscape
+        case flankRat
+        case profitableTrade(captured: AnimalType, oppKiller: AnimalType?)
+        case badTrade(captured: AnimalType)
+        case freeCapture(captured: AnimalType, isJumpRiver: Bool)
+        case assaultDen
+        case approachDen
+        case recommended
+    }
+
+    private struct RawMoveCandidate: Sendable {
+        let from: Position
+        let to: Position
+        let piece: Piece
+        let score: Int
+        let kind: AdviceKind
+        let bestOppPieceType: AnimalType?
+        let isEmergency: Bool
+        let isWin: Bool
+        let isTrade: Bool
+    }
     
-    private func getAllSimMovesForPlayer(boardState: [Position: Piece], for player: Player) -> [SimMove] {
+    nonisolated private static func getAllSimMovesForPlayer(boardState: [Position: Piece], for player: Player, state: SimState) -> [SimMove] {
         var moves: [SimMove] = []
+        moves.reserveCapacity(28)
         for (pos, piece) in boardState where piece.owner == player {
-            let dests = calculateValidMovesOnBoard(boardState: boardState, from: pos)
+            let dests = calculateValidMovesOnBoard(boardState: boardState, from: pos, state: state)
             for dest in dests {
                 let cap = boardState[dest]
                 var isWin = false
@@ -924,7 +1151,8 @@ class JungleGameEngine: ObservableObject {
         return moves
     }
     
-    private func orderSimMoves(moves: [SimMove], boardState: [Position: Piece], player: Player) -> [SimMove] {
+    nonisolated private static func orderSimMoves(moves: [SimMove], for player: Player) -> [SimMove] {
+        let enemyDen = (player == .blue) ? Position(row: 0, col: 3) : Position(row: 8, col: 3)
         return moves.sorted { m1, m2 in
             var s1 = 0
             var s2 = 0
@@ -936,79 +1164,169 @@ class JungleGameEngine: ObservableObject {
             if let cap2 = m2.captured {
                 s2 += cap2.type.rawValue * 1000 - m2.piece.type.rawValue * 50
             }
-            if (m1.piece.type == .lion || m1.piece.type == .tiger) && abs(m1.from.row - m1.to.row) > 1 {
+            if (m1.piece.type == .lion || m1.piece.type == .tiger) && (abs(m1.from.row - m1.to.row) > 1 || abs(m1.from.col - m1.to.col) > 1) {
                 s1 += 3000
             }
-            if (m2.piece.type == .lion || m2.piece.type == .tiger) && abs(m2.from.row - m2.to.row) > 1 {
+            if (m2.piece.type == .lion || m2.piece.type == .tiger) && (abs(m2.from.row - m2.to.row) > 1 || abs(m2.from.col - m2.to.col) > 1) {
                 s2 += 3000
             }
+            let d1 = (abs(m1.from.row - enemyDen.row) + abs(m1.from.col - enemyDen.col)) - (abs(m1.to.row - enemyDen.row) + abs(m1.to.col - enemyDen.col))
+            let d2 = (abs(m2.from.row - enemyDen.row) + abs(m2.from.col - enemyDen.col)) - (abs(m2.to.row - enemyDen.row) + abs(m2.to.col - enemyDen.col))
+            s1 += d1 * 30
+            s2 += d2 * 30
             return s1 > s2
         }
     }
     
     // 静态吃子延伸搜索 (Quiescence Search: 彻底消灭地平线效应与贪吃被杀)
-    private func quiescenceSearch(boardState: [Position: Piece], alpha: Int, beta: Int, player: Player, maxQDepth: Int) -> Int {
+    nonisolated private static func quiescenceSearch(
+        boardState: [Position: Piece],
+        state: SimState,
+        alpha: Int,
+        beta: Int,
+        player: Player,
+        maxQDepth: Int,
+        doctrine: StrategicDoctrine,
+        moveCount: Int
+    ) -> Int {
         var currentAlpha = alpha
-        let standPat = evaluateBoardScore(customBoard: boardState, for: player)
+        let standPat = evaluateBoardScore(customBoard: boardState, for: player, state: state, doctrine: doctrine, moveCount: moveCount)
         if standPat >= beta { return beta }
         if standPat > currentAlpha { currentAlpha = standPat }
         if maxQDepth <= 0 { return standPat }
         
-        let allMoves = getAllSimMovesForPlayer(boardState: boardState, for: player)
+        let allMoves = getAllSimMovesForPlayer(boardState: boardState, for: player, state: state)
         let tacticalMoves = allMoves.filter { $0.captured != nil || $0.isWin }
         if tacticalMoves.isEmpty { return standPat }
         
-        let ordered = orderSimMoves(moves: tacticalMoves, boardState: boardState, player: player)
+        let ordered = orderSimMoves(moves: tacticalMoves, for: player)
         for m in ordered {
             if m.isWin { return 900_000 }
             var nextBoard = boardState
             nextBoard.removeValue(forKey: m.from)
             nextBoard[m.to] = m.piece
+            let nextState = advanceSimState(state: state, afterMoveFrom: m.from, to: m.to, mover: player, boardAfterMove: nextBoard)
             
-            let score = -quiescenceSearch(boardState: nextBoard, alpha: -beta, beta: -currentAlpha, player: player.opponent, maxQDepth: maxQDepth - 1)
+            let score = -quiescenceSearch(
+                boardState: nextBoard,
+                state: nextState,
+                alpha: -beta,
+                beta: -currentAlpha,
+                player: player.opponent,
+                maxQDepth: maxQDepth - 1,
+                doctrine: doctrine,
+                moveCount: moveCount + 1
+            )
             if score >= beta { return beta }
             if score > currentAlpha { currentAlpha = score }
         }
         return currentAlpha
     }
     
-    // Alpha-Beta 剪枝搜索
-    private func alphaBetaSearch(boardState: [Position: Piece], depth: Int, alpha: Int, beta: Int, player: Player) -> Int {
+    // Alpha-Beta 剪枝 + 置换表搜索
+    nonisolated private static func alphaBetaSearch(
+        boardState: [Position: Piece],
+        state: SimState,
+        depth: Int,
+        alpha: Int,
+        beta: Int,
+        player: Player,
+        doctrine: StrategicDoctrine,
+        moveCount: Int,
+        tt: inout [UInt64: TTEntry]
+    ) -> Int {
         if depth <= 0 {
-            return quiescenceSearch(boardState: boardState, alpha: alpha, beta: beta, player: player, maxQDepth: 2)
+            return quiescenceSearch(
+                boardState: boardState,
+                state: state,
+                alpha: alpha,
+                beta: beta,
+                player: player,
+                maxQDepth: 2,
+                doctrine: doctrine,
+                moveCount: moveCount
+            )
+        }
+
+        let originalAlpha = alpha
+        var currentAlpha = alpha
+        var currentBeta = beta
+        let key = JungleZobrist.computeHash(board: boardState, player: player, state: state)
+
+        if let entry = tt[key], entry.depth >= depth {
+            switch entry.flag {
+            case .exact:
+                return entry.score
+            case .lowerBound:
+                currentAlpha = max(currentAlpha, entry.score)
+            case .upperBound:
+                currentBeta = min(currentBeta, entry.score)
+            }
+            if currentAlpha >= currentBeta {
+                return entry.score
+            }
         }
         
-        var currentAlpha = alpha
-        let allMoves = getAllSimMovesForPlayer(boardState: boardState, for: player)
+        let allMoves = getAllSimMovesForPlayer(boardState: boardState, for: player, state: state)
         if allMoves.isEmpty { return -900_000 }
         
-        let ordered = orderSimMoves(moves: allMoves, boardState: boardState, player: player)
+        let ordered = orderSimMoves(moves: allMoves, for: player)
+        var bestScore = -99_999_999
         for m in ordered {
             if m.isWin { return 900_000 + depth }
             var nextBoard = boardState
             nextBoard.removeValue(forKey: m.from)
             nextBoard[m.to] = m.piece
+            let nextState = advanceSimState(state: state, afterMoveFrom: m.from, to: m.to, mover: player, boardAfterMove: nextBoard)
             
-            let score = -alphaBetaSearch(boardState: nextBoard, depth: depth - 1, alpha: -beta, beta: -currentAlpha, player: player.opponent)
-            if score >= beta { return beta }
-            if score > currentAlpha { currentAlpha = score }
+            let score = -alphaBetaSearch(
+                boardState: nextBoard,
+                state: nextState,
+                depth: depth - 1,
+                alpha: -currentBeta,
+                beta: -currentAlpha,
+                player: player.opponent,
+                doctrine: doctrine,
+                moveCount: moveCount + 1,
+                tt: &tt
+            )
+            if score > bestScore { bestScore = score }
+            if bestScore > currentAlpha { currentAlpha = bestScore }
+            if currentAlpha >= currentBeta { break }
         }
-        return currentAlpha
+
+        if abs(bestScore) < 800_000 && tt.count < 24_000 {
+            let flag: TTFlag = (bestScore <= originalAlpha) ? .upperBound : ((bestScore >= beta) ? .lowerBound : .exact)
+            tt[key] = TTEntry(depth: depth, flag: flag, score: bestScore)
+        }
+        return bestScore
     }
     
-    // MARK: - 🏆 核心最优解推演中枢 (红方 AI & 蓝方教学建议 共享的宗师博弈引擎)
-    func searchOptimalMoveCandidates(for playerSide: Player) -> [(from: Position, to: Position, piece: Piece, score: Int, advice: OptimalMoveAdvice)] {
+    // MARK: - 🏆 核心最优解推演中枢 (纯值语义，可安全在后台线程并行推演)
+    nonisolated private static func searchRawCandidates(
+        boardState: [Position: Piece],
+        playerSide: Player,
+        state: SimState,
+        history: [MoveRecord],
+        doctrine: StrategicDoctrine,
+        difficulty: AIDifficulty
+    ) -> [RawMoveCandidate] {
         let enemyDen = (playerSide == .blue ? Position(row: 0, col: 3) : Position(row: 8, col: 3))
         let myDen = (playerSide == .blue ? Position(row: 8, col: 3) : Position(row: 0, col: 3))
         let myChokePoints: Set<Position> = (playerSide == .blue ?
             [Position(row: 8, col: 2), Position(row: 8, col: 4), Position(row: 7, col: 3), Position(row: 7, col: 2), Position(row: 7, col: 4)] :
             [Position(row: 0, col: 2), Position(row: 0, col: 4), Position(row: 1, col: 3), Position(row: 1, col: 2), Position(row: 1, col: 4)])
-        
-        // 🚨 1. 大本营受威胁检测
+        let moveCount = history.filter { !$0.isSkillAction }.count
+        // Adaptive depth: 6-ply tactical horizon in mid/endgame (<= 12 pieces), 4-ply in crowded opening
+        let searchDepth = (difficulty == .hard && boardState.count <= 12) ? 3 : 2
+        var tt: [UInt64: TTEntry] = [:]
+        tt.reserveCapacity(4096)
+
+        // 🚨 1. 大本营紧急受威胁检测（仅在敌军逼近兽穴 dist <= 2 时进入守家模式，防止中局误判回撤）
         var urgentHomeInvaders: [(pos: Position, piece: Piece, dist: Int)] = []
-        for (rPos, rPiece) in board where rPiece.owner != playerSide {
+        for (rPos, rPiece) in boardState where rPiece.owner != playerSide {
             let dist = abs(rPos.row - myDen.row) + abs(rPos.col - myDen.col)
-            if dist <= 3 {
+            if dist <= 2 {
                 urgentHomeInvaders.append((rPos, rPiece, dist))
             }
         }
@@ -1018,7 +1336,7 @@ class JungleGameEngine: ObservableObject {
         // 🚨 2. 我方大象受敌鼠威胁检测
         var myElephantPos: Position? = nil
         var oppRatPos: Position? = nil
-        for (pos, piece) in board {
+        for (pos, piece) in boardState {
             if piece.owner == playerSide && piece.type == .elephant { myElephantPos = pos }
             if piece.owner != playerSide && piece.type == .rat { oppRatPos = pos }
         }
@@ -1035,51 +1353,53 @@ class JungleGameEngine: ObservableObject {
             return false
         }()
         
-        var evaluatedMoves: [(from: Position, to: Position, piece: Piece, score: Int, advice: OptimalMoveAdvice)] = []
+        var evaluatedMoves: [RawMoveCandidate] = []
         
-        for (from, piece) in board where piece.owner == playerSide {
-            let moves = calculateValidMoves(from: from)
-            let isCurrentPieceUnderThreat = isPositionThreatened(pos: from, piece: piece, boardState: board)
+        for (from, piece) in boardState where piece.owner == playerSide {
+            let moves = calculateValidMovesOnBoard(boardState: boardState, from: from, state: state)
+            let isCurrentPieceUnderThreat = isPositionThreatened(pos: from, piece: piece, boardState: boardState, state: state)
+            let dangerousSet = calculateDangerousMoves(boardState: boardState, from: from, moves: moves, state: state)
             
             for to in moves {
-                // 🏆 一步直接占穴获胜 (绝对终局最优解)
+                // 🏆 一步直接占穴获胜
                 if to == enemyDen {
-                    let winAdv = OptimalMoveAdvice(
-                        from: from, to: to, piece: piece,
-                        headline: JungleLanguageManager.shared.adviceWinHeadline,
-                        detailReason: JungleLanguageManager.shared.adviceWinDetail,
-                        forecast3Steps: JungleLanguageManager.shared.adviceWinForecast(piece: piece.type.name, winner: JungleLanguageManager.shared.playerName(playerSide)),
-                        badgeText: JungleLanguageManager.shared.adviceWinBadge,
+                    return [RawMoveCandidate(
+                        from: from, to: to, piece: piece, score: 10_000_000,
+                        kind: .win, bestOppPieceType: nil,
                         isEmergency: false, isWin: true, isTrade: false
-                    )
-                    return [(from, to, piece, 10_000_000, winAdv)]
+                    )]
                 }
                 
-                // 1. 模拟 Step 1：我方走棋
-                var simBoard1 = board
+                var simBoard1 = boardState
                 let captured1 = simBoard1[to]
                 simBoard1.removeValue(forKey: from)
                 simBoard1[to] = piece
+                let nextState1 = advanceSimState(state: state, afterMoveFrom: from, to: to, mover: playerSide, boardAfterMove: simBoard1)
                 
-                // 2. Alpha-Beta + Quiescence 主力战术评估 (深度 3 步 + 延伸吃子，耗时仅 ~25ms)
-                let minimaxScore = -alphaBetaSearch(boardState: simBoard1, depth: 2, alpha: -9_999_999, beta: 9_999_999, player: playerSide.opponent)
+                let minimaxScore = -alphaBetaSearch(
+                    boardState: simBoard1,
+                    state: nextState1,
+                    depth: searchDepth,
+                    alpha: -9_999_999,
+                    beta: 9_999_999,
+                    player: playerSide.opponent,
+                    doctrine: doctrine,
+                    moveCount: moveCount + 1,
+                    tt: &tt
+                )
                 
-                // 3. 提取主变例 (敌方最强战术反制预测)
-                let oppMoves = getAllSimMovesForPlayer(boardState: simBoard1, for: playerSide.opponent)
-                let bestOppMove = orderSimMoves(moves: oppMoves, boardState: simBoard1, player: playerSide.opponent).first
+                let oppMoves = getAllSimMovesForPlayer(boardState: simBoard1, for: playerSide.opponent, state: nextState1)
+                let bestOppMove = orderSimMoves(moves: oppMoves, for: playerSide.opponent).first
                 
-                let isDangerousDest = calculateDangerousMoves(from: from, moves: [to]).contains(to)
+                let isDangerousDest = dangerousSet.contains(to)
                 let toTile = getTileType(at: to)
                 let curDist = abs(from.row - enemyDen.row) + abs(from.col - enemyDen.col)
                 let newDist = abs(to.row - enemyDen.row) + abs(to.col - enemyDen.col)
                 
                 var totalScore = minimaxScore
-                var headline = JungleLanguageManager.shared.recommendedMoveHeadline(piece.type)
-                var detail = JungleLanguageManager.shared.recommendedMoveDetail
-                var badge = JungleLanguageManager.shared.recommendedMoveBadge
+                var kind: AdviceKind = .recommended
                 var isEm = false
                 var isTr = false
-                var forecastText = ""
                 
                 // 🚨 4. 【大本营生死保卫战】
                 if isHomeUnderSiege, let inv = closestInvader {
@@ -1089,65 +1409,43 @@ class JungleGameEngine: ObservableObject {
                     let newDistToInv = abs(to.row - inv.pos.row) + abs(to.col - inv.pos.col)
                     
                     if to == inv.pos {
-                        totalScore += 25000
-                        headline = JungleLanguageManager.shared.adviceCounterKillHeadline
-                        detail = JungleLanguageManager.shared.adviceCounterKillDetail(piece: piece.type.name, inv: inv.piece.type.name)
-                        badge = JungleLanguageManager.shared.adviceCounterKillBadge
+                        totalScore += isDangerousDest ? 12000 : 25000
+                        kind = .counterKill(invaderType: inv.piece.type)
                         isEm = true
-                    } else if to == myDen || myChokePoints.contains(to) {
-                        totalScore += 18000
-                        headline = JungleLanguageManager.shared.adviceBlockGateHeadline
-                        detail = JungleLanguageManager.shared.adviceBlockGateDetail(piece: piece.type.name, inv: inv.piece.type.name)
-                        badge = JungleLanguageManager.shared.adviceBlockGateBadge
+                    } else if (to == myDen || myChokePoints.contains(to)) && (!isDangerousDest || inv.dist == 1) {
+                        totalScore += isDangerousDest ? 7000 : 15000
+                        kind = .blockGate(invaderType: inv.piece.type)
                         isEm = true
-                    } else if newDistToDen < curDistToDen || newDistToInv < curDistToInv {
-                        totalScore += 10000
-                        headline = JungleLanguageManager.shared.adviceFallBackHeadline
-                        detail = JungleLanguageManager.shared.adviceFallBackDetail(piece: piece.type.name, inv: inv.piece.type.name)
-                        badge = JungleLanguageManager.shared.adviceFallBackBadge
+                    } else if (newDistToDen < curDistToDen || newDistToInv < curDistToInv) && !isDangerousDest {
+                        totalScore += 4500
+                        kind = .fallBack(invaderType: inv.piece.type)
                         isEm = true
                     }
-                    forecastText = JungleLanguageManager.shared.adviceHomeDefenseForecast(piece: piece.type.name)
                 }
                 // 🛡️ 5. 【己方受威胁棋子紧急避险/逃入河中】
                 else if isCurrentPieceUnderThreat && !isDangerousDest {
-                    totalScore += 8000 + piece.type.pieceValue / 2
+                    totalScore += 5500 + piece.type.pieceValue / 2
                     isEm = true
                     
                     if toTile == .river && piece.type == .rat {
-                        headline = JungleLanguageManager.shared.adviceRatSwimEvadeHeadline
-                        detail = JungleLanguageManager.shared.adviceRatSwimEvadeDetail
-                        badge = JungleLanguageManager.shared.adviceRatSwimEvadeBadge
-                        forecastText = JungleLanguageManager.shared.adviceRatSwimEvadeForecast
+                        kind = .ratSwimEvade
                     } else if piece.type == .rat {
-                        headline = JungleLanguageManager.shared.adviceRatFleeHeadline
-                        detail = JungleLanguageManager.shared.adviceRatFleeDetail
-                        badge = JungleLanguageManager.shared.adviceRatFleeBadge
-                        forecastText = JungleLanguageManager.shared.adviceRatFleeForecast
+                        kind = .ratFlee
                     } else {
-                        headline = JungleLanguageManager.shared.advicePieceRetreatHeadline(piece: piece.type.name)
-                        detail = JungleLanguageManager.shared.advicePieceRetreatDetail(piece: piece.type.name)
-                        badge = JungleLanguageManager.shared.advicePieceRetreatBadge
-                        forecastText = JungleLanguageManager.shared.advicePieceRetreatForecast(piece: piece.type.name)
+                        kind = .pieceRetreat
                     }
                 }
                 // 🌊 6. 【水中清障·解除跳河封锁】
                 else if isOppRatInRiver, let rPos = oppRatPos, piece.type == .rat {
                     if to == rPos {
-                        totalScore += 15000
-                        headline = JungleLanguageManager.shared.adviceHuntRiverRatHeadline
-                        detail = JungleLanguageManager.shared.adviceHuntRiverRatDetail
-                        badge = JungleLanguageManager.shared.adviceHuntRiverRatBadge
-                        forecastText = JungleLanguageManager.shared.adviceHuntRiverRatForecast
+                        totalScore += 14000
+                        kind = .huntRiverRat
                     } else {
                         let curD = abs(from.row - rPos.row) + abs(from.col - rPos.col)
                         let newD = abs(to.row - rPos.row) + abs(to.col - rPos.col)
-                        if newD < curD {
-                            totalScore += 4000
-                            headline = JungleLanguageManager.shared.adviceUnderwaterPursuitHeadline
-                            detail = JungleLanguageManager.shared.adviceUnderwaterPursuitDetail
-                            badge = JungleLanguageManager.shared.adviceUnderwaterPursuitBadge
-                            forecastText = JungleLanguageManager.shared.adviceUnderwaterPursuitForecast
+                        if newD < curD && !isDangerousDest {
+                            totalScore += 3200
+                            kind = .underwaterPursuit
                         }
                     }
                 }
@@ -1155,105 +1453,214 @@ class JungleGameEngine: ObservableObject {
                 else if ratDistToMyElephant <= 2, let rPos = oppRatPos {
                     if piece.type != .elephant && to == rPos {
                         totalScore += 18000
-                        headline = JungleLanguageManager.shared.adviceProtectElephantHeadline
-                        detail = JungleLanguageManager.shared.adviceProtectElephantDetail(piece: piece.type.name)
-                        badge = JungleLanguageManager.shared.adviceProtectElephantBadge
-                        forecastText = JungleLanguageManager.shared.adviceProtectElephantForecast(piece: piece.type.name)
+                        kind = .protectElephant
                     } else if ratDistToMyElephant == 1 && piece.type == .elephant {
                         let newD = abs(to.row - rPos.row) + abs(to.col - rPos.col)
                         if newD > 1 && !isDangerousDest {
-                            totalScore += 16000
-                            headline = JungleLanguageManager.shared.adviceElephantEscapeHeadline
-                            detail = JungleLanguageManager.shared.adviceElephantEscapeDetail
-                            badge = JungleLanguageManager.shared.adviceElephantEscapeBadge
-                            forecastText = JungleLanguageManager.shared.adviceElephantEscapeForecast
+                            totalScore += 15000
+                            kind = .elephantEscape
                         }
                     } else if ratDistToMyElephant == 2 && piece.type != .elephant {
                         let curD = abs(from.row - rPos.row) + abs(from.col - rPos.col)
                         let newD = abs(to.row - rPos.row) + abs(to.col - rPos.col)
-                        if newD < curD {
-                            totalScore += 5000
-                            headline = JungleLanguageManager.shared.adviceFlankRatHeadline
-                            detail = JungleLanguageManager.shared.adviceFlankRatDetail(piece: piece.type.name)
-                            badge = JungleLanguageManager.shared.adviceFlankRatBadge
-                            forecastText = JungleLanguageManager.shared.adviceFlankRatForecast(piece: piece.type.name)
+                        if newD < curD && !isDangerousDest {
+                            totalScore += 3500
+                            kind = .flankRat
                         }
                     }
                 }
                 // ⚖️ 8. 【正常吃子与战术兑子分析】
                 else if let cap = captured1 {
                     let netProfit = cap.type.pieceValue - piece.type.pieceValue
-                    
                     if isDangerousDest {
                         if netProfit > 0 {
-                            let isRatElephant = (piece.type == .rat && cap.type == .elephant)
-                            headline = JungleLanguageManager.shared.adviceProfitableTradeHeadline(piece: piece.type.name, cap: cap.type.name, isRatElephant: isRatElephant)
-                            detail = JungleLanguageManager.shared.adviceProfitableTradeDetail(cap: cap.type.name, netProfit: netProfit)
-                            badge = JungleLanguageManager.shared.adviceProfitableTradeBadge(netProfit: netProfit)
+                            kind = .profitableTrade(captured: cap.type, oppKiller: bestOppMove?.piece.type)
                             isTr = true
-                            let oppKillerName = bestOppMove?.piece.type.name ?? JungleLanguageManager.shared.enemyStrongPiece
-                            forecastText = JungleLanguageManager.shared.adviceProfitableTradeForecast(
-                                piece: piece.type.name,
-                                cap: cap.type.name,
-                                capVal: cap.type.pieceValue,
-                                oppKiller: oppKillerName,
-                                pieceVal: piece.type.pieceValue,
-                                netProfit: netProfit
-                            )
                         } else {
                             totalScore -= 6000
-                            headline = JungleLanguageManager.shared.adviceBadTradeHeadline
-                            detail = JungleLanguageManager.shared.adviceBadTradeDetail(cap: cap.type.name, loss: abs(netProfit))
-                            badge = JungleLanguageManager.shared.adviceBadTradeBadge
-                            forecastText = JungleLanguageManager.shared.adviceBadTradeForecast(cap: cap.type.name)
+                            kind = .badTrade(captured: cap.type)
                         }
                     } else {
-                        let isRiverJump = (piece.type == .lion || piece.type == .tiger) && (abs(from.row - to.row) > 1)
-                        headline = JungleLanguageManager.shared.adviceFreeCaptureHeadline(cap: cap.type.name, isJumpRiver: isRiverJump)
-                        detail = JungleLanguageManager.shared.adviceFreeCaptureDetail(piece: piece.type.name, cap: cap.type.name, value: cap.type.pieceValue)
-                        badge = JungleLanguageManager.shared.adviceFreeCaptureBadge(cap: cap.type.name)
-                        forecastText = JungleLanguageManager.shared.adviceFreeCaptureForecast(piece: piece.type.name, cap: cap.type.name)
+                        let isRiverJump = (piece.type == .lion || piece.type == .tiger) && (abs(from.row - to.row) > 1 || abs(from.col - to.col) > 1)
+                        kind = .freeCapture(captured: cap.type, isJumpRiver: isRiverJump)
                     }
                 }
                 // 🚶 9. 正常推进
-                else {
-                    if newDist < curDist && !isDangerousDest {
-                        headline = (newDist <= 2) ? JungleLanguageManager.shared.adviceAssaultDenHeadline : JungleLanguageManager.shared.adviceApproachDenHeadline
-                        detail = (newDist <= 2) ? JungleLanguageManager.shared.adviceAssaultDenDetail : JungleLanguageManager.shared.adviceApproachDenDetail(piece: piece.type.name)
-                        badge = (newDist <= 2) ? JungleLanguageManager.shared.adviceAssaultDenBadge : JungleLanguageManager.shared.adviceApproachDenBadge
-                    }
+                else if newDist < curDist && !isDangerousDest {
+                    kind = (newDist <= 2) ? .assaultDen : .approachDen
                 }
                 
-                if forecastText.isEmpty {
-                    let step1Desc = JungleLanguageManager.shared.forecastStep1(piece.type)
-                    let step2Desc = JungleLanguageManager.shared.forecastStep2(bestOppMove?.piece.type)
-                    let step3Desc = JungleLanguageManager.shared.forecastStep3
-                    forecastText = "\(step1Desc) ➔ \(step2Desc) ➔ \(step3Desc)"
-                }
-                
-                // 🛑 10. 智能禁长捉防循环死锁惩罚 (逃命与吃子绝不惩罚)
-                let repPenalty = calculateRepetitionPenalty(from: from, to: to, piece: piece, isUnderThreat: isCurrentPieceUnderThreat, isCapture: captured1 != nil)
+                // 🛑 10. 智能禁长捉防循环死锁惩罚
+                let repPenalty = calculateRepetitionPenalty(
+                    history: history,
+                    from: from,
+                    to: to,
+                    piece: piece,
+                    isUnderThreat: isCurrentPieceUnderThreat,
+                    isCapture: captured1 != nil
+                )
                 totalScore -= repPenalty
                 
-                let adv = OptimalMoveAdvice(
-                    from: from, to: to, piece: piece,
-                    headline: headline, detailReason: detail,
-                    forecast3Steps: forecastText, badgeText: badge,
+                evaluatedMoves.append(RawMoveCandidate(
+                    from: from, to: to, piece: piece, score: totalScore,
+                    kind: kind, bestOppPieceType: bestOppMove?.piece.type,
                     isEmergency: isEm, isWin: false, isTrade: isTr
-                )
-                evaluatedMoves.append((from, to, piece, totalScore, adv))
+                ))
             }
         }
         
-        return evaluatedMoves.sorted(by: { $0.score > $1.score })
+        return evaluatedMoves.sorted { $0.score > $1.score }
+    }
+
+    private func buildAdvice(for raw: RawMoveCandidate, playerSide: Player) -> OptimalMoveAdvice {
+        let lang = JungleLanguageManager.shared
+        let pieceName = lang.animalName(raw.piece.type)
+        var headline = lang.recommendedMoveHeadline(raw.piece.type)
+        var detail = lang.recommendedMoveDetail
+        var badge = lang.recommendedMoveBadge
+        var forecastText = ""
+
+        switch raw.kind {
+        case .win:
+            headline = lang.adviceWinHeadline
+            detail = lang.adviceWinDetail
+            forecastText = lang.adviceWinForecast(piece: pieceName, winner: lang.playerName(playerSide))
+            badge = lang.adviceWinBadge
+        case .counterKill(let invType):
+            let invName = lang.animalName(invType)
+            headline = lang.adviceCounterKillHeadline
+            detail = lang.adviceCounterKillDetail(piece: pieceName, inv: invName)
+            badge = lang.adviceCounterKillBadge
+            forecastText = lang.adviceHomeDefenseForecast(piece: pieceName)
+        case .blockGate(let invType):
+            let invName = lang.animalName(invType)
+            headline = lang.adviceBlockGateHeadline
+            detail = lang.adviceBlockGateDetail(piece: pieceName, inv: invName)
+            badge = lang.adviceBlockGateBadge
+            forecastText = lang.adviceHomeDefenseForecast(piece: pieceName)
+        case .fallBack(let invType):
+            let invName = lang.animalName(invType)
+            headline = lang.adviceFallBackHeadline
+            detail = lang.adviceFallBackDetail(piece: pieceName, inv: invName)
+            badge = lang.adviceFallBackBadge
+            forecastText = lang.adviceHomeDefenseForecast(piece: pieceName)
+        case .ratSwimEvade:
+            headline = lang.adviceRatSwimEvadeHeadline
+            detail = lang.adviceRatSwimEvadeDetail
+            badge = lang.adviceRatSwimEvadeBadge
+            forecastText = lang.adviceRatSwimEvadeForecast
+        case .ratFlee:
+            headline = lang.adviceRatFleeHeadline
+            detail = lang.adviceRatFleeDetail
+            badge = lang.adviceRatFleeBadge
+            forecastText = lang.adviceRatFleeForecast
+        case .pieceRetreat:
+            headline = lang.advicePieceRetreatHeadline(piece: pieceName)
+            detail = lang.advicePieceRetreatDetail(piece: pieceName)
+            badge = lang.advicePieceRetreatBadge
+            forecastText = lang.advicePieceRetreatForecast(piece: pieceName)
+        case .huntRiverRat:
+            headline = lang.adviceHuntRiverRatHeadline
+            detail = lang.adviceHuntRiverRatDetail
+            badge = lang.adviceHuntRiverRatBadge
+            forecastText = lang.adviceHuntRiverRatForecast
+        case .underwaterPursuit:
+            headline = lang.adviceUnderwaterPursuitHeadline
+            detail = lang.adviceUnderwaterPursuitDetail
+            badge = lang.adviceUnderwaterPursuitBadge
+            forecastText = lang.adviceUnderwaterPursuitForecast
+        case .protectElephant:
+            headline = lang.adviceProtectElephantHeadline
+            detail = lang.adviceProtectElephantDetail(piece: pieceName)
+            badge = lang.adviceProtectElephantBadge
+            forecastText = lang.adviceProtectElephantForecast(piece: pieceName)
+        case .elephantEscape:
+            headline = lang.adviceElephantEscapeHeadline
+            detail = lang.adviceElephantEscapeDetail
+            badge = lang.adviceElephantEscapeBadge
+            forecastText = lang.adviceElephantEscapeForecast
+        case .flankRat:
+            headline = lang.adviceFlankRatHeadline
+            detail = lang.adviceFlankRatDetail(piece: pieceName)
+            badge = lang.adviceFlankRatBadge
+            forecastText = lang.adviceFlankRatForecast(piece: pieceName)
+        case .profitableTrade(let capType, let oppKiller):
+            let capName = lang.animalName(capType)
+            let netProfit = capType.pieceValue - raw.piece.type.pieceValue
+            let isRatElephant = (raw.piece.type == .rat && capType == .elephant)
+            headline = lang.adviceProfitableTradeHeadline(piece: pieceName, cap: capName, isRatElephant: isRatElephant)
+            detail = lang.adviceProfitableTradeDetail(cap: capName, netProfit: netProfit)
+            badge = lang.adviceProfitableTradeBadge(netProfit: netProfit)
+            let oppKillerName = oppKiller.map { lang.animalName($0) } ?? lang.enemyStrongPiece
+            forecastText = lang.adviceProfitableTradeForecast(
+                piece: pieceName, cap: capName, capVal: capType.pieceValue,
+                oppKiller: oppKillerName, pieceVal: raw.piece.type.pieceValue, netProfit: netProfit
+            )
+        case .badTrade(let capType):
+            let capName = lang.animalName(capType)
+            let netProfit = capType.pieceValue - raw.piece.type.pieceValue
+            headline = lang.adviceBadTradeHeadline
+            detail = lang.adviceBadTradeDetail(cap: capName, loss: abs(netProfit))
+            badge = lang.adviceBadTradeBadge
+            forecastText = lang.adviceBadTradeForecast(cap: capName)
+        case .freeCapture(let capType, let isJumpRiver):
+            let capName = lang.animalName(capType)
+            headline = lang.adviceFreeCaptureHeadline(cap: capName, isJumpRiver: isJumpRiver)
+            detail = lang.adviceFreeCaptureDetail(piece: pieceName, cap: capName, value: capType.pieceValue)
+            badge = lang.adviceFreeCaptureBadge(cap: capName)
+            forecastText = lang.adviceFreeCaptureForecast(piece: pieceName, cap: capName)
+        case .assaultDen:
+            headline = lang.adviceAssaultDenHeadline
+            detail = lang.adviceAssaultDenDetail
+            badge = lang.adviceAssaultDenBadge
+        case .approachDen:
+            headline = lang.adviceApproachDenHeadline
+            detail = lang.adviceApproachDenDetail(piece: pieceName)
+            badge = lang.adviceApproachDenBadge
+        case .recommended:
+            break
+        }
+
+        if forecastText.isEmpty {
+            let step1Desc = lang.forecastStep1(raw.piece.type)
+            let step2Desc = lang.forecastStep2(raw.bestOppPieceType)
+            let step3Desc = lang.forecastStep3
+            forecastText = "\(step1Desc) ➔ \(step2Desc) ➔ \(step3Desc)"
+        }
+
+        return OptimalMoveAdvice(
+            from: raw.from, to: raw.to, piece: raw.piece,
+            headline: headline, detailReason: detail,
+            forecast3Steps: forecastText, badgeText: badge,
+            isEmergency: raw.isEmergency, isWin: raw.isWin, isTrade: raw.isTrade
+        )
+    }
+
+    func searchOptimalMoveCandidates(for playerSide: Player) -> [(from: Position, to: Position, piece: Piece, score: Int, advice: OptimalMoveAdvice)] {
+        let raws = Self.searchRawCandidates(
+            boardState: board,
+            playerSide: playerSide,
+            state: currentSimState,
+            history: history,
+            doctrine: currentDoctrine,
+            difficulty: aiDifficulty
+        )
+        return raws.map { ($0.from, $0.to, $0.piece, $0.score, buildAdvice(for: $0, playerSide: playerSide)) }
     }
     
     // 🎯 玩家最优解决策 (全面覆盖：大本营保卫 + 己方受威胁紧急逃生/入河避险 + 水中清障 + 战术进攻)
     func computePlayerOptimalMove() {
         let playerSide: Player = isVsAI ? .blue : currentTurn
-        let candidates = searchOptimalMoveCandidates(for: playerSide)
-        if let best = candidates.first {
-            self.optimalAdvice = best.advice
+        let raws = Self.searchRawCandidates(
+            boardState: board,
+            playerSide: playerSide,
+            state: currentSimState,
+            history: history,
+            doctrine: currentDoctrine,
+            difficulty: aiDifficulty
+        )
+        if let best = raws.first {
+            self.optimalAdvice = buildAdvice(for: best, playerSide: playerSide)
         } else {
             self.optimalAdvice = nil
         }
@@ -1262,16 +1669,23 @@ class JungleGameEngine: ObservableObject {
     // MARK: - 🤖 红方电脑走棋与技能决策
     func evaluateAndTriggerAISkills() {
         guard isVsAI && currentTurn == .red && winner == nil else { return }
+        let blueDen = Position(row: 8, col: 3)
         
-        // 1. 🛡️ 守家绝技：当蓝方逼近兽穴 (距离 <= 2) 且门前防守空虚时，召回最强猛兽
+        // 1. 🛡️ 守家绝技：当蓝方逼近兽穴 (距离 <= 2) 且门前防守空虚时，召回最强猛兽（不拉回已兵临蓝穴的功城猛将）
         if redShieldSkillCount > 0 {
             let blueThreatsNearDen = board.filter { pos, piece in
                 piece.owner == .blue && (abs(pos.row - 0) + abs(pos.col - 3) <= 2)
             }
             let gate = Position(row: 1, col: 3)
             let gateDefender = board[gate]
-            let needGateHelp = gateDefender == nil || (gateDefender!.owner == .red && gateDefender!.type.rawValue < 6)
-            if !blueThreatsNearDen.isEmpty && needGateHelp {
+            let gateRank = (gateDefender?.owner == .red) ? (gateDefender?.type.rawValue ?? 0) : 0
+            let bestNonFinishingDefender = board.filter { pos, piece in
+                piece.owner == .red && pos != gate && (abs(pos.row - blueDen.row) + abs(pos.col - blueDen.col) > 2)
+            }.max(by: { $0.value.type.rawValue < $1.value.type.rawValue })
+            if !blueThreatsNearDen.isEmpty,
+               let candidate = bestNonFinishingDefender,
+               candidate.value.type.rawValue > gateRank,
+               gateRank < 6 {
                 activateShieldRecallSkill(for: .red)
                 return
             }
@@ -1282,24 +1696,24 @@ class JungleGameEngine: ObservableObject {
             let playerNearRedDen = board.first { pos, piece in
                 piece.owner == .blue && (abs(pos.row - 0) + abs(pos.col - 3) <= 2)
             }
-            if playerNearRedDen != nil {
-                activateFreezeSkill(for: .red)
-                return
-            } else if blueFrenzyRemainingTurns > 0 {
+            if playerNearRedDen != nil || blueFrenzyRemainingTurns > 0 {
                 activateFreezeSkill(for: .red)
                 return
             }
         }
         
-        // 3. ✨ 逆袭越级：当红方弱兽 (鼠猫狗狼) 与蓝方大兽 (狮虎象) 相邻，开启越级完成斩杀
+        // 3. ✨ 逆袭越级：当红方未冰封的弱兽 (鼠猫狗狼) 与蓝方同地形(陆/水)大兽 (狮虎象) 相邻，开启越级完成斩杀
         if redFrenzySkillCount > 0 && redFrenzyRemainingTurns == 0 {
-            for (redPos, redPiece) in board where redPiece.owner == .red && redPiece.type.rawValue <= 4 {
+            for (redPos, redPiece) in board where redPiece.owner == .red && redPiece.type.rawValue <= 4 && redPos != frozenPiecePos {
+                let redInRiver = (Self.getTileType(at: redPos) == .river)
                 let neighbors = [Position(row: redPos.row - 1, col: redPos.col),
                                  Position(row: redPos.row + 1, col: redPos.col),
                                  Position(row: redPos.row, col: redPos.col - 1),
                                  Position(row: redPos.row, col: redPos.col + 1)]
                 for nPos in neighbors {
-                    if let bluePiece = board[nPos], bluePiece.owner == .blue, bluePiece.type.rawValue >= 6 {
+                    guard (0...8).contains(nPos.row) && (0...6).contains(nPos.col) else { continue }
+                    let sameMedium = ((Self.getTileType(at: nPos) == .river) == redInRiver)
+                    if sameMedium, let bluePiece = board[nPos], bluePiece.owner == .blue, bluePiece.type.rawValue >= 6 {
                         activateFrenzySkill(for: .red)
                         return
                     }
@@ -1307,41 +1721,51 @@ class JungleGameEngine: ObservableObject {
             }
         }
     }
+
+    private func commitAIChoice(rawCandidates: [RawMoveCandidate]) {
+        guard let first = rawCandidates.first else {
+            self.winner = .blue
+            playSound(type: .win)
+            return
+        }
+        let chosen: RawMoveCandidate = {
+            switch aiDifficulty {
+            case .hard:
+                return first
+            case .normal:
+                let topGroup = rawCandidates.filter { $0.score >= first.score - 300 }
+                return topGroup.randomElement() ?? first
+            case .easy:
+                let topGroup = rawCandidates.filter { $0.score >= first.score - 750 }
+                return topGroup.randomElement() ?? first
+            }
+        }()
+        self.makeMove(from: chosen.from, to: chosen.to)
+    }
     
     func triggerAIMove() {
         guard winner == nil && currentTurn == .red else { return }
         evaluateAndTriggerAISkills()
-        let candidates = searchOptimalMoveCandidates(for: .red)
+        let rawCandidates = Self.searchRawCandidates(
+            boardState: board,
+            playerSide: .red,
+            state: currentSimState,
+            history: history,
+            doctrine: currentDoctrine,
+            difficulty: aiDifficulty
+        )
         self.isThinking = false
-        
-        guard let first = candidates.first else {
-            self.winner = .blue
-            return
-        }
-        
-        let chosen: (from: Position, to: Position, piece: Piece, score: Int, advice: OptimalMoveAdvice) = {
-            switch aiDifficulty {
-            case .hard:
-                // 👑 智谋大师：绝对最优解，0扰动，最高期望净值走法
-                return first
-            case .normal:
-                // 🌿 棋艺进阶：在评分前列招法中微调
-                let topGroup = candidates.filter { $0.score >= first.score - 300 }
-                return topGroup.randomElement() ?? first
-            case .easy:
-                // 🌱 轻松入门：中度探索
-                let topGroup = candidates.filter { $0.score >= first.score - 750 }
-                return topGroup.randomElement() ?? first
-            }
-        }()
-        
-        self.makeMove(from: chosen.from, to: chosen.to)
+        commitAIChoice(rawCandidates: rawCandidates)
     }
     
-    // MARK: - 辅助模拟函数 (用于 Minimax 棋盘状态推演)
-    func calculateValidMovesOnBoard(boardState: [Position: Piece], from: Position) -> [Position] {
+    // MARK: - 辅助模拟函数 (单一真实规则来源，供棋盘交互与 Alpha-Beta 共用)
+    nonisolated static func calculateValidMovesOnBoard(
+        boardState: [Position: Piece],
+        from: Position,
+        state: SimState = SimState()
+    ) -> [Position] {
         guard let piece = boardState[from] else { return [] }
-        if from == frozenPiecePos { return [] }
+        if from == state.frozenPos { return [] }
         var result: [Position] = []
         let directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
         
@@ -1356,26 +1780,30 @@ class JungleGameEngine: ObservableObject {
             
             if targetTile == .river {
                 if piece.type == .rat {
-                    if canOccupyOrCaptureOnBoard(boardState: boardState, attacker: piece, from: from, to: targetPos) {
+                    if canOccupyOrCaptureOnBoard(boardState: boardState, attacker: piece, from: from, to: targetPos, state: state) {
                         result.append(targetPos)
                     }
                 } else if piece.type == .lion || piece.type == .tiger {
                     if let landing = getRiverJumpLandingOnBoard(boardState: boardState, from: from, dr: dr, dc: dc) {
-                        if canOccupyOrCaptureOnBoard(boardState: boardState, attacker: piece, from: from, to: landing) {
+                        if canOccupyOrCaptureOnBoard(boardState: boardState, attacker: piece, from: from, to: landing, state: state) {
                             result.append(landing)
                         }
                     }
                 }
             } else {
-                if canOccupyOrCaptureOnBoard(boardState: boardState, attacker: piece, from: from, to: targetPos) {
+                if canOccupyOrCaptureOnBoard(boardState: boardState, attacker: piece, from: from, to: targetPos, state: state) {
                     result.append(targetPos)
                 }
             }
         }
         return result
     }
+
+    func calculateValidMovesOnBoard(boardState: [Position: Piece], from: Position) -> [Position] {
+        Self.calculateValidMovesOnBoard(boardState: boardState, from: from, state: currentSimState)
+    }
     
-    private func getRiverJumpLandingOnBoard(boardState: [Position: Piece], from: Position, dr: Int, dc: Int) -> Position? {
+    nonisolated static func getRiverJumpLandingOnBoard(boardState: [Position: Piece], from: Position, dr: Int, dc: Int) -> Position? {
         var currR = from.row + dr
         var currC = from.col + dc
         while (0...8).contains(currR) && (0...6).contains(currC) {
@@ -1384,7 +1812,7 @@ class JungleGameEngine: ObservableObject {
             if tile != .river {
                 return pos
             }
-            if let p = boardState[pos], p.type == .rat {
+            if boardState[pos] != nil {
                 return nil
             }
             currR += dr
@@ -1393,7 +1821,13 @@ class JungleGameEngine: ObservableObject {
         return nil
     }
     
-    private func canOccupyOrCaptureOnBoard(boardState: [Position: Piece], attacker: Piece, from: Position, to: Position) -> Bool {
+    nonisolated static func canOccupyOrCaptureOnBoard(
+        boardState: [Position: Piece],
+        attacker: Piece,
+        from: Position,
+        to: Position,
+        state: SimState = SimState()
+    ) -> Bool {
         guard let defender = boardState[to] else { return true }
         guard defender.owner != attacker.owner else { return false }
         
@@ -1401,25 +1835,15 @@ class JungleGameEngine: ObservableObject {
         let toTile = getTileType(at: to)
         
         // 铁律：水陆相隔无法出入水捕食（即使激活狂暴/越级也绝不违背河流天然屏障）
-        if fromTile == .river && toTile != .river {
-            return false
-        }
-        if fromTile != .river && toTile == .river {
-            return false
-        }
+        if fromTile == .river && toTile != .river { return false }
+        if fromTile != .river && toTile == .river { return false }
         
-        if attacker.owner == .blue && blueFrenzyRemainingTurns > 0 {
+        if attacker.owner == .blue && state.blueFrenzyTurns > 0 { return true }
+        if attacker.owner == .red && state.redFrenzyTurns > 0 { return true }
+        
+        if case .trap(let trapOwner) = toTile, trapOwner == attacker.owner {
             return true
         }
-        if attacker.owner == .red && redFrenzyRemainingTurns > 0 {
-            return true
-        }
-        
-        let toTileTrap = getTileType(at: to)
-        if case .trap(let trapOwner) = toTileTrap, trapOwner == attacker.owner {
-            return true
-        }
-        
         if attacker.type == .rat && defender.type == .elephant {
             return true
         }
@@ -1460,14 +1884,24 @@ class JungleGameEngine: ObservableObject {
         return nil
     }
     
-    func calculateDangerousMoves(from: Position, moves: [Position]) -> Set<Position> {
-        guard let movingPiece = board[from] else { return [] }
+    nonisolated static func calculateDangerousMoves(
+        boardState: [Position: Piece],
+        from: Position,
+        moves: [Position],
+        state: SimState
+    ) -> Set<Position> {
+        guard let movingPiece = boardState[from] else { return [] }
         var dangerous = Set<Position>()
         let opponent = movingPiece.owner.opponent
         
         for dest in moves {
-            for (oppPos, oppPiece) in board where oppPiece.owner == opponent && oppPos != dest {
-                let oppMoves = calculateValidMovesHypothetical(from: oppPos, piece: oppPiece, ignorePos: from, replacePos: (dest, movingPiece))
+            var simBoard = boardState
+            simBoard.removeValue(forKey: from)
+            simBoard[dest] = movingPiece
+            let nextState = advanceSimState(state: state, afterMoveFrom: from, to: dest, mover: movingPiece.owner, boardAfterMove: simBoard)
+            
+            for (oppPos, oppPiece) in simBoard where oppPiece.owner == opponent {
+                let oppMoves = calculateValidMovesOnBoard(boardState: simBoard, from: oppPos, state: nextState)
                 if oppMoves.contains(dest) {
                     dangerous.insert(dest)
                     break
@@ -1476,148 +1910,13 @@ class JungleGameEngine: ObservableObject {
         }
         return dangerous
     }
-    
-    private func calculateValidMovesHypothetical(from: Position, piece: Piece, ignorePos: Position, replacePos: (Position, Piece)) -> [Position] {
-        var result: [Position] = []
-        let directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
-        
-        var simBoard = board
-        simBoard.removeValue(forKey: ignorePos)
-        simBoard[replacePos.0] = replacePos.1
-        
-        for (dr, dc) in directions {
-            let nr = from.row + dr
-            let nc = from.col + dc
-            let targetPos = Position(row: nr, col: nc)
-            guard (0...8).contains(nr) && (0...6).contains(nc) else { continue }
-            
-            let targetTile = getTileType(at: targetPos)
-            if case .den(let owner) = targetTile, owner == piece.owner { continue }
-            
-            var destPiece: Piece? = nil
-            if targetPos == replacePos.0 {
-                destPiece = replacePos.1
-            } else if targetPos != ignorePos {
-                destPiece = simBoard[targetPos]
-            }
-            
-            if targetTile == .river {
-                if piece.type == .rat {
-                    if let dest = destPiece {
-                        if dest.owner != piece.owner && piece.type.rawValue >= dest.type.rawValue {
-                            result.append(targetPos)
-                        }
-                    } else {
-                        result.append(targetPos)
-                    }
-                } else if piece.type == .lion || piece.type == .tiger {
-                    if let landing = getRiverJumpLandingOnBoard(boardState: simBoard, from: from, dr: dr, dc: dc) {
-                        if canOccupyOrCaptureOnBoard(boardState: simBoard, attacker: piece, from: from, to: landing) {
-                            result.append(landing)
-                        }
-                    }
-                }
-            } else {
-                if let dest = destPiece {
-                    if dest.owner != piece.owner {
-                        if case .trap(let trapOwner) = targetTile, trapOwner == piece.owner {
-                            result.append(targetPos)
-                        } else if piece.type == .rat && dest.type == .elephant {
-                            result.append(targetPos)
-                        } else if piece.type == .elephant && dest.type == .rat {
-                        } else if piece.type.rawValue >= dest.type.rawValue {
-                            result.append(targetPos)
-                        }
-                    }
-                } else {
-                    result.append(targetPos)
-                }
-            }
-        }
-        return result
+
+    func calculateDangerousMoves(from: Position, moves: [Position]) -> Set<Position> {
+        Self.calculateDangerousMoves(boardState: board, from: from, moves: moves, state: currentSimState)
     }
     
     func calculateValidMoves(from: Position) -> [Position] {
-        guard let piece = board[from] else { return [] }
-        if from == frozenPiecePos { return [] }
-        var result: [Position] = []
-        let directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
-        
-        for (dr, dc) in directions {
-            let nextR = from.row + dr
-            let nextC = from.col + dc
-            let targetPos = Position(row: nextR, col: nextC)
-            guard (0...8).contains(nextR) && (0...6).contains(nextC) else { continue }
-            
-            let targetTile = getTileType(at: targetPos)
-            if case .den(let owner) = targetTile, owner == piece.owner { continue }
-            
-            if targetTile == .river {
-                if piece.type == .rat {
-                    if canOccupyOrCapture(attacker: piece, from: from, to: targetPos) {
-                        result.append(targetPos)
-                    }
-                } else if piece.type == .lion || piece.type == .tiger {
-                    if let landingPos = getRiverJumpLanding(from: from, dr: dr, dc: dc) {
-                        if canOccupyOrCapture(attacker: piece, from: from, to: landingPos) {
-                            result.append(landingPos)
-                        }
-                    }
-                }
-            } else {
-                if canOccupyOrCapture(attacker: piece, from: from, to: targetPos) {
-                    result.append(targetPos)
-                }
-            }
-        }
-        return result
-    }
-    
-    private func getRiverJumpLanding(from: Position, dr: Int, dc: Int) -> Position? {
-        var currR = from.row + dr
-        var currC = from.col + dc
-        while (0...8).contains(currR) && (0...6).contains(currC) {
-            let pos = Position(row: currR, col: currC)
-            if getTileType(at: pos) == .river {
-                if board[pos] != nil { return nil }
-                currR += dr
-                currC += dc
-            } else {
-                return pos
-            }
-        }
-        return nil
-    }
-    
-    private func canOccupyOrCapture(attacker: Piece, from: Position, to: Position) -> Bool {
-        guard let defender = board[to] else { return true }
-        if defender.owner == attacker.owner { return false }
-        
-        let fromTile = getTileType(at: from)
-        let toTile = getTileType(at: to)
-        
-        // 铁律：水陆相隔无法出入水捕食（即使激活狂暴/越级也绝不违背河流天然屏障）
-        if fromTile == .river && toTile != .river { return false }
-        if fromTile != .river && toTile == .river { return false }
-        
-        if attacker.owner == .blue && blueFrenzyRemainingTurns > 0 {
-            return true
-        }
-        if attacker.owner == .red && redFrenzyRemainingTurns > 0 {
-            return true
-        }
-        
-        if case .trap(let trapOwner) = toTile, trapOwner == attacker.owner {
-            return true
-        }
-        if attacker.type == .rat && defender.type == .elephant {
-            return true
-        }
-        if attacker.type == .elephant && defender.type == .rat {
-            return false
-        }
-        
-        return attacker.type.rawValue >= defender.type.rawValue
+        Self.calculateValidMovesOnBoard(boardState: board, from: from, state: currentSimState)
     }
     
     private func checkWin(afterMoveTo to: Position, by player: Player) -> Bool {
@@ -1630,6 +1929,7 @@ class JungleGameEngine: ObservableObject {
     
     enum SoundEffect { case select, move, capture, undo, win }
     private func playSound(type: SoundEffect) {
+        guard !isSoundMuted else { return }
         #if os(iOS)
         switch type {
         case .select:
@@ -1716,7 +2016,7 @@ struct ContentView: View {
     }
     
     private var headerView: some View {
-        HStack {
+        HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(lang.appTitle)
                     .font(.system(size: 18, weight: .black, design: .rounded))
@@ -1726,21 +2026,46 @@ struct ContentView: View {
                     .layoutPriority(1)
                 
                 HStack(spacing: 5) {
-                    Text("🔵 \(lang.playerName(.blue)): \(engine.winAdvantagePercent)%")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundColor(.blue)
-                        .lineLimit(1)
-                    
                     if engine.isVsAI {
+                        Text("🔵 \(lang.playerName(.blue)): \(engine.winAdvantagePercent)% · \(lang.moveCountLabel(engine.moveCount))")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .foregroundColor(.blue)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        
                         Text("• 🔴 \(lang.aiSkillsTitle): 🛡️\(engine.redShieldSkillCount) ✨\(engine.redFrenzySkillCount) ❄️\(engine.redFreezeSkillCount)")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(.system(size: 9.5, weight: .bold))
                             .foregroundColor(.red)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    } else {
+                        let activeColor: Color = engine.currentTurn == .blue ? .blue : .red
+                        let activeDot = engine.currentTurn == .blue ? "🔵" : "🔴"
+                        let bluePct = engine.winAdvantagePercent
+                        let redPct = 100 - bluePct
+                        Text("\(activeDot) \(lang.playerName(engine.currentTurn)) · 🔵\(bluePct)% / 🔴\(redPct)% · \(lang.moveCountLabel(engine.moveCount))")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundColor(activeColor)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                     }
                 }
             }
             
-            Spacer()
+            Spacer(minLength: 4)
+
+            Button(action: {
+                engine.toggleSoundMute()
+            }) {
+                Image(systemName: engine.isSoundMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(engine.isSoundMuted ? .secondary : Color(red: 0.15, green: 0.38, blue: 0.15))
+                    .padding(6)
+                    .background(Color.white)
+                    .clipShape(Circle())
+                    .shadow(color: .black.opacity(0.06), radius: 2)
+            }
+            .accessibilityLabel(lang.soundToggleAccessibility)
             
             Menu {
                 Button(action: {
@@ -1994,8 +2319,10 @@ struct ContentView: View {
     }
     
     private var superpowerBar: some View {
-        HStack(spacing: 6) {
-            Button(action: { engine.activateShieldRecallSkill() }) {
+        let activeOwner = engine.activeControlPlayer
+        let controlsLocked = engine.isThinking || engine.winner != nil || engine.currentTurn != activeOwner
+        return HStack(spacing: 6) {
+            Button(action: { engine.activateShieldRecallSkill(for: activeOwner) }) {
                 HStack(spacing: 3) {
                     Image(systemName: "shield.righthalf.filled")
                     Text(lang.shieldSkillText(engine.shieldSkillCount))
@@ -2008,9 +2335,9 @@ struct ContentView: View {
                 .cornerRadius(10)
                 .shadow(color: .indigo.opacity(0.3), radius: 2)
             }
-            .disabled(engine.shieldSkillCount == 0 || engine.currentTurn != .blue)
+            .disabled(engine.shieldSkillCount == 0 || controlsLocked)
             
-            Button(action: { engine.activateFrenzySkill() }) {
+            Button(action: { engine.activateFrenzySkill(for: activeOwner) }) {
                 HStack(spacing: 3) {
                     Image(systemName: "sparkles")
                     Text(lang.frenzySkillText(engine.frenzySkillCount))
@@ -2023,9 +2350,9 @@ struct ContentView: View {
                 .cornerRadius(10)
                 .shadow(color: .purple.opacity(0.3), radius: 2)
             }
-            .disabled(engine.frenzySkillCount == 0 || engine.currentTurn != .blue)
+            .disabled(engine.frenzySkillCount == 0 || controlsLocked)
             
-            Button(action: { engine.activateFreezeSkill() }) {
+            Button(action: { engine.activateFreezeSkill(for: activeOwner) }) {
                 HStack(spacing: 3) {
                     Image(systemName: "snowflake")
                     Text(lang.freezeSkillText(engine.freezeSkillCount))
@@ -2038,7 +2365,7 @@ struct ContentView: View {
                 .cornerRadius(10)
                 .shadow(color: .cyan.opacity(0.3), radius: 2)
             }
-            .disabled(engine.freezeSkillCount == 0 || engine.currentTurn != .blue)
+            .disabled(engine.freezeSkillCount == 0 || controlsLocked)
         }
         .padding(.horizontal, 14)
     }
@@ -2066,6 +2393,7 @@ struct ContentView: View {
                 .cornerRadius(12)
                 .shadow(color: .green.opacity(0.35), radius: 4, y: 2)
             }
+            .disabled(engine.winner != nil || engine.isThinking || (engine.isVsAI && engine.currentTurn != .blue))
             
             Button(action: { engine.undo() }) {
                 Label(lang.undoBtn, systemImage: "arrow.uturn.backward.circle.fill")
@@ -2073,10 +2401,11 @@ struct ContentView: View {
                     .padding(.horizontal, 8)
                     .padding(.vertical, 10)
                     .background(Color.white)
-                    .foregroundColor(.blue)
+                    .foregroundColor(engine.history.isEmpty || engine.winner != nil ? .secondary : .blue)
                     .cornerRadius(12)
                     .shadow(color: .black.opacity(0.06), radius: 2)
             }
+            .disabled(engine.history.isEmpty || engine.winner != nil)
             
             Button(action: { engine.resetGame() }) {
                 Label(lang.restartBtn, systemImage: "arrow.clockwise.circle.fill")
@@ -2159,28 +2488,32 @@ struct BoardView: View {
                     .stroke(Color(red: 0.45, green: 0.32, blue: 0.18), lineWidth: 3)
             )
             
-            // 2. 棋子层
-            ForEach(Array(engine.board.keys), id: \.self) { pos in
-                if let piece = engine.board[pos] {
-                    let isPlayerPiece = (piece.owner == .blue || !engine.isVsAI)
-                    let isOptimalSourcePiece = isPlayerPiece && (engine.currentTurn == piece.owner) && (engine.optimalAdvice?.from == pos)
-                    let isOpponentTarget = (engine.lastOpponentMove?.to == pos) && (piece.owner == engine.lastOpponentMove?.movedPiece.owner) && (piece.owner != engine.currentTurn)
-                    
-                    PieceBadgeView(piece: piece,
-                                   isSelected: engine.selectedPos == pos,
-                                   isOptimalSourcePiece: isOptimalSourcePiece,
-                                   isEmergencyPiece: isOptimalSourcePiece && (engine.optimalAdvice?.isEmergency == true),
-                                   isOpponentTarget: isOpponentTarget,
-                                   isPulsing: isPulsing,
-                                   isFrozen: (pos == engine.frozenPiecePos))
-                        .frame(width: cellSize * 0.88, height: cellSize * 0.88)
-                        .offset(x: CGFloat(pos.col) * cellSize + cellSize * 0.06,
-                                y: CGFloat(pos.row) * cellSize + cellSize * 0.06)
-                        .animation(.spring(response: 0.35, dampingFraction: 0.75), value: pos)
-                        .onTapGesture {
-                            engine.handleTileTap(at: pos)
-                        }
-                }
+            // 2. 棋子层（使用稳定 Piece ID 渲染，移动时实现丝滑飞跃/滑动过渡且无尺寸缩放）
+            let orderedPieces = engine.board
+                .map { (pos: $0.key, piece: $0.value) }
+                .sorted { $0.piece.id.uuidString < $1.piece.id.uuidString }
+            ForEach(orderedPieces, id: \.piece.id) { item in
+                let pos = item.pos
+                let piece = item.piece
+                let isPlayerPiece = (piece.owner == .blue || !engine.isVsAI)
+                let isOptimalSourcePiece = isPlayerPiece && (engine.currentTurn == piece.owner) && (engine.optimalAdvice?.from == pos)
+                let isOpponentTarget = (engine.lastOpponentMove?.to == pos) && (piece.owner == engine.lastOpponentMove?.movedPiece.owner) && (piece.owner != engine.currentTurn)
+                
+                PieceBadgeView(piece: piece,
+                               isSelected: engine.selectedPos == pos,
+                               isOptimalSourcePiece: isOptimalSourcePiece,
+                               isEmergencyPiece: isOptimalSourcePiece && (engine.optimalAdvice?.isEmergency == true),
+                               isOpponentTarget: isOpponentTarget,
+                               isPulsing: isPulsing,
+                               isFrozen: (pos == engine.frozenPiecePos))
+                    .frame(width: cellSize * 0.88, height: cellSize * 0.88)
+                    .offset(x: CGFloat(pos.col) * cellSize + cellSize * 0.06,
+                            y: CGFloat(pos.row) * cellSize + cellSize * 0.06)
+                    .zIndex(engine.selectedPos == pos ? 10 : (isOpponentTarget ? 5 : 1))
+                    .animation(.spring(response: 0.32, dampingFraction: 0.8), value: pos)
+                    .onTapGesture {
+                        engine.handleTileTap(at: pos)
+                    }
             }
         }
         .frame(width: boardW, height: boardH)
@@ -2551,7 +2884,9 @@ struct RuleGuideView: View {
                 .padding(18)
             }
             .navigationTitle(lang.ruleSheetTitle)
+            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(lang.closeBtn) { dismiss() }

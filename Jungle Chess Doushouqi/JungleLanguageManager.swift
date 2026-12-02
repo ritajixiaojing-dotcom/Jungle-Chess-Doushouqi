@@ -2178,4 +2178,81 @@ class JungleLanguageManager: ObservableObject {
         case .ko: return "💡 심모원려 · 지용겸비 · 필승의 한 수\n모든 수는 심층 탐색을 통해 최적화됩니다"
         }
     }
+
+    func moveCountLabel(_ count: Int) -> String {
+        switch currentLanguage {
+        case .zhHans, .zhHant: return "第\(count)步"
+        case .en: return "M\(count)"
+        case .ja: return "\(count)手目"
+        case .ko: return "\(count)수"
+        case .es: return "T\(count)"
+        case .fr: return "C\(count)"
+        case .de: return "Z\(count)"
+        }
+    }
+
+    var soundToggleAccessibility: String {
+        switch currentLanguage {
+        case .zhHans: return "切换音效"
+        case .zhHant: return "切換音效"
+        case .en: return "Toggle Sound"
+        case .ja: return "サウンド切替"
+        case .ko: return "사운드 전환"
+        case .es: return "Alternar sonido"
+        case .fr: return "Activer/Couper le son"
+        case .de: return "Ton umschalten"
+        }
+    }
+
+    func pvpShieldBannerText(player: String, pieceName: String) -> String {
+        switch currentLanguage {
+        case .zhHans: return "🛡️ \(player)【神兽天降】：【\(pieceName)】已回防大本营咽喉要道！"
+        case .zhHant: return "🛡️ \(player)【神獸天降】：【\(pieceName)】已回防大本營咽喉要道！"
+        case .en: return "🛡️ \(player) [Guardian Teleport]: [\(pieceName)] defended the home den gate!"
+        case .ja: return "🛡️ \(player)【神獣防衛ワープ】：[\(pieceName)]が自陣要所へ回防！"
+        case .ko: return "🛡️ \(player) 【수호신 소환】：[\(pieceName)] 진영 요충지 방어!"
+        case .es: return "🛡️ \(player) [Guardia]: ¡[\(pieceName)] defiende la guarida!"
+        case .fr: return "🛡️ \(player) [Garde] : [\(pieceName)] défend la tanière !"
+        case .de: return "🛡️ \(player) [Wächter]: [\(pieceName)] schützt die Höhle!"
+        }
+    }
+
+    func pvpFrenzyBannerText(player: String) -> String {
+        switch currentLanguage {
+        case .zhHans: return "✨ \(player)启动【妙手越级】：2回合内可越级捕食对方棋子！"
+        case .zhHant: return "✨ \(player)啟動【妙手越級】：2回合內可越級捕食對方棋子！"
+        case .en: return "✨ \(player) [Master Leap]: Can capture higher ranks for 2 turns!"
+        case .ja: return "✨ \(player)【妙手跳躍】：2ターンの間、格上の駒も捕獲可能！"
+        case .ko: return "✨ \(player) 【묘수 도약】：2턴 동안 상위 말 포획 가능!"
+        case .es: return "✨ \(player) [Salto Magistral]: ¡Captura rangos superiores 2 turnos!"
+        case .fr: return "✨ \(player) [Saut Magistral] : Capture supérieure pendant 2 tours !"
+        case .de: return "✨ \(player) [Meister-Sprung]: Schlägt höhere Ränge für 2 Züge!"
+        }
+    }
+
+    func pvpFreezeBannerText(player: String, pieceName: String) -> String {
+        switch currentLanguage {
+        case .zhHans: return "❄️ \(player)启动【寒冰禁锢】：对手【\(pieceName)】被冰封 1 回合！"
+        case .zhHant: return "❄️ \(player)啟動【寒冰禁錮】：對手【\(pieceName)】被冰封 1 回合！"
+        case .en: return "❄️ \(player) [Frost Freeze]: Opponent's [\(pieceName)] frozen for 1 turn!"
+        case .ja: return "❄️ \(player)【氷霜結界】：相手の[\(pieceName)]が1ターン氷結！"
+        case .ko: return "❄️ \(player) 【빙결 결계】：상대 [\(pieceName)] 1턴 빙결!"
+        case .es: return "❄️ \(player) [Congelación]: ¡[\(pieceName)] rival congelado 1 turno!"
+        case .fr: return "❄️ \(player) [Gel] : [\(pieceName)] adverse gelé 1 tour !"
+        case .de: return "❄️ \(player) [Frost]: Gegnerischer [\(pieceName)] 1 Zug eingefroren!"
+        }
+    }
+
+    func freezeThawedSkipBanner(skippedPlayer: String) -> String {
+        switch currentLanguage {
+        case .zhHans: return "❄️ \(skippedPlayer)因主力冰封无路可走，跳过本回合后寒冰融化！"
+        case .zhHant: return "❄️ \(skippedPlayer)因主力冰封無路可走，跳過本回合後寒冰融化！"
+        case .en: return "❄️ \(skippedPlayer) has no unfrozen moves — turn skipped and ice thawed!"
+        case .ja: return "❄️ \(skippedPlayer)は氷結で動けずパスし、氷が解けました！"
+        case .ko: return "❄️ \(skippedPlayer) 빙결로 이동 불가 — 턴을 넘기고 빙결이 해제됩니다!"
+        case .es: return "❄️ \(skippedPlayer) sin jugadas por congelación — ¡turno saltado y deshielo!"
+        case .fr: return "❄️ \(skippedPlayer) gelé sans coup légal — tour passé et dégel !"
+        case .de: return "❄️ \(skippedPlayer) eingefroren ohne Zug — Zug übersprungen & aufgetaut!"
+        }
+    }
 }

@@ -68,6 +68,7 @@ data class MoveRecord(
     val to: Position,
     val movedPiece: Piece,
     val capturedPiece: Piece?,
+    val isSkillAction: Boolean = false,
     val blueShieldCount: Int = 1,
     val redShieldCount: Int = 1,
     val blueFrenzyCount: Int = 1,
@@ -79,6 +80,13 @@ data class MoveRecord(
     val frozenPos: Position? = null,
     val frozenTurnsCount: Int = 0,
     val bannerText: String? = null
+)
+
+data class SimState(
+    val frozenPos: Position? = null,
+    val frozenTurns: Int = 0,
+    val blueFrenzyTurns: Int = 0,
+    val redFrenzyTurns: Int = 0
 )
 
 data class OptimalMoveAdvice(

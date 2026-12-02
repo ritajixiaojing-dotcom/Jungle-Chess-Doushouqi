@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -164,6 +165,15 @@ fun JungleRuleGuideDialog(
                     HorizontalDivider()
 
                     // Version Footer
+                    val context = LocalContext.current
+                    val versionLabel = try {
+                        val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+                        val verName = pInfo.versionName ?: "1.8.0"
+                        val verCode = androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(pInfo)
+                        "v$verName (Build $verCode)"
+                    } catch (e: Exception) {
+                        "v1.8.0 (Build 13)"
+                    }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -178,7 +188,7 @@ fun JungleRuleGuideDialog(
                             color = Color.DarkGray
                         )
                         Text(
-                            text = "v1.7.2 (Build 7)",
+                            text = versionLabel,
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Medium,
