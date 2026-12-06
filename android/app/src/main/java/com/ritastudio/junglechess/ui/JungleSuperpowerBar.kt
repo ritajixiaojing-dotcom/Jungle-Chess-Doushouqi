@@ -66,7 +66,7 @@ fun JungleSuperpowerBar(
         val activeShieldCount = if (activePlayer == PlayerColor.BLUE) engine.blueShieldSkillCount else engine.redShieldSkillCount
         val activeFrenzyCount = if (activePlayer == PlayerColor.BLUE) engine.blueFrenzySkillCount else engine.redFrenzySkillCount
         val activeFreezeCount = if (activePlayer == PlayerColor.BLUE) engine.blueFreezeSkillCount else engine.redFreezeSkillCount
-        val controlsLocked = engine.isThinking || engine.winner != null || engine.currentTurn != activePlayer
+        val controlsLocked = engine.isThinking || engine.winner != null || engine.isDraw || engine.currentTurn != activePlayer
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -91,7 +91,8 @@ fun JungleSuperpowerBar(
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (activeShieldCount > 0 && !controlsLocked) Color.White else Color.Gray,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
@@ -114,7 +115,8 @@ fun JungleSuperpowerBar(
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (activeFrenzyCount > 0 && !controlsLocked) Color.White else Color.Gray,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
@@ -137,7 +139,8 @@ fun JungleSuperpowerBar(
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (activeFreezeCount > 0 && !controlsLocked) Color.White else Color.Gray,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -151,7 +154,7 @@ fun JungleSuperpowerBar(
             // Undo
             OutlinedButton(
                 onClick = { engine.undo() },
-                enabled = engine.history.isNotEmpty() && engine.winner == null,
+                enabled = engine.history.isNotEmpty() && engine.winner == null && !engine.isDraw && !engine.isThinking,
                 modifier = Modifier
                     .weight(1f)
                     .height(34.dp),

@@ -1163,8 +1163,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val recommendedMoveDetail: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS -> "向前推进阵型，压制红方！"
-        JungleLanguage.ZH_HANT -> "向前推進陣型，壓制紅方！"
+        JungleLanguage.ZH_HANS -> "向前推进阵型，压制对手！"
+        JungleLanguage.ZH_HANT -> "向前推進陣型，壓制對手！"
         JungleLanguage.EN -> "Advance pieces to maintain pressure!"
         JungleLanguage.JA -> "前進して陣形を押し上げ、有利を拡大！"
         JungleLanguage.KO -> "진형을 전진시켜 상대를 압박하세요!"
@@ -2277,5 +2277,113 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.FR -> "❄️ $skippedPlayer gelé sans coup légal — tour passé et dégel !"
         JungleLanguage.DE -> "❄️ $skippedPlayer eingefroren ohne Zug — Zug übersprungen & aufgetaut!"
     }
+
+    val drawTitle: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "🤝 双方和棋"
+            JungleLanguage.ZH_HANT -> "🤝 雙方和棋"
+            JungleLanguage.EN -> "🤝 Draw"
+            JungleLanguage.JA -> "🤝 引き分け"
+            JungleLanguage.KO -> "🤝 무승부"
+            JungleLanguage.ES -> "🤝 Empate"
+            JungleLanguage.FR -> "🤝 Match nul"
+            JungleLanguage.DE -> "🤝 Unentschieden"
+        }
+
+    val drawReasonRepetition: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "三次重复局面或连续60回合无吃子进取，依规判和！"
+            JungleLanguage.ZH_HANT -> "三次重複局面或連續60回合無吃子進取，依規判和！"
+            JungleLanguage.EN -> "Game drawn by threefold repetition or 120-ply non-progress rule."
+            JungleLanguage.JA -> "同一局面の3回繰り返し（千日手）または120手進展なしにより引き分け！"
+            JungleLanguage.KO -> "동일 국면 3회 반복 또는 120수 무진전으로 무승부 처리됩니다."
+            JungleLanguage.ES -> "Tablas por triple repetición o 120 jugadas sin progreso."
+            JungleLanguage.FR -> "Partie nulle par triple répétition ou 120 demi-coups sans progrès."
+            JungleLanguage.DE -> "Remis durch dreimalige Stellungswiederholung oder 120 Halbzüge ohne Fortschritt."
+        }
+
+    val winByCaptureDesc: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "全歼敌军动物，彻底掌控丛林！"
+            JungleLanguage.ZH_HANT -> "全殲敵軍動物，徹底掌控叢林！"
+            JungleLanguage.EN -> "Eliminated all opposing animals!"
+            JungleLanguage.JA -> "相手のコマをすべて捕獲して勝利！"
+            JungleLanguage.KO -> "상대방의 모든 동물을 포획하여 승리했습니다!"
+            JungleLanguage.ES -> "¡Capturaste todas las piezas rivales!"
+            JungleLanguage.FR -> "Toutes les pièces adverses ont été capturées !"
+            JungleLanguage.DE -> "Alle gegnerischen Tiere geschlagen!"
+        }
+
+    val winByStalemateDesc: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "对手无路可走，围困获胜！"
+            JungleLanguage.ZH_HANT -> "對手無路可走，圍困獲勝！"
+            JungleLanguage.EN -> "Opponent has no legal moves left (stalemate win)!"
+            JungleLanguage.JA -> "相手が動けなくなり詰み（ステイルメイト）勝利！"
+            JungleLanguage.KO -> "상대가 둘 수 있는 수가 없어 승리했습니다!"
+            JungleLanguage.ES -> "¡El rival se quedó sin movimientos legales!"
+            JungleLanguage.FR -> "L'adversaire n'a plus aucun coup légal !"
+            JungleLanguage.DE -> "Der Gegner hat keine gültigen Züge mehr!"
+        }
+
+    val ruleTrapDesc: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "🪤 陷阱规则：动物踏入敌方陷阱后战力归零，任意敌子皆可捕食（从敌陷阱向外普通攻击亦受削弱）。"
+            JungleLanguage.ZH_HANT -> "🪤 陷阱規則：動物踏入敵方陷阱後戰力歸零，任意敵子皆可捕食（從敵陷阱向外普通攻擊亦受削弱）。"
+            JungleLanguage.EN -> "🪤 Traps: Any animal on an enemy trap loses its rank (becomes vulnerable to all enemy pieces and weakened on normal outward attacks)."
+            JungleLanguage.JA -> "🪤 罠（わな）：相手の罠に入ると戦力が0になり、相手のどの駒にも捕獲されます。"
+            JungleLanguage.KO -> "🪤 함정 규칙: 상대 함정에 들어가면 서열이 0이 되어 어떤 적 말에게도 잡힐 수 있습니다."
+            JungleLanguage.ES -> "🪤 Trampas: En la trampa rival, la pieza pierde su rango y puede ser capturada por cualquiera."
+            JungleLanguage.FR -> "🪤 Pièges : Sur un piège ennemi, la force tombe à 0 et toute pièce adverse peut capturer."
+            JungleLanguage.DE -> "🪤 Fallen: Auf gegnerischen Fallen sinkt die Stärke auf 0 – jedes feindliche Tier kann schlagen."
+        }
+
+    val ruleSkillShieldDesc: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "🛡️ 神兽天降（每局1次）：立即召回强力棋子空降己方前哨咽喉点回防兽穴。"
+            JungleLanguage.ZH_HANT -> "🛡️ 神獸天降（每局1次）：立即召回強力棋子空降己方前哨咽喉點回防獸穴。"
+            JungleLanguage.EN -> "🛡️ Guardian Teleport (1/game): Teleports a strong defender back to your home den gate."
+            JungleLanguage.JA -> "🛡️ 神獣ワープ（1局1回）：主力駒を自陣の要所へ瞬時に帰還させ防衛します。"
+            JungleLanguage.KO -> "🛡️ 수호신 소환（국당 1회）：아군 수비수를 진영 요충지로 즉시 귀환시킵니다."
+            JungleLanguage.ES -> "🛡️ Guardia (1/partida): Teletransporta un defensor clave a la entrada de tu guarida."
+            JungleLanguage.FR -> "🛡️ Garde (1/partie) : Téléporte un défenseur clé devant votre tanière."
+            JungleLanguage.DE -> "🛡️ Wächter-Teleport (1x/Spiel): Teleportiert einen starken Verteidiger vor die eigene Höhle."
+        }
+
+    val ruleSkillFrenzyDesc: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "✨ 妙手越级（每局1次）：持续2回合，我方棋子可无视等级压制越级捕食强敌。"
+            JungleLanguage.ZH_HANT -> "✨ 妙手越級（每局1次）：持續2回合，我方棋子可無視等級壓制越級捕食強敵。"
+            JungleLanguage.EN -> "✨ Master Leap (1/game): For 2 turns, your pieces can capture higher-ranked enemies."
+            JungleLanguage.JA -> "✨ 妙手跳躍（1局1回）：2ターンの間、格上の敵駒も捕獲可能になります。"
+            JungleLanguage.KO -> "✨ 묘수 도약（국당 1회）：2턴 동안 상위 서열 적 말도 포획할 수 있습니다."
+            JungleLanguage.ES -> "✨ Salto Magistral (1/partida): Durante 2 turnos puedes capturar piezas de rango superior."
+            JungleLanguage.FR -> "✨ Saut Magistral (1/partie) : Pendant 2 tours, capturez des pièces de rang supérieur."
+            JungleLanguage.DE -> "✨ Meister-Sprung (1x/Spiel): Erlaubt 2 Züge lang das Schlagen ranghöherer Figuren."
+        }
+
+    val ruleSkillFreezeDesc: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "❄️ 寒冰禁锢（每局1次）：冻结敌方最具威胁的主力棋子1回合使其无法行动。"
+            JungleLanguage.ZH_HANT -> "❄️ 寒冰禁錮（每局1次）：凍結敵方最具威脅的主力棋子1回合使其無法行動。"
+            JungleLanguage.EN -> "❄️ Frost Freeze (1/game): Freezes the opponent's strongest threatening piece for 1 turn."
+            JungleLanguage.JA -> "❄️ 氷霜結界（1局1回）：相手の主力駒を1ターン凍結し移動不可にします。"
+            JungleLanguage.KO -> "❄️ 빙결 결계（국당 1회）：상대의 핵심 위협 말을 1턴 동안 동결합니다."
+            JungleLanguage.ES -> "❄️ Congelación (1/partida): Congela 1 turno a la pieza rival más peligrosa."
+            JungleLanguage.FR -> "❄️ Gel (1/partie) : Gèle la pièce ennemie la plus menaçante pendant 1 tour."
+            JungleLanguage.DE -> "❄️ Frost (1x/Spiel): Friert die gefährlichste gegnerische Figur für 1 Zug ein."
+        }
+
+    val ruleDrawDesc: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "🤝 困毙与和棋：非冰封状态下无子可动判负；相同局面重复3次或连续60回合无吃子判和。"
+            JungleLanguage.ZH_HANT -> "🤝 困斃與和棋：非冰封狀態下無子可動判負；相同局面重複3次或連續60回合無吃子判和。"
+            JungleLanguage.EN -> "🤝 Stalemate & Draw: Having no legal moves (when unfrozen) loses; threefold repetition or 120 plies without capture is a draw."
+            JungleLanguage.JA -> "🤝 詰みと千日手：氷結以外で合法手がないと敗北；同一局面3回・120手無捕獲は引き分け。"
+            JungleLanguage.KO -> "🤝 외통과 무승부: 비동결 상태에서 둘 수가 없으면 패배, 3회 반복·120수 무포획 시 무승부입니다."
+            JungleLanguage.ES -> "🤝 Bloqueo y Tablas: Sin jugadas legales (sin hielo) pierdes; triple repetición o 120 jugadas sin captura es empate."
+            JungleLanguage.FR -> "🤝 Pat et Nulle : Sans coup légal (hors gel), défaite ; triple répétition ou 120 coups sans prise font nulle."
+            JungleLanguage.DE -> "🤝 Zugzwang & Remis: Keine legalen Züge (ohne Frost) bedeuten Niederlage; 3x Wiederholung oder 120 Züge ohne Schlag = Remis."
+        }
 
 }

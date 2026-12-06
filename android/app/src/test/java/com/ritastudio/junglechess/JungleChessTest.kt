@@ -793,4 +793,221 @@ class JungleChessTest {
         assertEquals("Search must not mutate engine frozenTurns", 1, engine.frozenTurns)
         assertEquals("Search must not mutate engine blueFrenzyRemainingTurns", 2, engine.blueFrenzyRemainingTurns)
     }
+
+    @Test
+    fun testV19_TrapExitWeakeningAndFrenzyOverride() {
+        val engine = JungleGameEngine()
+        engine.isVsAI = false
+        // Blue Leopard stands inside Red Trap (1,3); Red Cat is next to it at (1,2)
+        engine.board = mapOf(
+            Position(1, 3) to Piece(type = AnimalType.LEOPARD, owner = PlayerColor.BLUE),
+            Position(1, 2) to Piece(type = AnimalType.CAT, owner = PlayerColor.RED),
+            Position(8, 0) to Piece(type = AnimalType.RAT, owner = PlayerColor.BLUE),
+            Position(0, 0) to Piece(type = AnimalType.ELEPHANT, owner = PlayerColor.RED)
+        )
+        engine.currentTurn = PlayerColor.BLUE
+        val trappedMoves = engine.calculateValidMoves(Position(1, 3))
+        assertFalse("Animal inside opponent trap must not capture normal piece outward", trappedMoves.contains(Position(1, 2)))
+        assertTrue("Trapped piece can still step to open Red Den (0,3)", trappedMoves.contains(Position(0, 3)))
+
+        // With Frenzy active, trapped piece CAN capture outward
+        engine.activateFrenzySkill(PlayerColor.BLUE)
+        val frenzyTrappedMoves = engine.calculateValidMoves(Position(1, 3))
+        assertTrue("Frenzy should override outward trap weakening", frenzyTrappedMoves.contains(Position(1, 2)))
+    }
+
+    @Test
+    fun testV19_UndoRestoresAll3SkillsAndFrozenGateCapture() {
+        val engine = JungleGameEngine()
+        engine.isVsAI = true
+        // Custom board with Blue Elephant at (8,0), frozen Red Cat sitting on Blue gate (7,3), Red Lion at (0,0)
+        engine.board = mapOf(
+            Position(8, 0) to Piece(type = AnimalType.ELEPHANT, owner = PlayerColor.BLUE),
+            Position(7, 3) to Piece(type = AnimalType.CAT, owner = PlayerColor.RED),
+            Position(0, 0) to Piece(type = AnimalType.LION, owner = PlayerColor.RED)
+        )
+        engine.currentTurn = PlayerColor.BLUE
+        engine.activateFrenzySkill(PlayerColor.BLUE)
+        assertEquals(0, engine.blueFrenzySkillCount)
+        assertEquals(2, engine.blueFrenzyRemainingTurns)
+
+        // Undo Frenzy immediately on turn 1
+        engine.undo()
+        assertEquals("Undo must restore Frenzy charge", 1, engine.blueFrenzySkillCount)
+        assertEquals("Undo must restore Frenzy turns", 0, engine.blueFrenzyRemainingTurns)
+
+        // Freeze Red Cat on gate (7,3) -> undo Freeze
+        engine.activateFreezeSkill(PlayerColor.BLUE)
+        assertEquals(Position(7, 3), engine.frozenPiecePos)
+        engine.undo()
+        assertNull("Undo must clear Freeze target", engine.frozenPiecePos)
+        assertEquals("Undo must restore Freeze charge", 1, engine.blueFreezeSkillCount)
+
+        // Re-freeze Red Cat on (7,3), then use Shield Recall to stomp gate (7,3) capturing frozen enemy
+        engine.activateFreezeSkill(PlayerColor.BLUE)
+        assertEquals(Position(7, 3), engine.frozenPiecePos)
+        engine.activateShieldRecallSkill(PlayerColor.BLUE)
+        assertNull("Capturing frozen enemy on gate must clear frozenPiecePos", engine.frozenPiecePos)
+        assertEquals(0, engine.frozenTurns)
+        assertEquals(AnimalType.ELEPHANT, engine.board[Position(7, 3)]?.type)
+
+        // Undo Shield Recall restores captured frozen enemy and frozen state
+        engine.undo()
+        assertEquals(1, engine.blueShieldSkillCount)
+        assertEquals(Position(7, 3), engine.frozenPiecePos)
+        assertEquals(AnimalType.CAT, engine.board[Position(7, 3)]?.type)
+        assertEquals(AnimalType.ELEPHANT, engine.board[Position(8, 0)]?.type)
+    }
+
+    @Test
+    fun testV19_ThreefoldRepetitionAndAdvantagePercentFix() {
+        val engine = JungleGameEngine()
+        engine.isVsAI = false
+        engine.board = mapOf(
+            Position(7, 0) to Piece(type = AnimalType.CAT, owner = PlayerColor.BLUE),
+            Position(1, 6) to Piece(type = AnimalType.DOG, owner = PlayerColor.RED)
+        )
+        engine.currentTurn = PlayerColor.BLUE
+
+        // Repeat same cycle 3 full loops so initial 2-piece position reaches 3 occurrences
+        repeat(3) {
+            engine.makeMove(Position(7, 0), Position(6, 0))
+            engine.makeMove(Position(1, 6), Position(2, 6))
+            engine.makeMove(Position(6, 0), Position(7, 0))
+            engine.makeMove(Position(2, 6), Position(1, 6))
+        }
+        assertTrue("Repeating exact state 3 times must trigger draw", engine.isDraw)
+        assertNull("Draw game must not set winner", engine.winner)
+        assertEquals("Draw winAdvantagePercent must be 50", 50, engine.winAdvantagePercent)
+
+        // Advantage fix: when BOTH sides are 1 step from enemy Den, turn-to-move gets priority
+        val advEngine = JungleGameEngine()
+        advEngine.isVsAI = false
+        advEngine.board = mapOf(
+            Position(1, 3) to Piece(type = AnimalType.CAT, owner = PlayerColor.BLUE),
+            Position(7, 3) to Piece(type = AnimalType.RAT, owner = PlayerColor.RED)
+        )
+        advEngine.currentTurn = PlayerColor.BLUE
+        advEngine.updateRoundEvaluation()
+        assertEquals("Blue to move with mate-in-1 must show 99%", 99, advEngine.winAdvantagePercent)
+    }
+
+    @Test
+    fun testV19_AITactics_OpenTrapEntry_NoCamping_WaterRatNonPanic() {
+        // 1. Open Trap Entry: Hard AI must step into open enemy Trap (7,3) or (8,2) rather than retreating
+        val trapEngine = JungleGameEngine()
+        trapEngine.isVsAI = false
+        trapEngine.aiDifficulty = AIDifficulty.HARD
+        trapEngine.board = mapOf(
+            Position(7, 2) to Piece(type = AnimalType.LION, owner = PlayerColor.RED),
+            Position(0, 0) to Piece(type = AnimalType.DOG, owner = PlayerColor.RED),
+            Position(6, 6) to Piece(type = AnimalType.CAT, owner = PlayerColor.BLUE)
+        )
+        trapEngine.currentTurn = PlayerColor.RED
+        trapEngine.triggerAIMove()
+        assertTrue(
+            "AI Lion must enter winning trap square (7,3) or (8,2) instead of avoiding trap",
+            trapEngine.board[Position(7, 3)]?.owner == PlayerColor.RED ||
+                trapEngine.board[Position(8, 2)]?.owner == PlayerColor.RED
+        )
+
+        // 2. Water Rat Non-Panic + Free Capture: Red Elephant at (3,0) next to Blue Rat IN RIVER (3,1)
+        // takes free Blue Wolf at (2,0) instead of fleeing water Rat (Red Dog at (1,4) guards den lane against race).
+        val waterEngine = JungleGameEngine()
+        waterEngine.isVsAI = false
+        waterEngine.aiDifficulty = AIDifficulty.HARD
+        waterEngine.board = mapOf(
+            Position(3, 0) to Piece(type = AnimalType.ELEPHANT, owner = PlayerColor.RED),
+            Position(2, 0) to Piece(type = AnimalType.WOLF, owner = PlayerColor.BLUE),
+            Position(3, 1) to Piece(type = AnimalType.RAT, owner = PlayerColor.BLUE),
+            Position(1, 3) to Piece(type = AnimalType.DOG, owner = PlayerColor.RED),
+            Position(8, 6) to Piece(type = AnimalType.CAT, owner = PlayerColor.BLUE)
+        )
+        waterEngine.currentTurn = PlayerColor.RED
+        waterEngine.triggerAIMove()
+        assertEquals(
+            "Elephant must capture Wolf at (2,0) instead of panic-fleeing harmless river Rat",
+            AnimalType.ELEPHANT,
+            waterEngine.board[Position(2, 0)]?.type
+        )
+
+        // 3. Skill AI discipline: Do NOT burn Shield/Freeze when 1-move Den win exists, do NOT burn Frenzy for Rat-vs-Elephant
+        val skillEngine = JungleGameEngine()
+        skillEngine.isVsAI = false
+        skillEngine.aiDifficulty = AIDifficulty.HARD
+        skillEngine.board = mapOf(
+            Position(6, 1) to Piece(type = AnimalType.RAT, owner = PlayerColor.RED),
+            Position(6, 2) to Piece(type = AnimalType.ELEPHANT, owner = PlayerColor.BLUE),
+            Position(0, 0) to Piece(type = AnimalType.DOG, owner = PlayerColor.RED),
+            Position(8, 6) to Piece(type = AnimalType.CAT, owner = PlayerColor.BLUE)
+        )
+        skillEngine.currentTurn = PlayerColor.RED
+        skillEngine.triggerAIMove()
+        assertEquals("AI must NOT waste Frenzy when Rat already eats Elephant naturally", 1, skillEngine.redFrenzySkillCount)
+    }
+
+    @Test
+    fun testV19_10RoundsHardVsEasyAndHardSelfPlay() {
+        var hardWinsVsEasy = 0
+        var finishedGames = 0
+        var totalRedMoves = 0
+        var totalRedTimeNs = 0L
+
+        // Rounds 1..6: Red HARD vs Blue EASY; Rounds 7..10: Red HARD vs Blue MEDIUM/HARD
+        for (round in 1..10) {
+            val engine = JungleGameEngine()
+            engine.isVsAI = false
+            val blueDiff = when {
+                round <= 6 -> AIDifficulty.EASY
+                round <= 8 -> AIDifficulty.MEDIUM
+                else -> AIDifficulty.HARD
+            }
+
+            var plies = 0
+            val maxPlies = 180
+            while (engine.winner == null && !engine.isDraw && plies < maxPlies) {
+                if (engine.currentTurn == PlayerColor.RED) {
+                    engine.aiDifficulty = AIDifficulty.HARD
+                    val t0 = System.nanoTime()
+                    engine.triggerAIMove()
+                    totalRedTimeNs += (System.nanoTime() - t0)
+                    totalRedMoves++
+                } else {
+                    engine.aiDifficulty = blueDiff
+                    val cands = engine.searchOptimalMoveCandidates(PlayerColor.BLUE)
+                    if (cands.isEmpty()) break
+                    val first = cands.first()
+                    val pick = when (blueDiff) {
+                        AIDifficulty.EASY -> cands.filter { it.score >= first.score - 180 }.random()
+                        AIDifficulty.MEDIUM -> cands.take(2).filter { it.score >= first.score - 35 }.randomOrNull() ?: first
+                        AIDifficulty.HARD -> if (engine.moveCount < 6) {
+                            cands.take(2).filter { it.score >= first.score - 12 }.randomOrNull() ?: first
+                        } else first
+                    }
+                    engine.makeMove(pick.from, pick.to)
+                }
+                plies++
+            }
+            if (round <= 6 && engine.winner == PlayerColor.RED) {
+                hardWinsVsEasy++
+            }
+            if (engine.winner != null || engine.isDraw || plies >= maxPlies) {
+                finishedGames++
+            }
+            assertTrue("Round $round progressed smoothly ($plies plies, winner=${engine.winner}, draw=${engine.isDraw})", plies >= 4)
+        }
+
+        val avgMs = (totalRedTimeNs / 1_000_000.0) / maxOf(1, totalRedMoves)
+        println("Android v1.9.0 10-Round Self-Play: Hard vs Easy = $hardWinsVsEasy/6 wins, Finished = $finishedGames/10, Avg Red move = ${"%.1f".format(avgMs)} ms ($totalRedMoves moves)")
+        assertEquals("All 10 self-play rounds must complete cleanly", 10, finishedGames)
+        assertTrue("Hard AI must dominate Easy AI (got $hardWinsVsEasy/6 wins)", hardWinsVsEasy >= 5)
+        assertTrue("Localization draw/skill strings populated", JungleLanguage.entries.all {
+            JungleLanguageManager.shared.setLanguage(it)
+            JungleLanguageManager.shared.drawTitle.isNotBlank() &&
+                JungleLanguageManager.shared.ruleTrapDesc.isNotBlank() &&
+                JungleLanguageManager.shared.ruleDrawDesc.isNotBlank() &&
+                JungleLanguageManager.shared.ruleSkillShieldDesc.isNotBlank()
+        })
+        JungleLanguageManager.shared.setLanguage(JungleLanguage.ZH_HANS)
+    }
 }

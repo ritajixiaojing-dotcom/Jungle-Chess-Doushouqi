@@ -54,6 +54,10 @@ class JungleGameEngine(
     var dangerousMoves by mutableStateOf<Set<Position>>(emptySet())
     var threatenedPieces by mutableStateOf<Set<Position>>(emptySet())
     var winner by mutableStateOf<PlayerColor?>(null)
+    var isDraw by mutableStateOf(false)
+    var winReason by mutableStateOf<WinReason?>(null)
+    var lastMoveFrom by mutableStateOf<Position?>(null)
+    var lastMoveTo by mutableStateOf<Position?>(null)
 
     var optimalAdvice by mutableStateOf<OptimalMoveAdvice?>(null)
     var winAdvantagePercent by mutableStateOf(50)
@@ -80,6 +84,25 @@ class JungleGameEngine(
     var lastOpponentMove by mutableStateOf<MoveRecord?>(null)
     private var gameEpoch = 0
     private var aiJob: Job? = null
+    private var adviceJob: Job? = null
+    private val positionHashHistory = mutableListOf<Long>()
+    private var nonProgressPlies = 0
+
+    fun cancelBackgroundWork() {
+        gameEpoch++
+        aiJob?.cancel()
+        aiJob = null
+        adviceJob?.cancel()
+        adviceJob = null
+    }
+
+    private fun hasAndroidMainLooper(): Boolean {
+        return try {
+            android.os.Looper.getMainLooper() != null
+        } catch (_: Throwable) {
+            false
+        }
+    }
 
     val activeControlPlayer: PlayerColor
         get() = if (isVsAI) PlayerColor.BLUE else currentTurn
@@ -111,17 +134,22 @@ class JungleGameEngine(
     fun getTileType(pos: Position): TileType = getTileTypeAt(pos)
 
     fun resetGame() {
-        gameEpoch++
-        aiJob?.cancel()
+        cancelBackgroundWork()
         isThinking = false
         val newBoard = mutableMapOf<Position, Piece>()
         history.clear()
+        positionHashHistory.clear()
+        nonProgressPlies = 0
+        lastMoveFrom = null
+        lastMoveTo = null
         lastOpponentMove = null
         selectedPos = null
         validMoves = emptyList()
         dangerousMoves = emptySet()
         threatenedPieces = emptySet()
         winner = null
+        isDraw = false
+        winReason = null
         currentTurn = PlayerColor.BLUE
 
         blueShieldSkillCount = 1
@@ -159,6 +187,7 @@ class JungleGameEngine(
         newBoard[Position(6, 0)] = Piece(type = AnimalType.ELEPHANT, owner = PlayerColor.BLUE)
 
         board = newBoard
+        positionHashHistory.add(JungleZobrist.computeHash(newBoard, currentTurn, currentSimState))
         updateRoundEvaluation()
     }
 
@@ -177,44 +206,74 @@ class JungleGameEngine(
             redFrenzyTurns = redFrenzyRemainingTurns,
             frozenPos = frozenPiecePos,
             frozenTurnsCount = frozenTurns,
-            bannerText = skillBannerText
+            bannerText = skillBannerText,
+            previousTurn = currentTurn,
+            previousLastMoveFrom = lastMoveFrom,
+            previousLastMoveTo = lastMoveTo,
+            previousMoveCount = history.size,
+            previousNonProgressPlies = nonProgressPlies
         )
     }
 
     fun activateFrenzySkill(player: PlayerColor = activeControlPlayer) {
-        if (winner != null || isThinking) return
+        if (winner != null || isDraw || isThinking) return
         if (currentTurn != player) return
 
         val lang = JungleLanguageManager.shared
         if (player == PlayerColor.BLUE) {
             if (blueFrenzySkillCount <= 0) return
+            val anchor = board.entries.firstOrNull { it.value.owner == PlayerColor.BLUE }
+            if (anchor != null) {
+                history.add(makeSkillSnapshotRecord(anchor.key, anchor.key, anchor.value, null))
+            }
             blueFrenzySkillCount -= 1
             blueFrenzyRemainingTurns = 2
             skillBannerText = if (isVsAI) lang.frenzyBannerText else lang.pvpFrenzyBannerText(lang.playerName(PlayerColor.BLUE))
         } else {
             if (redFrenzySkillCount <= 0) return
+            val anchor = board.entries.firstOrNull { it.value.owner == PlayerColor.RED }
+            if (anchor != null) {
+                history.add(makeSkillSnapshotRecord(anchor.key, anchor.key, anchor.value, null))
+            }
             redFrenzySkillCount -= 1
             redFrenzyRemainingTurns = 2
             skillBannerText = if (isVsAI) lang.aiFrenzyBannerText else lang.pvpFrenzyBannerText(lang.playerName(PlayerColor.RED))
+        }
+        selectedPos?.let { sel ->
+            validMoves = calculateValidMoves(sel)
+            dangerousMoves = calculateDangerousMoves(sel, validMoves)
         }
         JungleSoundManager.getOrNull()?.playJump()
         updateRoundEvaluation()
     }
 
-    fun activateShieldRecallSkill(player: PlayerColor = activeControlPlayer) {
-        if (winner != null || isThinking) return
+    fun activateShieldRecallSkill(player: PlayerColor = activeControlPlayer, preferredDefender: Position? = null) {
+        if (winner != null || isDraw || isThinking) return
         if (currentTurn != player) return
 
         val hasCharge = if (player == PlayerColor.BLUE) blueShieldSkillCount > 0 else redShieldSkillCount > 0
         if (!hasCharge) return
 
         val targetGate = if (player == PlayerColor.BLUE) Position(7, 3) else Position(1, 3)
+        val enemyDen = if (player == PlayerColor.BLUE) Position(0, 3) else Position(8, 3)
         var bestPiecePos: Position? = null
         var bestPiece: Piece? = null
 
-        for ((pos, p) in board) {
-            if (p.owner == player && pos != targetGate) {
-                if (bestPiece == null || p.type.rank > bestPiece.type.rank) {
+        val prefPiece = if (preferredDefender != null) board[preferredDefender] else null
+        if (preferredDefender != null && prefPiece != null && prefPiece.owner == player && preferredDefender != targetGate) {
+            bestPiecePos = preferredDefender
+            bestPiece = prefPiece
+        } else {
+            var bestScore = Int.MIN_VALUE
+            for ((pos, p) in board) {
+                if (p.owner != player || pos == targetGate) continue
+                val distToEnemyDen = abs(pos.row - enemyDen.row) + abs(pos.col - enemyDen.col)
+                var score = p.type.pieceValue * 10
+                if (distToEnemyDen <= 2) score -= 25000
+                val distToGate = abs(pos.row - targetGate.row) + abs(pos.col - targetGate.col)
+                if (distToGate <= 1) score -= 2500
+                if (score > bestScore) {
+                    bestScore = score
                     bestPiecePos = pos
                     bestPiece = p
                 }
@@ -238,10 +297,21 @@ class JungleGameEngine(
         } else {
             newBoard.remove(bestPiecePos)
             newBoard[targetGate] = bestPiece
-            if (bestPiecePos == frozenPiecePos) frozenPiecePos = targetGate
+            if (bestPiecePos == frozenPiecePos) {
+                frozenPiecePos = targetGate
+            } else if (targetGate == frozenPiecePos) {
+                frozenPiecePos = null
+                frozenTurns = 0
+            }
             board = newBoard
             if (existing != null && checkWin(afterMoveTo = targetGate, by = player)) {
+                selectedPos = null
+                validMoves = emptyList()
+                dangerousMoves = emptySet()
+                optimalAdvice = null
                 winner = player
+                winReason = WinReason.ALL_CAPTURED
+                winAdvantagePercent = if (player == PlayerColor.BLUE) 100 else 0
                 JungleSoundManager.getOrNull()?.playWin()
                 return
             }
@@ -252,6 +322,11 @@ class JungleGameEngine(
             selectedPos = null
             validMoves = emptyList()
             dangerousMoves = emptySet()
+        } else {
+            selectedPos?.let { sel ->
+                validMoves = calculateValidMoves(sel)
+                dangerousMoves = calculateDangerousMoves(sel, validMoves)
+            }
         }
 
         val lang = JungleLanguageManager.shared
@@ -261,12 +336,12 @@ class JungleGameEngine(
         } else {
             if (isVsAI) lang.aiShieldBannerText(pieceName = name) else lang.pvpShieldBannerText(lang.playerName(PlayerColor.RED), name)
         }
-        JungleSoundManager.getOrNull()?.playWin()
+        JungleSoundManager.getOrNull()?.playJump()
         updateRoundEvaluation()
     }
 
     fun activateFreezeSkill(player: PlayerColor = activeControlPlayer) {
-        if (winner != null || isThinking) return
+        if (winner != null || isDraw || isThinking) return
         if (currentTurn != player) return
 
         val hasCharge = if (player == PlayerColor.BLUE) blueFreezeSkillCount > 0 else redFreezeSkillCount > 0
@@ -274,14 +349,20 @@ class JungleGameEngine(
 
         val opponent = player.opponent
         val defendedDen = if (player == PlayerColor.BLUE) Position(8, 3) else Position(0, 3)
+        val oppFrenzy = if (opponent == PlayerColor.BLUE) blueFrenzyRemainingTurns else redFrenzyRemainingTurns
+        val simState = currentSimState
         var targetPos: Position? = null
-        var highestScore = -99999
+        var highestScore = Int.MIN_VALUE
 
         for ((pos, p) in board) {
             if (p.owner == opponent && pos != frozenPiecePos) {
+                val moves = calculateValidMovesOnBoard(board, pos, simState)
+                val movableBonus = if (moves.isEmpty()) 0 else 500
                 val distToDen = abs(pos.row - defendedDen.row) + abs(pos.col - defendedDen.col)
-                val movableBonus = if (calculateValidMoves(pos).isEmpty()) 0 else 500
-                val score = p.type.pieceValue - (distToDen * 150) + movableBonus
+                var score = p.type.pieceValue - (distToDen * 150) + movableBonus
+                if (moves.contains(defendedDen)) score += 6000
+                else if (distToDen <= 2) score += 1800
+                if (oppFrenzy > 0 && moves.isNotEmpty()) score += 900
                 if (score > highestScore) {
                     highestScore = score
                     targetPos = pos
@@ -291,6 +372,7 @@ class JungleGameEngine(
 
         val freezeTarget = targetPos ?: return
         val targetPiece = board[freezeTarget] ?: return
+        history.add(makeSkillSnapshotRecord(freezeTarget, freezeTarget, targetPiece, null))
         val lang = JungleLanguageManager.shared
         val name = lang.animalName(targetPiece.type)
         if (player == PlayerColor.BLUE) {
@@ -302,13 +384,17 @@ class JungleGameEngine(
         }
         frozenPiecePos = freezeTarget
         frozenTurns = 1
+        selectedPos?.let { sel ->
+            validMoves = calculateValidMoves(sel)
+            dangerousMoves = calculateDangerousMoves(sel, validMoves)
+        }
         JungleSoundManager.getOrNull()?.playWin()
         updateRoundEvaluation()
     }
 
     fun handleTileTap(pos: Position) {
-        if (winner != null || isThinking) return
-        if (isVsAI && currentTurn == PlayerColor.RED) return
+        if (winner != null || isDraw || isThinking) return
+        if (isVsAI && currentTurn != PlayerColor.BLUE) return
 
         val clickedPiece = board[pos]
 
@@ -344,7 +430,8 @@ class JungleGameEngine(
         dangerousMoves = emptySet()
     }
 
-    fun makeMove(from: Position, to: Position) {
+    fun makeMove(from: Position, to: Position, preserveSkillBanner: Boolean = false) {
+        if (winner != null || isDraw) return
         val movingPiece = board[from] ?: return
         val capturedPiece = board[to]
 
@@ -361,9 +448,16 @@ class JungleGameEngine(
             redFrenzyTurns = redFrenzyRemainingTurns,
             frozenPos = frozenPiecePos,
             frozenTurnsCount = frozenTurns,
-            bannerText = skillBannerText
+            bannerText = skillBannerText,
+            previousTurn = currentTurn,
+            previousLastMoveFrom = lastMoveFrom,
+            previousLastMoveTo = lastMoveTo,
+            previousMoveCount = history.size,
+            previousNonProgressPlies = nonProgressPlies
         )
         history.add(record)
+        lastMoveFrom = from
+        lastMoveTo = to
         if (movingPiece.owner == PlayerColor.RED || !isVsAI) {
             lastOpponentMove = record
         } else {
@@ -374,6 +468,7 @@ class JungleGameEngine(
         newBoard.remove(from)
         newBoard[to] = movingPiece
         board = newBoard
+        nonProgressPlies = if (capturedPiece != null) 0 else nonProgressPlies + 1
 
         selectedPos = null
         validMoves = emptyList()
@@ -404,12 +499,19 @@ class JungleGameEngine(
         frozenPiecePos = nextState.frozenPos
         frozenTurns = nextState.frozenTurns
 
-        if (blueFrenzyRemainingTurns == 0 && redFrenzyRemainingTurns == 0 && frozenPiecePos == null) {
+        if (!preserveSkillBanner && blueFrenzyRemainingTurns == 0 && redFrenzyRemainingTurns == 0 && frozenPiecePos == null) {
             skillBannerText = null
         }
 
         if (checkWin(afterMoveTo = to, by = movingPiece.owner)) {
             winner = movingPiece.owner
+            val destTile = getTileTypeAt(to)
+            winReason = if (destTile is TileType.Den && destTile.owner != movingPiece.owner) {
+                WinReason.DEN_ENTRY
+            } else {
+                WinReason.ALL_CAPTURED
+            }
+            winAdvantagePercent = if (movingPiece.owner == PlayerColor.BLUE) 100 else 0
             JungleSoundManager.getOrNull()?.playWin()
             return
         }
@@ -417,17 +519,35 @@ class JungleGameEngine(
         currentTurn = currentTurn.opponent
         if (!hasLegalMoves(currentTurn)) {
             if (frozenPiecePos != null && hasLegalMoves(currentTurn, ignoreFreeze = true)) {
-                val skippedName = JungleLanguageManager.shared.playerName(currentTurn)
+                val skippedPlayer = currentTurn
+                val skippedName = JungleLanguageManager.shared.playerName(skippedPlayer)
                 frozenPiecePos = null
                 frozenTurns = 0
+                if (skippedPlayer == PlayerColor.BLUE && blueFrenzyRemainingTurns > 0) blueFrenzyRemainingTurns--
+                else if (skippedPlayer == PlayerColor.RED && redFrenzyRemainingTurns > 0) redFrenzyRemainingTurns--
                 skillBannerText = JungleLanguageManager.shared.freezeThawedSkipBanner(skippedName)
-                currentTurn = currentTurn.opponent
+                currentTurn = skippedPlayer.opponent
             } else {
                 winner = currentTurn.opponent
+                winReason = WinReason.STALEMATE
+                winAdvantagePercent = if (winner == PlayerColor.BLUE) 100 else 0
                 JungleSoundManager.getOrNull()?.playWin()
                 return
             }
         }
+
+        val stateHash = JungleZobrist.computeHash(newBoard, currentTurn, currentSimState)
+        positionHashHistory.add(stateHash)
+        val repCount = positionHashHistory.count { it == stateHash }
+        if (repCount >= 3 || nonProgressPlies >= 120) {
+            isDraw = true
+            winReason = null
+            winAdvantagePercent = 50
+            optimalAdvice = null
+            isThinking = false
+            return
+        }
+
         updateRoundEvaluation()
 
         if (isVsAI && currentTurn == PlayerColor.RED) {
@@ -436,17 +556,21 @@ class JungleGameEngine(
     }
 
     private fun scheduleAIMove() {
-        isThinking = true
-        val epoch = gameEpoch
         aiJob?.cancel()
+        isThinking = true
+        optimalAdvice = null
+        gameEpoch++
+        val epoch = gameEpoch
         try {
             aiJob = scope.launch {
-                delay(350)
-                if (gameEpoch != epoch || !isVsAI || currentTurn != PlayerColor.RED || winner != null || !isThinking) {
+                delay(180)
+                if (gameEpoch != epoch || !isVsAI || currentTurn != PlayerColor.RED || winner != null || isDraw || !isThinking) {
                     return@launch
                 }
+                val bannerBefore = skillBannerText
                 evaluateAndTriggerAISkills()
-                if (winner != null || currentTurn != PlayerColor.RED) {
+                val usedSkillBanner = (skillBannerText != null && skillBannerText != bannerBefore)
+                if (winner != null || isDraw || currentTurn != PlayerColor.RED) {
                     isThinking = false
                     return@launch
                 }
@@ -456,6 +580,7 @@ class JungleGameEngine(
                 val historySnap = history.toList()
                 val doctrineSnap = currentDoctrine
                 val diffSnap = aiDifficulty
+                val repSnap = positionHashHistory.toList()
 
                 val rawCandidates = withContext(Dispatchers.Default) {
                     searchRawCandidates(
@@ -464,17 +589,19 @@ class JungleGameEngine(
                         state = stateSnap,
                         history = historySnap,
                         doctrine = doctrineSnap,
-                        difficulty = diffSnap
+                        difficulty = diffSnap,
+                        repetitionHashes = repSnap,
+                        isPlayerHint = false,
+                        shouldCancel = { !coroutineContext.isActive || gameEpoch != epoch }
                     )
                 }
 
-                if (gameEpoch == epoch && isVsAI && currentTurn == PlayerColor.RED && winner == null && isThinking) {
+                if (gameEpoch == epoch && isVsAI && currentTurn == PlayerColor.RED && winner == null && !isDraw && isThinking) {
                     isThinking = false
-                    commitAIChoice(rawCandidates)
+                    commitAIChoice(rawCandidates, preserveSkillBanner = usedSkillBanner)
                 }
             }
         } catch (_: IllegalStateException) {
-            // Plain JVM unit tests do not install Dispatchers.Main; keep state safe without crashing.
             isThinking = false
         }
     }
@@ -490,9 +617,8 @@ class JungleGameEngine(
     }
 
     fun undo() {
-        if (history.isEmpty() || winner != null) return
-        gameEpoch++
-        aiJob?.cancel()
+        if (history.isEmpty() || winner != null || isDraw) return
+        cancelBackgroundWork()
         isThinking = false
         JungleSoundManager.getOrNull()?.playUndo()
 
@@ -500,13 +626,23 @@ class JungleGameEngine(
         var undoneOnce = false
         while (history.isNotEmpty()) {
             val last = history.removeAt(history.size - 1)
-            newBoard[last.from] = last.movedPiece
-            if (last.capturedPiece != null) {
-                newBoard[last.to] = last.capturedPiece
+            if (last.from != last.to) {
+                newBoard[last.from] = last.movedPiece
+                if (last.capturedPiece != null) {
+                    newBoard[last.to] = last.capturedPiece
+                } else {
+                    newBoard.remove(last.to)
+                }
             } else {
-                newBoard.remove(last.to)
+                newBoard[last.from] = last.movedPiece
             }
-            currentTurn = last.movedPiece.owner
+            if (!last.isSkillAction && positionHashHistory.size > 1) {
+                positionHashHistory.removeAt(positionHashHistory.size - 1)
+            }
+            nonProgressPlies = last.previousNonProgressPlies
+            lastMoveFrom = last.previousLastMoveFrom
+            lastMoveTo = last.previousLastMoveTo
+            currentTurn = last.previousTurn
 
             blueShieldSkillCount = last.blueShieldCount
             redShieldSkillCount = last.redShieldCount
@@ -540,7 +676,7 @@ class JungleGameEngine(
     }
 
     fun executeBestAdvice() {
-        if (winner != null || isThinking) return
+        if (winner != null || isDraw || isThinking) return
         if (currentTurn != PlayerColor.BLUE && isVsAI) return
         val advice = optimalAdvice
         if (advice != null) {
@@ -555,7 +691,7 @@ class JungleGameEngine(
     }
 
     fun autoSelectRecommendedPiece() {
-        if (winner != null || isThinking) return
+        if (winner != null || isDraw || isThinking) return
         if (currentTurn != PlayerColor.BLUE && isVsAI) return
         val advice = optimalAdvice
         if (advice != null) {
@@ -567,7 +703,24 @@ class JungleGameEngine(
     }
 
     fun updateRoundEvaluation() {
-        if (winner != null) return
+        if (winner == PlayerColor.BLUE) {
+            winAdvantagePercent = 100
+            optimalAdvice = null
+            threatenedPieces = emptySet()
+            return
+        }
+        if (winner == PlayerColor.RED) {
+            winAdvantagePercent = 0
+            optimalAdvice = null
+            threatenedPieces = emptySet()
+            return
+        }
+        if (isDraw) {
+            winAdvantagePercent = 50
+            optimalAdvice = null
+            threatenedPieces = emptySet()
+            return
+        }
 
         val playerTarget = if (isVsAI) PlayerColor.BLUE else currentTurn
         scanThreatenedPieces(playerTarget)
@@ -583,19 +736,32 @@ class JungleGameEngine(
                 redDistToDen = min(redDistToDen, dist)
             }
         }
-        val boardScore = evaluateBoardScore(board, PlayerColor.BLUE, currentSimState, currentDoctrine, moveCount)
-        var percent = (100.0 / (1.0 + exp(-boardScore.toDouble() / 4800.0))).roundToInt()
-        if (blueDistToDen <= 3) percent = max(percent, 85)
-        if (blueDistToDen <= 1) percent = 98
-        if (redDistToDen <= 2) percent = min(percent, 25)
-        if (redDistToDen <= 1) percent = min(percent, 10)
-        winAdvantagePercent = max(5, min(99, percent))
+        if (currentTurn == PlayerColor.BLUE && blueDistToDen <= 1) {
+            winAdvantagePercent = 99
+        } else if (currentTurn == PlayerColor.RED && redDistToDen <= 1) {
+            winAdvantagePercent = 1
+        } else {
+            val boardScore = evaluateBoardScore(board, PlayerColor.BLUE, currentSimState, currentDoctrine, moveCount)
+            var percent = (100.0 / (1.0 + exp(-boardScore.toDouble() / 4800.0))).roundToInt()
+            if (blueDistToDen <= 3) percent = max(percent, 85)
+            if (blueDistToDen <= 1) percent = max(percent, 96)
+            if (redDistToDen <= 2) percent = min(percent, 25)
+            if (redDistToDen <= 1 && !(currentTurn == PlayerColor.BLUE && blueDistToDen <= 1)) {
+                percent = min(percent, 10)
+            }
+            winAdvantagePercent = max(5, min(99, percent))
+        }
 
-        computePlayerOptimalMove()
-
-        val adv = optimalAdvice
-        if (adv != null) {
-            inspectPiece = adv.piece
+        if (isVsAI && currentTurn == PlayerColor.RED) {
+            adviceJob?.cancel()
+            adviceJob = null
+            optimalAdvice = null
+            return
+        }
+        if (hasAndroidMainLooper()) {
+            computePlayerOptimalMoveAsync()
+        } else {
+            optimalAdvice = null
         }
     }
 
@@ -814,12 +980,20 @@ class JungleGameEngine(
             state = currentSimState,
             history = history.toList(),
             doctrine = currentDoctrine,
-            difficulty = aiDifficulty
+            difficulty = aiDifficulty,
+            repetitionHashes = positionHashHistory.toList(),
+            isPlayerHint = false
         )
         return raws.map { CandidateMove(it.from, it.to, it.piece, it.score, buildAdvice(it, playerSide)) }
     }
 
     fun computePlayerOptimalMove() {
+        adviceJob?.cancel()
+        adviceJob = null
+        if (winner != null || isDraw || (isVsAI && currentTurn == PlayerColor.RED)) {
+            optimalAdvice = null
+            return
+        }
         val playerSide = if (isVsAI) PlayerColor.BLUE else currentTurn
         val raws = searchRawCandidates(
             boardState = board,
@@ -827,17 +1001,77 @@ class JungleGameEngine(
             state = currentSimState,
             history = history.toList(),
             doctrine = currentDoctrine,
-            difficulty = aiDifficulty
+            difficulty = AIDifficulty.HARD,
+            repetitionHashes = positionHashHistory.toList(),
+            isPlayerHint = true
         )
         val best = raws.firstOrNull()
         this.optimalAdvice = best?.let { buildAdvice(it, playerSide) }
     }
 
-    fun evaluateAndTriggerAISkills() {
-        if (!isVsAI || currentTurn != PlayerColor.RED || winner != null) return
-        val blueDen = Position(8, 3)
+    fun computePlayerOptimalMoveAsync() {
+        adviceJob?.cancel()
+        adviceJob = null
+        if (winner != null || isDraw || (isVsAI && currentTurn == PlayerColor.RED)) {
+            optimalAdvice = null
+            return
+        }
+        val epoch = gameEpoch
+        val playerSide = if (isVsAI) PlayerColor.BLUE else currentTurn
+        val boardSnap = board.toMap()
+        val stateSnap = currentSimState
+        val historySnap = history.toList()
+        val doctrineSnap = currentDoctrine
+        val repSnap = positionHashHistory.toList()
 
-        // 1. 🛡️ 守家绝技：仅当蓝方逼近 (dist <= 2) 且门前需要增援，且不拉回已兵临蓝穴的功城猛将
+        try {
+            adviceJob = scope.launch {
+                val raws = withContext(Dispatchers.Default) {
+                    searchRawCandidates(
+                        boardState = boardSnap,
+                        playerSide = playerSide,
+                        state = stateSnap,
+                        history = historySnap,
+                        doctrine = doctrineSnap,
+                        difficulty = AIDifficulty.HARD,
+                        repetitionHashes = repSnap,
+                        isPlayerHint = true,
+                        shouldCancel = { !coroutineContext.isActive || gameEpoch != epoch }
+                    )
+                }
+                if (gameEpoch == epoch && winner == null && !isDraw && currentTurn == playerSide) {
+                    val best = raws.firstOrNull()
+                    optimalAdvice = best?.let { buildAdvice(it, playerSide) }
+                    best?.let { if (selectedPos == null) inspectPiece = it.piece }
+                }
+            }
+        } catch (_: IllegalStateException) {
+            optimalAdvice = null
+        }
+    }
+
+    fun evaluateAndTriggerAISkills() {
+        if (currentTurn != PlayerColor.RED || winner != null || isDraw) return
+        val blueDen = Position(8, 3)
+        val redDen = Position(0, 3)
+        val simState = currentSimState
+
+        for ((pos, piece) in board) {
+            if (piece.owner == PlayerColor.RED && calculateValidMovesOnBoard(board, pos, simState).contains(blueDen)) {
+                return
+            }
+        }
+
+        if (redFreezeSkillCount > 0 && frozenPiecePos == null) {
+            val directDenMate = board.entries.firstOrNull { (pos, piece) ->
+                piece.owner == PlayerColor.BLUE && calculateValidMovesOnBoard(board, pos, simState).contains(redDen)
+            }
+            if (directDenMate != null) {
+                activateFreezeSkill(PlayerColor.RED)
+                return
+            }
+        }
+
         if (redShieldSkillCount > 0) {
             val blueThreatsNearDen = board.filter { (pos, piece) ->
                 piece.owner == PlayerColor.BLUE && (abs(pos.row - 0) + abs(pos.col - 3) <= 2)
@@ -851,12 +1085,11 @@ class JungleGameEngine(
                 }
                 .maxByOrNull { it.value.type.rank }
             if (blueThreatsNearDen.isNotEmpty() && bestNonFinishing != null && bestNonFinishing.value.type.rank > gateRank && gateRank < 6) {
-                activateShieldRecallSkill(PlayerColor.RED)
+                activateShieldRecallSkill(PlayerColor.RED, preferredDefender = bestNonFinishing.key)
                 return
             }
         }
 
-        // 2. ❄️ 控场冰封
         if (redFreezeSkillCount > 0 && frozenPiecePos == null) {
             val playerNearRedDen = board.entries.firstOrNull { (pos, piece) ->
                 piece.owner == PlayerColor.BLUE && (abs(pos.row - 0) + abs(pos.col - 3) <= 2)
@@ -867,24 +1100,25 @@ class JungleGameEngine(
             }
         }
 
-        // 3. ✨ 逆袭越级：仅针对未被冰封且同媒介(水/陆)相邻的敌方强子
         if (redFrenzySkillCount > 0 && redFrenzyRemainingTurns == 0) {
+            val frenzyState = simState.copy(redFrenzyTurns = 2)
             for ((redPos, redPiece) in board) {
-                if (redPiece.owner == PlayerColor.RED && redPiece.type.rank <= 4 && redPos != frozenPiecePos) {
-                    val redInRiver = getTileTypeAt(redPos) is TileType.River
-                    val neighbors = listOf(
-                        Position(redPos.row - 1, redPos.col),
-                        Position(redPos.row + 1, redPos.col),
-                        Position(redPos.row, redPos.col - 1),
-                        Position(redPos.row, redPos.col + 1)
-                    )
-                    for (nPos in neighbors) {
-                        if (nPos.row !in 0..8 || nPos.col !in 0..6) continue
-                        val sameMedium = ((getTileTypeAt(nPos) is TileType.River) == redInRiver)
-                        val bluePiece = board[nPos]
-                        if (sameMedium && bluePiece != null && bluePiece.owner == PlayerColor.BLUE && bluePiece.type.rank >= 6) {
-                            activateFrenzySkill(PlayerColor.RED)
-                            return
+                if (redPiece.owner == PlayerColor.RED && redPiece.type.rank in 2..7 && redPos != frozenPiecePos) {
+                    val legalTargets = calculateValidMovesOnBoard(board, redPos, frenzyState)
+                    for (nPos in legalTargets) {
+                        val bluePiece = board[nPos] ?: continue
+                        if (bluePiece.owner != PlayerColor.BLUE) continue
+                        val destTile = getTileTypeAt(nPos)
+                        if (destTile is TileType.Trap && destTile.owner == PlayerColor.RED) continue
+                        if (redPiece.type.rank >= bluePiece.type.rank) continue
+                        if (bluePiece.type.pieceValue >= 580 || (abs(nPos.row - redDen.row) + abs(nPos.col - redDen.col) <= 3)) {
+                            val afterBoard = board.toMutableMap().apply { remove(redPos); put(nPos, redPiece) }
+                            val danger = calculateDangerousMoves(afterBoard, nPos, listOf(nPos), simState).contains(nPos)
+                            val netGain = bluePiece.type.pieceValue - if (danger) redPiece.type.pieceValue else 0
+                            if (netGain >= 150 || (abs(nPos.row - redDen.row) + abs(nPos.col - redDen.col) <= 2)) {
+                                activateFrenzySkill(PlayerColor.RED)
+                                return
+                            }
                         }
                     }
                 }
@@ -892,42 +1126,57 @@ class JungleGameEngine(
         }
     }
 
-    private fun commitAIChoice(rawCandidates: List<RawMoveCandidate>) {
+    private fun commitAIChoice(rawCandidates: List<RawMoveCandidate>, preserveSkillBanner: Boolean = false) {
         val first = rawCandidates.firstOrNull()
         if (first == null) {
             this.winner = PlayerColor.BLUE
+            this.winReason = WinReason.STALEMATE
+            this.winAdvantagePercent = 100
             JungleSoundManager.getOrNull()?.playWin()
             return
         }
 
         val chosen = when (aiDifficulty) {
-            AIDifficulty.HARD -> first
+            AIDifficulty.HARD -> {
+                if (moveCount < 6 && board.size >= 14 && abs(first.score) < 5000) {
+                    val topTie = rawCandidates.take(2).filter { it.score >= first.score - 12 }
+                    if (topTie.isNotEmpty()) topTie.random() else first
+                } else {
+                    first
+                }
+            }
             AIDifficulty.MEDIUM -> {
-                val topGroup = rawCandidates.filter { it.score >= first.score - 300 }
-                topGroup.randomOrNull() ?: first
+                val topGroup = rawCandidates.take(2).filter { it.score >= first.score - 35 }
+                if (topGroup.isNotEmpty()) topGroup.random() else first
             }
             AIDifficulty.EASY -> {
-                val topGroup = rawCandidates.filter { it.score >= first.score - 750 }
-                topGroup.randomOrNull() ?: first
+                val topGroup = rawCandidates.filter { it.score >= first.score - 180 }
+                if (topGroup.isNotEmpty()) topGroup.random() else first
             }
         }
 
-        this.makeMove(chosen.from, chosen.to)
+        this.makeMove(chosen.from, chosen.to, preserveSkillBanner = preserveSkillBanner)
     }
 
     fun triggerAIMove() {
-        if (winner != null || currentTurn != PlayerColor.RED) return
+        if (winner != null || isDraw || currentTurn != PlayerColor.RED) return
+        val bannerBefore = skillBannerText
         evaluateAndTriggerAISkills()
+        val skillUsed = (skillBannerText != null && skillBannerText != bannerBefore)
+        if (winner != null || isDraw || currentTurn != PlayerColor.RED) return
+
         val rawCandidates = searchRawCandidates(
             boardState = board,
             playerSide = PlayerColor.RED,
             state = currentSimState,
             history = history.toList(),
             doctrine = currentDoctrine,
-            difficulty = aiDifficulty
+            difficulty = aiDifficulty,
+            repetitionHashes = positionHashHistory.toList(),
+            isPlayerHint = false
         )
         this.isThinking = false
-        commitAIChoice(rawCandidates)
+        commitAIChoice(rawCandidates, preserveSkillBanner = skillUsed)
     }
 
     fun getActionBadge(pos: Position, from: Position): String? {
@@ -1100,10 +1349,16 @@ class JungleGameEngine(
             if (fromTile is TileType.River && toTile !is TileType.River) return false
             if (fromTile !is TileType.River && toTile is TileType.River) return false
 
-            if (attacker.owner == PlayerColor.BLUE && state.blueFrenzyTurns > 0) return true
-            if (attacker.owner == PlayerColor.RED && state.redFrenzyTurns > 0) return true
-
             if (toTile is TileType.Trap && toTile.owner == attacker.owner) return true
+
+            val attackerHasFrenzy = (attacker.owner == PlayerColor.BLUE && state.blueFrenzyTurns > 0) ||
+                (attacker.owner == PlayerColor.RED && state.redFrenzyTurns > 0)
+
+            if (fromTile is TileType.Trap && fromTile.owner == defender.owner) {
+                return attackerHasFrenzy
+            }
+
+            if (attackerHasFrenzy) return true
             if (attacker.type == AnimalType.RAT && defender.type == AnimalType.ELEPHANT) return true
             if (attacker.type == AnimalType.ELEPHANT && defender.type == AnimalType.RAT) return false
 
@@ -1196,458 +1451,143 @@ class JungleGameEngine(
             doctrine: StrategicDoctrine = StrategicDoctrine.LION_BLITZ,
             moveCount: Int = 20
         ): Int {
-            val blueDen = Position(8, 3)
-            val redDen = Position(0, 3)
-
-            if (customBoard[redDen]?.owner == PlayerColor.BLUE) {
-                return if (forPlayer == PlayerColor.BLUE) 1_000_000 else -1_000_000
-            }
-            if (customBoard[blueDen]?.owner == PlayerColor.RED) {
-                return if (forPlayer == PlayerColor.RED) 1_000_000 else -1_000_000
-            }
-
-            val myDen = if (forPlayer == PlayerColor.RED) redDen else blueDen
-            val enemyDen = if (forPlayer == PlayerColor.RED) blueDen else redDen
-            val myTraps = if (forPlayer == PlayerColor.RED)
-                setOf(Position(0, 2), Position(0, 4), Position(1, 3))
-            else
-                setOf(Position(8, 2), Position(8, 4), Position(7, 3))
-            val enemyTraps = if (forPlayer == PlayerColor.RED)
-                setOf(Position(8, 2), Position(8, 4), Position(7, 3))
-            else
-                setOf(Position(0, 2), Position(0, 4), Position(1, 3))
-
-            fun pieceBaseValue(type: AnimalType): Int = when (type) {
-                AnimalType.RAT -> 3800
-                AnimalType.CAT -> 2000
-                AnimalType.DOG -> 3000
-                AnimalType.WOLF -> 4200
-                AnimalType.LEOPARD -> 5800
-                AnimalType.TIGER -> 8800
-                AnimalType.LION -> 10000
-                AnimalType.ELEPHANT -> 9200
-            }
-
-            var score = 0
-            var myElephantPos: Position? = null
-            var oppRatPos: Position? = null
-            var oppElephantPos: Position? = null
-            var myRatPos: Position? = null
-            val isOpening = moveCount < 10
-
-            for ((pos, piece) in customBoard) {
-                if (piece.owner == forPlayer) {
-                    if (piece.type == AnimalType.ELEPHANT) myElephantPos = pos
-                    if (piece.type == AnimalType.RAT) myRatPos = pos
-                } else {
-                    if (piece.type == AnimalType.ELEPHANT) oppElephantPos = pos
-                    if (piece.type == AnimalType.RAT) oppRatPos = pos
-                }
-
-                val isMine = (piece.owner == forPlayer)
-                val baseVal = pieceBaseValue(piece.type)
-                var posBonus = 0
-
-                val targetDen = if (isMine) enemyDen else myDen
-                val distToTarget = abs(pos.row - targetDen.row) + abs(pos.col - targetDen.col)
-
-                posBonus += (12 - distToTarget) * 50
-
-                if (distToTarget == 1) {
-                    posBonus += 4000
-                } else if (distToTarget == 2) {
-                    posBonus += 1800
-                } else if (distToTarget <= 3) {
-                    posBonus += 700
-                }
-
-                if (piece.type == AnimalType.LION || piece.type == AnimalType.TIGER) {
-                    if (pos.row == 2 || pos.row == 6) {
-                        posBonus += 600
-                        if (pos.col in listOf(1, 2, 4, 5)) posBonus += 700
-                    }
-                }
-
-                if (piece.type == AnimalType.RAT && getTileTypeAt(pos) is TileType.River) {
-                    posBonus += 750
-                }
-
-                if (isOpening) {
-                    when (doctrine) {
-                        StrategicDoctrine.LION_BLITZ -> if (piece.type == AnimalType.LION) posBonus += 80
-                        StrategicDoctrine.TIGER_LEAP -> if (piece.type == AnimalType.TIGER) posBonus += 80
-                        StrategicDoctrine.RAT_SUBMERGE -> if (piece.type == AnimalType.RAT) posBonus += 80
-                        StrategicDoctrine.ELEPHANT_PUSH -> if (piece.type == AnimalType.ELEPHANT || piece.type == AnimalType.DOG) posBonus += 70
-                        StrategicDoctrine.PACK_HUNT -> if (piece.type == AnimalType.WOLF || piece.type == AnimalType.LEOPARD) posBonus += 70
-                    }
-                }
-
-                if (state.frozenPos == pos && state.frozenTurns > 0) {
-                    posBonus -= 450
-                }
-
-                if (isMine) {
-                    if (enemyTraps.contains(pos)) posBonus -= 3500
-                    if (myTraps.contains(pos)) posBonus += 400
-                    score += (baseVal + posBonus)
-                } else {
-                    if (myTraps.contains(pos)) posBonus -= 3500
-                    if (enemyTraps.contains(pos)) posBonus += 400
-                    score -= (baseVal + posBonus)
-                }
-            }
-
-            if (myElephantPos != null && oppRatPos != null) {
-                val dist = abs(myElephantPos.row - oppRatPos.row) + abs(myElephantPos.col - oppRatPos.col)
-                if (getTileTypeAt(oppRatPos) !is TileType.River) {
-                    if (dist == 1) score -= 5000
-                    else if (dist == 2) score -= 2200
-                }
-            }
-            if (myRatPos != null && oppElephantPos != null) {
-                val dist = abs(myRatPos.row - oppElephantPos.row) + abs(myRatPos.col - oppElephantPos.col)
-                if (getTileTypeAt(myRatPos) !is TileType.River) {
-                    if (dist == 1) score += 5000
-                    else if (dist == 2) score += 2200
-                }
-            }
-
-            val myFrenzy = if (forPlayer == PlayerColor.BLUE) state.blueFrenzyTurns else state.redFrenzyTurns
-            val oppFrenzy = if (forPlayer == PlayerColor.BLUE) state.redFrenzyTurns else state.blueFrenzyTurns
-            if (myFrenzy > 0) score += 900
-            if (oppFrenzy > 0) score -= 900
-
-            return score
-        }
-
-        private fun getAllSimMovesForPlayer(boardState: Map<Position, Piece>, player: PlayerColor, state: SimState): List<SimMove> {
-            val moves = mutableListOf<SimMove>()
-            for ((pos, piece) in boardState) {
-                if (piece.owner == player) {
-                    val dests = calculateValidMovesOnBoard(boardState, pos, state)
-                    for (dest in dests) {
-                        val cap = boardState[dest]
-                        val destTile = getTileTypeAt(dest)
-                        val isWin = destTile is TileType.Den && destTile.owner != player
-                        moves.add(SimMove(from = pos, to = dest, piece = piece, captured = cap, isWin = isWin))
-                    }
-                }
-            }
-            return moves
-        }
-
-        private fun orderSimMoves(moves: List<SimMove>, player: PlayerColor): List<SimMove> {
-            val enemyDen = if (player == PlayerColor.BLUE) Position(0, 3) else Position(8, 3)
-            return moves.sortedByDescending { m ->
-                var s = 0
-                if (m.isWin) s += 1_000_000
-                if (m.captured != null) {
-                    s += m.captured.type.rank * 1000 - m.piece.type.rank * 50
-                }
-                if ((m.piece.type == AnimalType.LION || m.piece.type == AnimalType.TIGER) &&
-                    (abs(m.from.row - m.to.row) > 1 || abs(m.from.col - m.to.col) > 1)
-                ) {
-                    s += 3000
-                }
-                val distProgress = (abs(m.from.row - enemyDen.row) + abs(m.from.col - enemyDen.col)) -
-                        (abs(m.to.row - enemyDen.row) + abs(m.to.col - enemyDen.col))
-                s += distProgress * 30
-                s
-            }
-        }
-
-        private fun quiescenceSearch(
-            boardState: Map<Position, Piece>,
-            state: SimState,
-            alpha: Int,
-            beta: Int,
-            player: PlayerColor,
-            maxQDepth: Int,
-            doctrine: StrategicDoctrine,
-            moveCount: Int
-        ): Int {
-            var currentAlpha = alpha
-            val standPat = evaluateBoardScore(boardState, player, state, doctrine, moveCount)
-            if (standPat >= beta) return beta
-            if (standPat > currentAlpha) currentAlpha = standPat
-            if (maxQDepth <= 0) return standPat
-
-            val allMoves = getAllSimMovesForPlayer(boardState, player, state)
-            val tacticalMoves = allMoves.filter { it.captured != null || it.isWin }
-            if (tacticalMoves.isEmpty()) return standPat
-
-            val ordered = orderSimMoves(tacticalMoves, player)
-            for (m in ordered) {
-                if (m.isWin) return 900_000
-                val nextBoard = boardState.toMutableMap()
-                nextBoard.remove(m.from)
-                nextBoard[m.to] = m.piece
-                val nextState = advanceSimState(state, m.from, m.to, player, nextBoard)
-
-                val score = -quiescenceSearch(
-                    nextBoard, nextState, -beta, -currentAlpha,
-                    player.opponent, maxQDepth - 1, doctrine, moveCount + 1
-                )
-                if (score >= beta) return beta
-                if (score > currentAlpha) currentAlpha = score
-            }
-            return currentAlpha
-        }
-
-        private fun alphaBetaSearch(
-            boardState: Map<Position, Piece>,
-            state: SimState,
-            depth: Int,
-            alpha: Int,
-            beta: Int,
-            player: PlayerColor,
-            doctrine: StrategicDoctrine,
-            moveCount: Int,
-            tt: MutableMap<Long, TTEntry>
-        ): Int {
-            if (depth <= 0) {
-                return quiescenceSearch(boardState, state, alpha, beta, player, maxQDepth = 2, doctrine = doctrine, moveCount = moveCount)
-            }
-
-            val originalAlpha = alpha
-            var currentAlpha = alpha
-            var currentBeta = beta
-            val key = JungleZobrist.computeHash(boardState, player, state)
-
-            val cached = tt[key]
-            if (cached != null && cached.depth >= depth) {
-                when (cached.flag) {
-                    TT_EXACT -> return cached.score
-                    TT_LOWER -> currentAlpha = max(currentAlpha, cached.score)
-                    TT_UPPER -> currentBeta = min(currentBeta, cached.score)
-                }
-                if (currentAlpha >= currentBeta) return cached.score
-            }
-
-            val allMoves = getAllSimMovesForPlayer(boardState, player, state)
-            if (allMoves.isEmpty()) return -900_000
-
-            val ordered = orderSimMoves(allMoves, player)
-            var bestScore = -99_999_999
-            for (m in ordered) {
-                if (m.isWin) return 900_000 + depth
-                val nextBoard = boardState.toMutableMap()
-                nextBoard.remove(m.from)
-                nextBoard[m.to] = m.piece
-                val nextState = advanceSimState(state, m.from, m.to, player, nextBoard)
-
-                val score = -alphaBetaSearch(
-                    nextBoard, nextState, depth - 1,
-                    -currentBeta, -currentAlpha, player.opponent,
-                    doctrine, moveCount + 1, tt
-                )
-                if (score > bestScore) bestScore = score
-                if (bestScore > currentAlpha) currentAlpha = bestScore
-                if (currentAlpha >= currentBeta) break
-            }
-
-            if (abs(bestScore) < 800_000 && tt.size < 24_000) {
-                val flag = when {
-                    bestScore <= originalAlpha -> TT_UPPER
-                    bestScore >= beta -> TT_LOWER
-                    else -> TT_EXACT
-                }
-                tt[key] = TTEntry(depth, flag, bestScore)
-            }
-            return bestScore
+            return FastSearchEngine.evaluateStaticBoard(customBoard, forPlayer, state)
         }
 
         private fun searchRawCandidates(
             boardState: Map<Position, Piece>,
             playerSide: PlayerColor,
-            state: SimState,
-            history: List<MoveRecord>,
-            doctrine: StrategicDoctrine,
-            difficulty: AIDifficulty
+            state: SimState = SimState(),
+            history: List<MoveRecord> = emptyList(),
+            doctrine: StrategicDoctrine = StrategicDoctrine.LION_BLITZ,
+            difficulty: AIDifficulty = AIDifficulty.HARD,
+            repetitionHashes: List<Long> = emptyList(),
+            isPlayerHint: Boolean = false,
+            shouldCancel: (() -> Boolean)? = null
         ): List<RawMoveCandidate> {
-            val enemyDen = if (playerSide == PlayerColor.BLUE) Position(0, 3) else Position(8, 3)
+            val rawResults = FastSearchEngine.searchRoot(
+                boardMap = boardState,
+                playerSide = playerSide,
+                state = state,
+                difficulty = difficulty,
+                repetitionHashes = repetitionHashes,
+                isPlayerHint = isPlayerHint,
+                shouldCancel = shouldCancel
+            )
             val myDen = if (playerSide == PlayerColor.BLUE) Position(8, 3) else Position(0, 3)
-            val myChokePoints: Set<Position> = if (playerSide == PlayerColor.BLUE) {
-                setOf(Position(8, 2), Position(8, 4), Position(7, 3), Position(7, 2), Position(7, 4))
+            val enemyDen = if (playerSide == PlayerColor.BLUE) Position(0, 3) else Position(8, 3)
+            val myChokes: Set<Position> = if (playerSide == PlayerColor.BLUE) {
+                setOf(Position(7, 3), Position(8, 2), Position(8, 4))
             } else {
-                setOf(Position(0, 2), Position(0, 4), Position(1, 3), Position(1, 2), Position(1, 4))
+                setOf(Position(1, 3), Position(0, 2), Position(0, 4))
             }
-            val moveCount = history.count { !it.isSkillAction }
-            val searchDepth = if (difficulty == AIDifficulty.HARD && boardState.size <= 12) 3 else 2
-            val tt = HashMap<Long, TTEntry>(4096)
 
             data class Invader(val pos: Position, val piece: Piece, val dist: Int)
-            val urgentHomeInvaders = mutableListOf<Invader>()
-            for ((rPos, rPiece) in boardState) {
-                if (rPiece.owner != playerSide) {
-                    val dist = abs(rPos.row - myDen.row) + abs(rPos.col - myDen.col)
-                    if (dist <= 2) {
-                        urgentHomeInvaders.add(Invader(rPos, rPiece, dist))
+            val closestInvader = boardState.entries
+                .filter { it.value.owner != playerSide }
+                .map { Invader(it.key, it.value, abs(it.key.row - myDen.row) + abs(it.key.col - myDen.col)) }
+                .filter { it.dist <= 2 }
+                .minByOrNull { it.dist }
+
+            var oppRatPos: Position? = null
+            var myElePos: Position? = null
+            var oppElePos: Position? = null
+            for ((pPos, pPiece) in boardState) {
+                if (pPiece.owner != playerSide && pPiece.type == AnimalType.RAT) oppRatPos = pPos
+                if (pPiece.owner == playerSide && pPiece.type == AnimalType.ELEPHANT) myElePos = pPos
+                if (pPiece.owner != playerSide && pPiece.type == AnimalType.ELEPHANT) oppElePos = pPos
+            }
+
+            val evaluatedMoves = ArrayList<RawMoveCandidate>(rawResults.size)
+            for (res in rawResults) {
+                val from = Position(res.fromSq / 7, res.fromSq % 7)
+                val to = Position(res.toSq / 7, res.toSq % 7)
+                val piece = boardState[from] ?: continue
+                val cap = boardState[to]
+                val nextBoard = boardState.toMutableMap().apply { remove(from); put(to, piece) }
+                val dangerousDest = calculateDangerousMoves(boardState, from, listOf(to), state).contains(to)
+                val isJumpRiver = (piece.type == AnimalType.LION || piece.type == AnimalType.TIGER) &&
+                    (abs(from.row - to.row) > 1 || abs(from.col - to.col) > 1)
+                val pvOppType = if (res.pv1From != res.pv1To) {
+                    nextBoard[Position(res.pv1From / 7, res.pv1From % 7)]?.type
+                } else null
+
+                if (to == enemyDen || res.score >= 850_000) {
+                    evaluatedMoves.add(
+                        RawMoveCandidate(
+                            from = from, to = to, piece = piece, score = res.score,
+                            kind = AdviceKind.WIN, isWin = true
+                        )
+                    )
+                    continue
+                }
+
+                var kind = AdviceKind.RECOMMENDED
+                var paramType: AnimalType? = null
+                var isEm = false
+                var isTr = false
+
+                if (closestInvader != null) {
+                    val curDistDen = abs(from.row - myDen.row) + abs(from.col - myDen.col)
+                    val newDistDen = abs(to.row - myDen.row) + abs(to.col - myDen.col)
+                    if (to == closestInvader.pos) {
+                        kind = AdviceKind.COUNTER_KILL; paramType = closestInvader.piece.type; isEm = true
+                    } else if (myChokes.contains(to)) {
+                        kind = AdviceKind.BLOCK_GATE; paramType = closestInvader.piece.type; isEm = true
+                    } else if (newDistDen < curDistDen) {
+                        kind = AdviceKind.FALL_BACK; paramType = closestInvader.piece.type; isEm = true
                     }
                 }
-            }
-            val isHomeUnderSiege = urgentHomeInvaders.isNotEmpty()
-            val closestInvader = urgentHomeInvaders.minByOrNull { it.dist }
-
-            var myElephantPos: Position? = null
-            var oppRatPos: Position? = null
-            for ((pos, piece) in boardState) {
-                if (piece.owner == playerSide && piece.type == AnimalType.ELEPHANT) myElephantPos = pos
-                if (piece.owner != playerSide && piece.type == AnimalType.RAT) oppRatPos = pos
-            }
-            val ratDistToMyElephant = if (myElephantPos != null && oppRatPos != null) {
-                abs(myElephantPos.row - oppRatPos.row) + abs(myElephantPos.col - oppRatPos.col)
-            } else 99
-            val isOppRatInRiver = if (oppRatPos != null) getTileTypeAt(oppRatPos) is TileType.River else false
-
-            val evaluatedMoves = mutableListOf<RawMoveCandidate>()
-
-            for ((from, piece) in boardState) {
-                if (piece.owner != playerSide) continue
-                val moves = calculateValidMovesOnBoard(boardState, from, state)
-                val isCurrentPieceUnderThreat = isPositionThreatened(from, piece, boardState, state)
-                val dangerousSet = calculateDangerousMoves(boardState, from, moves, state)
-
-                for (to in moves) {
-                    if (to == enemyDen) {
-                        return listOf(
-                            RawMoveCandidate(
-                                from = from, to = to, piece = piece, score = 10_000_000,
-                                kind = AdviceKind.WIN, isWin = true
-                            )
-                        )
-                    }
-
-                    val simBoard1 = boardState.toMutableMap()
-                    val captured1 = simBoard1[to]
-                    simBoard1.remove(from)
-                    simBoard1[to] = piece
-                    val nextState1 = advanceSimState(state, from, to, playerSide, simBoard1)
-
-                    val minimaxScore = -alphaBetaSearch(
-                        simBoard1, nextState1, depth = searchDepth,
-                        alpha = -9_999_999, beta = 9_999_999, player = playerSide.opponent,
-                        doctrine = doctrine, moveCount = moveCount + 1, tt = tt
-                    )
-
-                    val oppMoves = getAllSimMovesForPlayer(simBoard1, playerSide.opponent, nextState1)
-                    val bestOppMove = orderSimMoves(oppMoves, playerSide.opponent).firstOrNull()
-
-                    val isDangerousDest = dangerousSet.contains(to)
-                    val toTile = getTileTypeAt(to)
-                    val curDist = abs(from.row - enemyDen.row) + abs(from.col - enemyDen.col)
-                    val newDist = abs(to.row - enemyDen.row) + abs(to.col - enemyDen.col)
-
-                    var totalScore = minimaxScore
-                    var kind = AdviceKind.RECOMMENDED
-                    var paramType: AnimalType? = null
-                    var isJumpRiver = false
-                    var isEm = false
-                    var isTr = false
-
-                    if (isHomeUnderSiege && closestInvader != null) {
-                        val inv = closestInvader
-                        val curDistToDen = abs(from.row - myDen.row) + abs(from.col - myDen.col)
-                        val newDistToDen = abs(to.row - myDen.row) + abs(to.col - myDen.col)
-                        val curDistToInv = abs(from.row - inv.pos.row) + abs(from.col - inv.pos.col)
-                        val newDistToInv = abs(to.row - inv.pos.row) + abs(to.col - inv.pos.col)
-
-                        if (to == inv.pos) {
-                            totalScore += if (isDangerousDest) 12000 else 25000
-                            kind = AdviceKind.COUNTER_KILL
-                            paramType = inv.piece.type
-                            isEm = true
-                        } else if ((to == myDen || myChokePoints.contains(to)) && (!isDangerousDest || inv.dist == 1)) {
-                            totalScore += if (isDangerousDest) 7000 else 15000
-                            kind = AdviceKind.BLOCK_GATE
-                            paramType = inv.piece.type
-                            isEm = true
-                        } else if ((newDistToDen < curDistToDen || newDistToInv < curDistToInv) && !isDangerousDest) {
-                            totalScore += 4500
-                            kind = AdviceKind.FALL_BACK
-                            paramType = inv.piece.type
-                            isEm = true
-                        }
-                    } else if (isCurrentPieceUnderThreat && !isDangerousDest) {
-                        totalScore += 5500 + piece.type.pieceValue / 2
-                        isEm = true
-                        kind = when {
-                            toTile is TileType.River && piece.type == AnimalType.RAT -> AdviceKind.RAT_SWIM_EVADE
-                            piece.type == AnimalType.RAT -> AdviceKind.RAT_FLEE
-                            else -> AdviceKind.PIECE_RETREAT
-                        }
-                    } else if (isOppRatInRiver && oppRatPos != null && piece.type == AnimalType.RAT) {
-                        val rPos = oppRatPos
-                        if (to == rPos) {
-                            totalScore += 14000
-                            kind = AdviceKind.HUNT_RIVER_RAT
-                        } else {
-                            val curD = abs(from.row - rPos.row) + abs(from.col - rPos.col)
-                            val newD = abs(to.row - rPos.row) + abs(to.col - rPos.col)
-                            if (newD < curD && !isDangerousDest) {
-                                totalScore += 3200
-                                kind = AdviceKind.UNDERWATER_PURSUIT
-                            }
-                        }
-                    } else if (ratDistToMyElephant <= 2 && oppRatPos != null) {
-                        val rPos = oppRatPos
-                        if (piece.type != AnimalType.ELEPHANT && to == rPos) {
-                            totalScore += 18000
-                            kind = AdviceKind.PROTECT_ELEPHANT
-                        } else if (ratDistToMyElephant == 1 && piece.type == AnimalType.ELEPHANT) {
-                            val newD = abs(to.row - rPos.row) + abs(to.col - rPos.col)
-                            if (newD > 1 && !isDangerousDest) {
-                                totalScore += 15000
-                                kind = AdviceKind.ELEPHANT_ESCAPE
-                            }
-                        } else if (ratDistToMyElephant == 2 && piece.type != AnimalType.ELEPHANT) {
-                            val curD = abs(from.row - rPos.row) + abs(from.col - rPos.col)
-                            val newD = abs(to.row - rPos.row) + abs(to.col - rPos.col)
-                            if (newD < curD && !isDangerousDest) {
-                                totalScore += 3500
-                                kind = AdviceKind.FLANK_RAT
-                            }
-                        }
-                    } else if (captured1 != null) {
-                        paramType = captured1.type
-                        val netProfit = captured1.type.pieceValue - piece.type.pieceValue
-                        if (isDangerousDest) {
-                            if (netProfit > 0) {
-                                kind = AdviceKind.PROFITABLE_TRADE
-                                isTr = true
+                if (kind == AdviceKind.RECOMMENDED) {
+                    if (cap != null) {
+                        paramType = cap.type
+                        val net = cap.type.pieceValue - piece.type.pieceValue
+                        if (dangerousDest) {
+                            if (net >= 0) {
+                                kind = AdviceKind.PROFITABLE_TRADE; isTr = true
                             } else {
-                                totalScore -= 6000
                                 kind = AdviceKind.BAD_TRADE
                             }
                         } else {
-                            isJumpRiver = (piece.type == AnimalType.LION || piece.type == AnimalType.TIGER) &&
-                                    (abs(from.row - to.row) > 1 || abs(from.col - to.col) > 1)
                             kind = AdviceKind.FREE_CAPTURE
                         }
-                    } else if (newDist < curDist && !isDangerousDest) {
+                    } else if (isPositionThreatened(from, piece, boardState, state) && !dangerousDest) {
+                        isEm = true
+                        kind = when {
+                            getTileTypeAt(to) is TileType.River && piece.type == AnimalType.RAT -> AdviceKind.RAT_SWIM_EVADE
+                            piece.type == AnimalType.RAT -> AdviceKind.RAT_FLEE
+                            else -> AdviceKind.PIECE_RETREAT
+                        }
+                    } else if (oppRatPos != null && myElePos != null && oppRatPos != state.frozenPos &&
+                        getTileTypeAt(oppRatPos) !is TileType.River &&
+                        abs(oppRatPos.row - myElePos.row) + abs(oppRatPos.col - myElePos.col) == 1
+                    ) {
+                        if (piece.type == AnimalType.ELEPHANT) {
+                            kind = AdviceKind.ELEPHANT_ESCAPE; isEm = true
+                        } else if (abs(to.row - oppRatPos.row) + abs(to.col - oppRatPos.col) <
+                            abs(from.row - oppRatPos.row) + abs(from.col - oppRatPos.col)
+                        ) {
+                            kind = AdviceKind.FLANK_RAT; isEm = true
+                        }
+                    } else if (abs(to.row - enemyDen.row) + abs(to.col - enemyDen.col) <
+                        abs(from.row - enemyDen.row) + abs(from.col - enemyDen.col)
+                    ) {
+                        val newDist = abs(to.row - enemyDen.row) + abs(to.col - enemyDen.col)
                         kind = if (newDist <= 2) AdviceKind.ASSAULT_DEN else AdviceKind.APPROACH_DEN
+                    } else if (oppElePos != null && piece.type == AnimalType.RAT && getTileTypeAt(to) is TileType.River) {
+                        kind = AdviceKind.UNDERWATER_PURSUIT
                     }
-
-                    val repPenalty = calculateRepetitionPenalty(
-                        history = history,
-                        from = from,
-                        to = to,
-                        piece = piece,
-                        isUnderThreat = isCurrentPieceUnderThreat,
-                        isCapture = captured1 != null
-                    )
-                    totalScore -= repPenalty
-
-                    evaluatedMoves.add(
-                        RawMoveCandidate(
-                            from = from, to = to, piece = piece, score = totalScore,
-                            kind = kind, paramType = paramType, bestOppType = bestOppMove?.piece?.type,
-                            isJumpRiver = isJumpRiver, isEmergency = isEm, isWin = false, isTrade = isTr
-                        )
-                    )
                 }
-            }
 
+                evaluatedMoves.add(
+                    RawMoveCandidate(
+                        from = from, to = to, piece = piece, score = res.score,
+                        kind = kind, paramType = paramType, bestOppType = pvOppType,
+                        isJumpRiver = isJumpRiver && kind == AdviceKind.FREE_CAPTURE,
+                        isEmergency = isEm, isWin = false, isTrade = isTr
+                    )
+                )
+            }
             return evaluatedMoves.sortedByDescending { it.score }
         }
     }

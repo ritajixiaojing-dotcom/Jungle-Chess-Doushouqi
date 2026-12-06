@@ -80,19 +80,19 @@ fun JungleBoardView(
                             val isDangerous = engine.dangerousMoves.contains(pos)
                             val isThreatened = engine.threatenedPieces.contains(pos)
 
+                            val selPos = engine.selectedPos
                             val isPlayerTurn = !engine.isVsAI || engine.currentTurn == PlayerColor.BLUE
                             val advice = engine.optimalAdvice
                             val isRecommendedSource = isPlayerTurn && (advice?.from == pos)
-                            val isRecommendedTarget = isPlayerTurn && (advice?.to == pos)
+                            val isRecommendedTarget = isPlayerTurn && (advice?.to == pos) && (selPos == null || selPos == advice.from)
 
                             val lastOpMove = engine.lastOpponentMove
                             val isOpponentTarget = (lastOpMove?.to == pos) && (piece != null && piece.owner == lastOpMove.movedPiece.owner && piece.owner != engine.currentTurn)
                             val isOpponentSource = (lastOpMove?.from == pos) && (lastOpMove.movedPiece.owner != engine.currentTurn) && (piece == null)
 
-                            val selPos = engine.selectedPos
                             val actionBadge = if (selPos != null) {
                                 engine.getActionBadge(pos, selPos)
-                            } else if (advice != null && advice.to == pos && isPlayerTurn) {
+                            } else if (isPlayerTurn && advice != null && advice.to == pos) {
                                 advice.badgeText
                             } else null
 
@@ -210,7 +210,7 @@ fun TileCellView(
                 }
             }
             is TileType.Trap -> {
-                if (piece == null && !isRecommendedTarget) {
+                if (piece == null) {
                     Text(
                         text = if (tileType.owner == PlayerColor.RED) lang.redTrapLabel else lang.blueTrapLabel,
                         fontSize = 9.sp,
@@ -220,7 +220,7 @@ fun TileCellView(
                 }
             }
             is TileType.Den -> {
-                if (piece == null && !isRecommendedTarget) {
+                if (piece == null) {
                     Text(
                         text = if (tileType.owner == PlayerColor.RED) "🏰\n${lang.redDenLabel}" else "🏰\n${lang.blueDenLabel}",
                         fontSize = 8.5.sp,
@@ -457,20 +457,22 @@ fun TileCellView(
             }
         }
 
-        // Dangerous move dot
+        // Dangerous move warning (always prioritized above regular action badge)
         if (isDangerous && isValidMove) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
+                    .align(Alignment.TopEnd)
                     .padding(2.dp)
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFD32F2F))
-            )
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color(0xD9D32F2F))
+                    .padding(horizontal = 2.dp)
+            ) {
+                Text("⚠️", fontSize = 8.sp, color = Color.White)
+            }
         }
 
-        // Floating Action Badge for capture or destination (kept within tile bounds to prevent clipping)
-        if (actionBadge != null && (!isRecommendedTarget || piece != null)) {
+        // Floating Action Badge for safe capture or destination (kept within tile bounds to prevent clipping)
+        if (actionBadge != null && !(isDangerous && isValidMove) && (!isRecommendedTarget || piece != null)) {
             val badgeBg = if (isRecommendedTarget) Color(0xFF00C853) else Color(0xE6263238)
             Box(
                 modifier = Modifier

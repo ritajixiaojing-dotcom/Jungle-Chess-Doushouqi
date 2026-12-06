@@ -14,10 +14,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.ritastudio.junglechess.localization.JungleLanguageManager
 import com.ritastudio.junglechess.model.PlayerColor
+import com.ritastudio.junglechess.model.WinReason
 
 @Composable
 fun JungleVictoryDialog(
-    winner: PlayerColor,
+    winner: PlayerColor?,
+    isDraw: Boolean = false,
+    winReason: WinReason? = null,
     isVsAI: Boolean,
     onPlayAgain: () -> Unit,
     lang: JungleLanguageManager = JungleLanguageManager.shared
@@ -38,16 +41,26 @@ fun JungleVictoryDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                val isPlayerWin = winner == PlayerColor.BLUE
-                val isPositiveVictory = !isVsAI || isPlayerWin
-                val title = if (isVsAI) {
-                    if (isPlayerWin) lang.victoryTitle else lang.defeatTitle
-                } else {
-                    "${lang.playerName(winner)} ${lang.victoryTitle}"
+                val isPositiveVictory = !isDraw && winner != null && (!isVsAI || winner == PlayerColor.BLUE)
+                val title = when {
+                    isDraw || winner == null -> lang.drawTitle
+                    isVsAI -> if (winner == PlayerColor.BLUE) lang.victoryTitle else lang.defeatTitle
+                    else -> "${lang.playerName(winner)} ${lang.victoryTitle}"
+                }
+                val accentColor = when {
+                    isDraw || winner == null -> Color(0xFF1565C0)
+                    isPositiveVictory -> Color(0xFF2E7D32)
+                    else -> Color(0xFFD32F2F)
+                }
+                val subtitle = when {
+                    isDraw || winner == null -> lang.drawReasonRepetition
+                    winReason == WinReason.ALL_CAPTURED -> "🐾 ${lang.winByCaptureDesc}"
+                    winReason == WinReason.STALEMATE -> "🚧 ${lang.winByStalemateDesc}"
+                    else -> "🏰 ${lang.playerName(winner)} ${lang.adviceWinBadge}"
                 }
 
                 Text(
-                    text = if (isPositiveVictory) "🏆" else "💔",
+                    text = if (isDraw || winner == null) "🤝" else if (isPositiveVictory) "🏆" else "💔",
                     fontSize = 48.sp
                 )
 
@@ -55,12 +68,12 @@ fun JungleVictoryDialog(
                     text = title,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Black,
-                    color = if (isPositiveVictory) Color(0xFF2E7D32) else Color(0xFFD32F2F),
+                    color = accentColor,
                     textAlign = TextAlign.Center
                 )
 
                 Text(
-                    text = "🏰 ${lang.playerName(winner)} ${lang.adviceWinBadge}",
+                    text = subtitle,
                     fontSize = 13.sp,
                     color = Color.DarkGray,
                     textAlign = TextAlign.Center
@@ -68,7 +81,7 @@ fun JungleVictoryDialog(
 
                 Button(
                     onClick = onPlayAgain,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
+                    colors = ButtonDefaults.buttonColors(containerColor = accentColor),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth().height(44.dp)
                 ) {

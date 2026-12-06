@@ -255,7 +255,9 @@ fun JungleHeaderBar(
                         text = lang.difficultyName(diff),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (isSelected) Color.White else Color.DarkGray
+                        color = if (isSelected) Color.White else Color.DarkGray,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                 }
             }

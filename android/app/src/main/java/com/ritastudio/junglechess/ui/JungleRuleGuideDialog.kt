@@ -147,17 +147,27 @@ fun JungleRuleGuideDialog(
                         color = Color.DarkGray
                     )
                     Text(
-                        text = "• ${lang.shieldSkillText(1)}",
+                        text = "• ${lang.ruleTrapDesc}",
                         fontSize = 11.sp,
                         color = Color.DarkGray
                     )
                     Text(
-                        text = "• ${lang.frenzySkillText(1)}",
+                        text = "• ${lang.ruleDrawDesc}",
                         fontSize = 11.sp,
                         color = Color.DarkGray
                     )
                     Text(
-                        text = "• ${lang.freezeSkillText(1)}",
+                        text = "• ${lang.ruleSkillShieldDesc}",
+                        fontSize = 11.sp,
+                        color = Color.DarkGray
+                    )
+                    Text(
+                        text = "• ${lang.ruleSkillFrenzyDesc}",
+                        fontSize = 11.sp,
+                        color = Color.DarkGray
+                    )
+                    Text(
+                        text = "• ${lang.ruleSkillFreezeDesc}",
                         fontSize = 11.sp,
                         color = Color.DarkGray
                     )
@@ -168,11 +178,11 @@ fun JungleRuleGuideDialog(
                     val context = LocalContext.current
                     val versionLabel = try {
                         val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-                        val verName = pInfo.versionName ?: "1.8.0"
+                        val verName = pInfo.versionName ?: "1.9.0"
                         val verCode = androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(pInfo)
                         "v$verName (Build $verCode)"
                     } catch (e: Exception) {
-                        "v1.8.0 (Build 13)"
+                        "v1.9.0 (Build 14)"
                     }
                     Column(
                         modifier = Modifier

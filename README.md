@@ -2,11 +2,11 @@
 
 [![iOS Platform](https://img.shields.io/badge/Platform-iOS%2016%2B%20%7C%20iPadOS%20%7C%20macOS-blue?logo=apple)](https://apps.apple.com)
 [![Android Platform](https://img.shields.io/badge/Platform-Android%208.0%2B%20(API%2026--36)-green?logo=android)](https://play.google.com)
-[![iOS Status](https://img.shields.io/badge/App%20Store-v1.8.0%20Release-success?logo=apple)]()
-[![Android Status](https://img.shields.io/badge/Google%20Play-Closed%20Testing%20(v1.8.0)-orange?logo=google-play)]()
+[![iOS Status](https://img.shields.io/badge/App%20Store-v1.9.0%20In%20Review-success?logo=apple)]()
+[![Android Status](https://img.shields.io/badge/Google%20Play-Closed%20Testing%20(v1.9.0)-orange?logo=google-play)]()
 [![License](https://img.shields.io/badge/License-MIT-purple.svg)](LICENSE)
 
-> 一款基于 **双原生架构 (iOS SwiftUI + Android Jetpack Compose)** 深度打造的现代化经典单机益智斗兽棋游戏。内置统一的 4-Ply / 6-Ply Alpha-Beta 剪枝与置换表博弈 AI 引擎、实时深度战术推演预判、三大神兽战略绝技（神兽天降、妙手越级、寒冰禁锢）、双人同屏技能对战、全局音效开关及 8 国语言无缝体验。
+> 一款基于 **双原生架构 (iOS SwiftUI + Android Jetpack Compose)** 深度打造的现代化经典单机益智斗兽棋游戏。内置统一的 **7-Ply / 9-Ply 迭代深化 + PVS + 静态延伸博弈 AI 引擎**、实时异步深度战术推演、三大神兽战略绝技（神兽天降、妙手越级、寒冰禁锢）、三次重复和棋机制、双人同屏技能对战、全局音效开关及 8 国语言无缝体验。
 
 ---
 
@@ -14,8 +14,8 @@
 
 | 平台 | 技术栈 | 当前版本 | 状态 / 渠道 | 说明 |
 | :--- | :--- | :--- | :--- | :--- |
-| 🍏 **iOS / iPadOS / macOS** | SwiftUI / Swift 6 | **v1.8.0 (Build 10)** | 🚀 **最新版本已就绪** | Zobrist 置换表、6-Ply 残局深化、丝滑 Piece-ID 动画、双人技能栏与静音开关 |
-| 🤖 **Android** | Jetpack Compose / Kotlin | **v1.8.0 (Build 13)** | 🧪 **Google Play 封闭测试 (Closed Testing)** | 协程后台推演、语言持久化、渲染性能 252→2 动画优化、双人技能栏与静音开关 |
+| 🍏 **iOS / iPadOS / macOS** | SwiftUI / Swift 6 | **v1.9.0 (Build 11)** | ⏳ **App Store 审核中** | 7-9 Ply 迭代深化 PVS 引擎、三连和棋、异步推荐、全技能可悔棋与陷阱规则完善 |
+| 🤖 **Android** | Jetpack Compose / Kotlin | **v1.9.0 (Build 14)** | 🧪 **Google Play Alpha 审核中** | FastSearchEngine 极速搜索、协同异步推演、多语言规则与视觉高亮全面升级 |
 
 ### 🤖 Android 封闭测试 (Google Play Closed Testing) 参与方式
 Android 版本目前已正式发布至 Google Play 封闭测试（Closed Testing - Alpha Track）阶段，采用 Google Groups 自动化分发机制：
@@ -23,20 +23,26 @@ Android 版本目前已正式发布至 Google Play 封闭测试（Closed Testing
 2. **网页端接受测试邀请**: 访问 [Google Play Web Testing 计划](https://play.google.com/apps/testing/com.ritastudio.junglechess) 点击“Become a tester”
 3. **移动端下载体验**: 通过 [Google Play Store 详情页](https://play.google.com/store/apps/details?id=com.ritastudio.junglechess) 下载安装并自动接收版本热更新
 
-### 🆕 v1.8.0 升级亮点 (Release Highlights)
-* **🧠 Zobrist 置换表 + 自适应 6-Ply 残局搜索**: 残局（≤12 子）自动升维至更深战术视界，并将 AI 交互式推演全量卸载至后台并发队列/协程，零主线程卡顿；
-* **🔧 博弈规则与悔棋闭环修复**: 修复【神兽天降】友方换防后悔棋丢失棋子与 AI 回合锁死问题；完善【寒冰禁锢】冻结末子时的自动让步解冻机制；搜索树每步准确模拟冰封与越级状态衰变；
-* **👥 双人同屏全技能 & 静音控制**: PvP 双人对战下蓝红双方均可独立激活三大神兽绝技；双端顶部新增全局音效/震动静音开关与实时步数显示；
-* **✨ 性能与动画打磨**: iOS 棋子采用稳定 ID 实现丝滑位移飞跃动画；Android 棋盘共享单一脉冲动画源（252→2 个动画实例）并持久化语言偏好与动态版本读取。
+### 🆕 v1.9.0 升级亮点 (Release Highlights)
+* **🚀 新一代大师级 AI 搜索引擎 (`FastSearchEngine`)**:
+  * 采用 **63 格扁平数组 + 增量 Zobrist + 无锁置换表**，实现 **7-Ply 中局 / 9-Ply 残局迭代深化搜索**（`~12-22 ms/步`）；
+  * 集成 **PVS 主变例搜索、Aspiration Windows 愿望窗口、Null-Move Pruning 空步裁剪、LMR 晚步缩减、Killer/History 启发与 5-Ply 静态延伸**；
+  * 彻底移除早期浅层规则覆盖陷阱（消除假陷阱退缩悬崖、河岸蹲坑、水中鼠误恐慌及合理兑子惩罚），引入 **Root Contempt** 积极求胜策略；
+  * 双端自主完成 **10 轮全流程对弈与规则单元测试**：Hard 对 Easy 双端均 **6/6 全胜**，iOS 29 项实机引擎断言 **100% 通过**，Android 32 项单元测试 **100% 通过**。
+* **🔧 规则与核心 Engine Bug 修复**:
+  * 完善 **敌方陷阱双向削弱规则**（踏入及由敌方陷阱向外普通捕食受限，保留妙手越级反制）；
+  * 修复 **妙手越级 / 寒冰禁锢无法悔棋**、**神兽回防踩毙冻结棋子未清冻态**、**AI 回防提示横幅被立刻清空** 及 **冰封困毙跳过回合漏扣越级回合数** 等问题；
+  * 新增 **三次重复局面 & 120 步无进展和棋判定**，区分占穴、全歼、困毙与和棋结算界面；
+  * 修复双端推荐走法高亮冲突、危险落点徽标优先级、非人类回合后台异步建议锁以及 8 语言大小写区域匹配。
 
 ---
 
 ## 🌟 核心特色 (Key Features)
 
-* **🧠 智能博弈引擎 (Multi-Ply Alpha-Beta Minimax Engine)**:
-  * 🌱 **轻松入门 (Easy)**: 启发式走法，加入防守扰动，适合新手与少儿；
-  * 🌿 **棋艺进阶 (Normal)**: 3-Ply 走一步看三步，攻守兼备，平衡对弈；
-  * 👑 **智谋大师 (Master)**: 4-Ply / 6-Ply Minimax 深度推演 + 静态走子延伸 (Quiescence Search) + 陷阱控制权热力估值，极具挑战性！
+* **🧠 智能博弈引擎 (7-9 Ply Iterative Deepening + PVS Engine)**:
+  * 🌱 **轻松入门 (Easy)**: 2-Ply 轻量启发走法，适度随机容错，适合新手与休闲对弈；
+  * 🌿 **棋艺进阶 (Normal)**: 4-Ply + 3-Ply 静态延伸全宽推演，攻守平衡；
+  * 👑 **智谋大师 (Master)**: **7-Ply / 9-Ply 迭代深化 + PVS 剪枝 + 置换表 + 5-Ply 静态延伸**，精准识别绝杀、飞河偷袭、弃子争先与防反手陷阱！
 * **🔮 深度战术推演 (Tactical Foresight Advice)**:
   * 实时评估候选着法性质：`👑 无损吃子`、`⚡️ 巧妙兑子 (+净得子力优势)`、`🛡️ 战术避险`；
   * 独创清障过河检测：智能预警敌鼠阻河，引导猛虎与雄狮腾空飞渡！
@@ -86,10 +92,10 @@ Android 版本目前已正式发布至 Google Play 封闭测试（Closed Testing
 * **构建系统**: Gradle 8.11 + Kotlin DSL (`build.gradle.kts`)，面向 Target SDK 36 (Android 16)，向下兼容至 Android 8.0 (API 26)
 
 ### 🧠 统一博弈算法体系 (Game Engine)
-* **算法内核**: 4-Ply / 6-Ply Minimax 极小化极大算法 + Alpha-Beta 剪枝
-* **静态走法延伸 (Quiescence Search)**: 搜索深度边界时自动延伸吃子序列，消除地平线效应 (Horizon Effect)
-* **位置价值矩阵 (Piece-Square Tables)**: 结合兽穴距离、陷阱防守权重、中央河道压制动态调整估值
-* **往复震荡惩罚机制 (Anti-Loop Oscillation Penalty)**: 记录局势 Zobrist/状态哈希，对来回重复无意义走子施以指数衰减惩罚，防止死循环
+* **算法内核**: 7-Ply / 9-Ply 迭代深化 + Principal Variation Search (PVS) + Aspiration Windows + Null-Move Pruning + LMR + 置换表 (`FastSearchEngine`)
+* **静态走法延伸 (Quiescence Search)**: 5-Ply 战术延伸吃子、兽穴绝杀与陷阱将杀序列，配合 SEE 静态交换评估消除地平线效应
+* **攻防位置与机动评估**: 综合子力梯度、开放跨河通道、受攻反击保护 (SEE-lite)、咽喉点防卫与困毙空间压缩
+* **重复局面检测与 Contempt**: 对历史状态进行 Zobrist 追踪，三次重复 / 120-Ply 无进展自动判和；高难度下主动规避劣质提前和棋
 
 ---
 
@@ -98,19 +104,15 @@ Android 版本目前已正式发布至 Google Play 封闭测试（Closed Testing
 ```text
 Jungle-Chess-Doushouqi/
 ├── Jungle Chess Doushouqi/            # 🍏 iOS 源码 (SwiftUI)
-│   ├── App/                           # App 生命周期入口
-│   ├── Engine/                        # Swift 极小化极大 AI 引擎
-│   ├── Models/                        # 棋盘、棋子、走法数据模型
-│   ├── Views/                         # SwiftUI 棋盘、技能栏、胜负结算界面
-│   ├── Resources/                     # 音效资源与 Assets
-│   └── Localization/                  # 多语言本地化文件
+│   ├── ContentView.swift              # 棋盘 UI + FastSearchEngine + 引擎逻辑
+│   └── JungleLanguageManager.swift    # 8 国语言本地化
 ├── Jungle Chess Doushouqi.xcodeproj   # 🍏 Xcode 工程配置文件
 │
 ├── android/                           # 🤖 Android 源码 (Jetpack Compose)
 │   ├── app/
 │   │   ├── src/main/java/com/ritastudio/junglechess/
 │   │   │   ├── MainActivity.kt        # Compose 主入口 Activity
-│   │   │   ├── engine/                # Kotlin AI 博弈引擎 (JungleGameEngine.kt)
+│   │   │   ├── engine/                # Kotlin AI 引擎 (FastSearchEngine.kt / JungleGameEngine.kt)
 │   │   │   ├── model/                 # 游戏状态与数据模型 (JungleModels.kt)
 │   │   │   ├── ui/                    # Compose UI 组件 (棋盘、弹窗、顶栏、主题)
 │   │   │   ├── sound/                 # SoundPool 声音管理器

@@ -18,6 +18,10 @@ fun JungleScreen(
 ) {
     var showRules by remember { mutableStateOf(false) }
 
+    DisposableEffect(engine) {
+        onDispose { engine.cancelBackgroundWork() }
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
@@ -81,11 +85,13 @@ fun JungleScreen(
             )
         }
 
-        // Victory / Defeat Dialog
+        // Victory / Defeat / Draw Dialog
         val winner = engine.winner
-        if (winner != null) {
+        if (winner != null || engine.isDraw) {
             JungleVictoryDialog(
                 winner = winner,
+                isDraw = engine.isDraw,
+                winReason = engine.winReason,
                 isVsAI = engine.isVsAI,
                 onPlayAgain = { engine.resetGame() },
                 lang = lang

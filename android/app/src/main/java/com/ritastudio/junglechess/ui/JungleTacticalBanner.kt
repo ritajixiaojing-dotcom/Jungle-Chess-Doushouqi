@@ -175,10 +175,15 @@ fun JungleTacticalBanner(
                     }
 
                     // Smart Move Button
+                    val controlsLocked = engine.isThinking || engine.winner != null || engine.isDraw || (engine.isVsAI && engine.currentTurn != PlayerColor.BLUE)
                     Button(
                         onClick = { engine.executeBestAdvice() },
+                        enabled = !controlsLocked,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF2E7D32),
+                            disabledContainerColor = Color(0xFFE0E0E0)
+                        ),
                         shape = RoundedCornerShape(6.dp),
                         modifier = Modifier.height(22.dp)
                     ) {

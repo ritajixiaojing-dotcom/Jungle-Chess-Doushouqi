@@ -14,14 +14,15 @@ enum class JungleLanguage(val code: String, val displayName: String, val flag: S
 
     companion object {
         fun fromCode(code: String): JungleLanguage {
+            val lower = code.lowercase(Locale.ROOT)
             return entries.find { it.code.equals(code, ignoreCase = true) }
-                ?: if (code.startsWith("zh-Hant") || code.startsWith("zh-TW") || code.startsWith("zh-HK")) ZH_HANT
-                else if (code.startsWith("zh")) ZH_HANS
-                else if (code.startsWith("ja")) JA
-                else if (code.startsWith("ko")) KO
-                else if (code.startsWith("es")) ES
-                else if (code.startsWith("fr")) FR
-                else if (code.startsWith("de")) DE
+                ?: if (lower.startsWith("zh-hant") || lower.startsWith("zh-tw") || lower.startsWith("zh-hk") || lower.startsWith("zh-mo") || lower.startsWith("zh_tw") || lower.startsWith("zh_hk")) ZH_HANT
+                else if (lower.startsWith("zh")) ZH_HANS
+                else if (lower.startsWith("ja")) JA
+                else if (lower.startsWith("ko")) KO
+                else if (lower.startsWith("es")) ES
+                else if (lower.startsWith("fr")) FR
+                else if (lower.startsWith("de")) DE
                 else EN
         }
 

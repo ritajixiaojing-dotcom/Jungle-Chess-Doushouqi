@@ -33,14 +33,14 @@ enum class AnimalType(val rank: Int) {
 
     val pieceValue: Int
         get() = when (this) {
-            RAT -> 320
-            CAT -> 200
-            DOG -> 280
-            WOLF -> 380
-            LEOPARD -> 500
-            TIGER -> 720
-            LION -> 850
-            ELEPHANT -> 950
+            RAT -> 380
+            CAT -> 210
+            DOG -> 310
+            WOLF -> 430
+            LEOPARD -> 580
+            TIGER -> 850
+            LION -> 1000
+            ELEPHANT -> 920
         }
 
     companion object {
@@ -63,6 +63,12 @@ sealed class TileType {
     data class Den(val owner: PlayerColor) : TileType()
 }
 
+enum class WinReason {
+    DEN_ENTRY,
+    ALL_CAPTURED,
+    STALEMATE
+}
+
 data class MoveRecord(
     val from: Position,
     val to: Position,
@@ -79,7 +85,12 @@ data class MoveRecord(
     val redFrenzyTurns: Int = 0,
     val frozenPos: Position? = null,
     val frozenTurnsCount: Int = 0,
-    val bannerText: String? = null
+    val bannerText: String? = null,
+    val previousTurn: PlayerColor = movedPiece.owner,
+    val previousLastMoveFrom: Position? = null,
+    val previousLastMoveTo: Position? = null,
+    val previousMoveCount: Int = 0,
+    val previousNonProgressPlies: Int = 0
 )
 
 data class SimState(

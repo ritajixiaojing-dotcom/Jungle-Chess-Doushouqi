@@ -67,14 +67,14 @@ nonisolated enum AnimalType: Int, CaseIterable, Identifiable, Sendable {
     
     var pieceValue: Int {
         switch self {
-        case .rat: return 320
-        case .cat: return 200
-        case .dog: return 280
-        case .wolf: return 380
-        case .leopard: return 500
-        case .tiger: return 720
-        case .lion: return 850
-        case .elephant: return 950
+        case .rat: return 380
+        case .cat: return 210
+        case .dog: return 310
+        case .wolf: return 430
+        case .leopard: return 580
+        case .tiger: return 850
+        case .lion: return 1000
+        case .elephant: return 920
         }
     }
     
@@ -101,6 +101,12 @@ nonisolated enum TileType: Equatable, Sendable {
     case den(owner: Player)
 }
 
+nonisolated enum WinReason: Equatable, Sendable {
+    case denEntry
+    case allCaptured
+    case stalemate
+}
+
 nonisolated struct MoveRecord: Equatable, Sendable {
     let from: Position
     let to: Position
@@ -118,6 +124,11 @@ nonisolated struct MoveRecord: Equatable, Sendable {
     var frozenPos: Position? = nil
     var frozenTurnsCount: Int = 0
     var bannerText: String? = nil
+    var previousTurn: Player = .blue
+    var previousLastMoveFrom: Position? = nil
+    var previousLastMoveTo: Position? = nil
+    var previousMoveCount: Int = 0
+    var previousNonProgressPlies: Int = 0
 }
 
 nonisolated struct SimState: Hashable, Sendable {
@@ -187,6 +198,1040 @@ struct OptimalMoveAdvice: Equatable {
     let isTrade: Bool
 }
 
+// MARK: - 🚀 高速扁平数组 Iterative-Deepening + PVS 搜索引擎 (v1.9.0)
+
+nonisolated private enum FastSearchTables {
+    // 0 = land, 1 = river, 2 = blueTrap, 3 = redTrap, 4 = blueDen, 5 = redDen
+    static let tiles: [Int] = {
+        var t = [Int](repeating: 0, count: 63)
+        for r in 3...5 {
+            for c in [1, 2, 4, 5] {
+                t[r * 7 + c] = 1
+            }
+        }
+        for sq in [8 * 7 + 2, 8 * 7 + 4, 7 * 7 + 3] { t[sq] = 2 }
+        for sq in [0 * 7 + 2, 0 * 7 + 4, 1 * 7 + 3] { t[sq] = 3 }
+        t[8 * 7 + 3] = 4
+        t[0 * 7 + 3] = 5
+        return t
+    }()
+
+    // 统一子力分值表 (与 AnimalType.pieceValue * 10 完全对称)
+    static let rankValues: [Int] = [0, 3800, 2100, 3100, 4300, 5800, 8500, 10000, 9200]
+
+    static let blueDenSq = 8 * 7 + 3 // 59
+    static let redDenSq = 0 * 7 + 3  // 3
+    static let blueChokeSq = 7 * 7 + 3 // 52
+    static let redChokeSq = 1 * 7 + 3  // 10
+
+    static let dist: [Int] = {
+        var d = [Int](repeating: 0, count: 63 * 63)
+        for a in 0..<63 {
+            let ar = a / 7, ac = a % 7
+            for b in 0..<63 {
+                let br = b / 7, bc = b % 7
+                d[a * 63 + b] = abs(ar - br) + abs(ac - bc)
+            }
+        }
+        return d
+    }()
+
+    // 每个格子 4 个方向相邻格 (-1 表示越界)
+    static let adj: [Int] = {
+        var a = [Int](repeating: -1, count: 63 * 4)
+        let dirs = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+        for sq in 0..<63 {
+            let r = sq / 7, c = sq % 7
+            for (d, (dr, dc)) in dirs.enumerated() {
+                let nr = r + dr, nc = c + dc
+                if nr >= 0 && nr < 9 && nc >= 0 && nc < 7 {
+                    a[sq * 4 + d] = nr * 7 + nc
+                }
+            }
+        }
+        return a
+    }()
+
+    static let dirStep: [Int] = [-7, 7, -1, 1]
+
+    static let zobristPieces: [UInt64] = {
+        var seed: UInt64 = 0x5A17_F00D_BADC_0FFE
+        func next() -> UInt64 {
+            seed &+= 0x9E37_79B9_7F4A_7C15
+            var z = seed
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return z ^ (z >> 31)
+        }
+        var arr = [UInt64](repeating: 0, count: 63 * 16)
+        for i in 0..<arr.count { arr[i] = next() }
+        return arr
+    }()
+
+    static let zobristTurn: UInt64 = 0xD1B5_4A32_D192_ED03
+    static let zobristFrozen: [UInt64] = {
+        var arr = [UInt64](repeating: 0, count: 64)
+        var s: UInt64 = 0x369D_EA0F_31A5_3F85
+        for i in 0..<64 {
+            s &+= 0x9E37_79B9_7F4A_7C15
+            var z = s
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            arr[i] = z ^ (z >> 31)
+        }
+        return arr
+    }()
+    static let zobristFrenzy: [UInt64] = [
+        0x1111_2222_3333_4444, 0x5555_6666_7777_8888, 0x9999_AAAA_BBBB_CCCC,
+        0xDDDD_EEEE_FFFF_0001, 0x2468_ACE0_1357_9BDF, 0xFEDC_BA98_7654_3210
+    ]
+}
+
+nonisolated private struct FastTTEntry: Sendable {
+    var hash: UInt64 = 0
+    var depth: Int32 = -1
+    var score: Int32 = 0
+    var flag: UInt8 = 0 // 0=exact, 1=lower, 2=upper
+    var bestMove: Int32 = 0
+}
+
+nonisolated private struct FastRootResult: Sendable {
+    let fromSq: Int
+    let toSq: Int
+    let score: Int
+    let pv1From: Int
+    let pv1To: Int
+    let pv2From: Int
+    let pv2To: Int
+}
+
+nonisolated private final class FastSearchEngine {
+    static let inf = 2_000_000
+    static let winScore = 900_000
+    static let mateThreshold = 850_000
+    static let maxPly = 32
+    static let ttSize = 1 << 16
+    static let ttMask = ttSize - 1
+
+    private var board = [Int](repeating: 0, count: 63) // +1..+8 Blue, -1..-8 Red
+    private var boardHash: UInt64 = 0
+    private var frozenSq: Int = -1
+    private var frozenTurns: Int = 0
+    private var blueFrenzy: Int = 0
+    private var redFrenzy: Int = 0
+
+    private var tt = [FastTTEntry](repeating: FastTTEntry(), count: ttSize)
+    private var killers = [Int32](repeating: 0, count: maxPly * 2)
+    private var history = [Int](repeating: 0, count: 2 * 63 * 63)
+    private var moveBuf = [Int32](repeating: 0, count: (maxPly + 4) * 128)
+    private var scoreBuf = [Int](repeating: 0, count: (maxPly + 4) * 128)
+    private var pvTable = [Int32](repeating: 0, count: maxPly * maxPly)
+    private var pvLen = [Int](repeating: 0, count: maxPly)
+
+    private var pathHashes = [UInt64](repeating: 0, count: maxPly + 4)
+    private var gameHashCounts: [UInt64: Int] = [:]
+
+    private var nodes: Int = 0
+    private var rootSide: Int = 0
+    private var contempt: Int = 0
+    private var deadline: Double = 0
+    private var minCompletedDepth: Int = 4
+    private var currentRootDepth: Int = 1
+    private var aborted: Bool = false
+
+    private init(boardDict: [Position: Piece], state: SimState, repHashes: [UInt64] = []) {
+        for (pos, piece) in boardDict {
+            let sq = pos.row * 7 + pos.col
+            let val = (piece.owner == .blue ? 1 : -1) * piece.type.rawValue
+            board[sq] = val
+            boardHash ^= pieceZKey(sq: sq, piece: val)
+        }
+        if let f = state.frozenPos, state.frozenTurns > 0 {
+            let sq = f.row * 7 + f.col
+            if board[sq] != 0 {
+                frozenSq = sq
+                frozenTurns = state.frozenTurns
+            }
+        }
+        blueFrenzy = max(0, min(2, state.blueFrenzyTurns))
+        redFrenzy = max(0, min(2, state.redFrenzyTurns))
+        for h in repHashes {
+            gameHashCounts[h, default: 0] += 1
+        }
+    }
+
+    private func pieceZKey(sq: Int, piece: Int) -> UInt64 {
+        let pIdx = piece > 0 ? (piece - 1) : (8 + (-piece - 1)) // 0..15
+        return FastSearchTables.zobristPieces[sq * 16 + pIdx]
+    }
+
+    private func fullNodeHash(side: Int) -> UInt64 {
+        var h = boardHash
+        if side == 1 { h ^= FastSearchTables.zobristTurn }
+        if frozenTurns > 0 && frozenSq >= 0 { h ^= FastSearchTables.zobristFrozen[frozenSq] }
+        if blueFrenzy > 0 { h ^= FastSearchTables.zobristFrenzy[blueFrenzy] }
+        if redFrenzy > 0 { h ^= FastSearchTables.zobristFrenzy[3 + redFrenzy] }
+        return h
+    }
+
+    private func canCapturePiece(_ attPiece: Int, fromSq: Int, toSq: Int, targetPiece: Int) -> Bool {
+        if targetPiece == 0 { return true }
+        let attSide = attPiece > 0 ? 0 : 1
+        let defSide = targetPiece > 0 ? 0 : 1
+        if attSide == defSide { return false }
+
+        let fromTile = FastSearchTables.tiles[fromSq]
+        let toTile = FastSearchTables.tiles[toSq]
+        if (fromTile == 1) != (toTile == 1) { return false }
+
+        // 敌方踏入我方陷阱：兽力归零
+        let myTrapType = (attSide == 0 ? 2 : 3)
+        if toTile == myTrapType { return true }
+
+        let frenzy = (attSide == 0 ? blueFrenzy > 0 : redFrenzy > 0)
+        // 我方深陷敌方陷阱：无法普通向外吃子
+        let enemyTrapType = (attSide == 0 ? 3 : 2)
+        if fromTile == enemyTrapType { return frenzy }
+
+        if frenzy { return true }
+
+        let attRank = abs(attPiece)
+        let defRank = abs(targetPiece)
+        if attRank == 1 && defRank == 8 { return true }
+        if attRank == 8 && defRank == 1 { return false }
+        return attRank >= defRank
+    }
+
+    // 4-方向逆向扫描判断某格 sq 能否被 attackerSide 合法攻击或反吃，并返回最便宜攻击子力与棋子编码
+    private func minAttackerInfo(at sq: Int, assumedTargetPiece: Int, attackerSide: Int, ignoreSq: Int) -> (val: Int, piece: Int) {
+        var bestVal = Int.max
+        var bestPiece = 0
+        let sqTile = FastSearchTables.tiles[sq]
+        let sqIsRiver = (sqTile == 1)
+        let attackerSign = (attackerSide == 0 ? 1 : -1)
+
+        for d in 0..<4 {
+            let adj = FastSearchTables.adj[sq * 4 + d]
+            if adj < 0 { continue }
+            let adjTile = FastSearchTables.tiles[adj]
+            if adjTile == 1 {
+                if adj != ignoreSq {
+                    let p = board[adj]
+                    if p != 0 && (p > 0 ? 0 : 1) == attackerSide && !(frozenTurns > 0 && frozenSq == adj) {
+                        if sqIsRiver && canCapturePiece(p, fromSq: adj, toSq: sq, targetPiece: assumedTargetPiece) {
+                            let v = FastSearchTables.rankValues[abs(p)]
+                            if v < bestVal { bestVal = v; bestPiece = p }
+                        }
+                    }
+                }
+                if !sqIsRiver {
+                    let step = FastSearchTables.dirStep[d]
+                    var cur = adj
+                    var blocked = false
+                    while cur >= 0 && cur < 63 && FastSearchTables.tiles[cur] == 1 {
+                        if cur != ignoreSq && board[cur] != 0 {
+                            blocked = true
+                            break
+                        }
+                        cur += step
+                    }
+                    if !blocked && cur >= 0 && cur < 63 && cur != ignoreSq {
+                        let jumper = board[cur]
+                        if jumper * attackerSign > 0 && !(frozenTurns > 0 && frozenSq == cur) {
+                            let r = abs(jumper)
+                            if (r == 6 || r == 7) && canCapturePiece(jumper, fromSq: cur, toSq: sq, targetPiece: assumedTargetPiece) {
+                                let v = FastSearchTables.rankValues[r]
+                                if v < bestVal { bestVal = v; bestPiece = jumper }
+                            }
+                        }
+                    }
+                }
+            } else if adj != ignoreSq {
+                let p = board[adj]
+                if p * attackerSign > 0 && !(frozenTurns > 0 && frozenSq == adj) {
+                    if canCapturePiece(p, fromSq: adj, toSq: sq, targetPiece: assumedTargetPiece) {
+                        let v = FastSearchTables.rankValues[abs(p)]
+                        if v < bestVal { bestVal = v; bestPiece = p }
+                    }
+                }
+            }
+        }
+        return (bestVal, bestPiece)
+    }
+
+    private func minAttackerVal(at sq: Int, assumedTargetPiece: Int, attackerSide: Int, ignoreSq: Int) -> Int {
+        return minAttackerInfo(at: sq, assumedTargetPiece: assumedTargetPiece, attackerSide: attackerSide, ignoreSq: ignoreSq).val
+    }
+
+    private func genMoves(ply: Int, side: Int, capturesOnly: Bool, qDepth: Int) -> Int {
+        let base = ply * 128
+        var count = 0
+        let sideSign = (side == 0 ? 1 : -1)
+        let ownDen = (side == 0 ? FastSearchTables.blueDenSq : FastSearchTables.redDenSq)
+        let enemyDen = (side == 0 ? FastSearchTables.redDenSq : FastSearchTables.blueDenSq)
+        let enemyTrapType = (side == 0 ? 3 : 2)
+
+        for sq in 0..<63 {
+            let p = board[sq]
+            if p * sideSign <= 0 { continue }
+            if frozenTurns > 0 && frozenSq == sq { continue }
+            let rank = abs(p)
+
+            for d in 0..<4 {
+                let adj = FastSearchTables.adj[sq * 4 + d]
+                if adj < 0 { continue }
+                var dest = adj
+                if FastSearchTables.tiles[adj] == 1 {
+                    if rank == 1 {
+                        dest = adj
+                    } else if rank == 6 || rank == 7 {
+                        let step = FastSearchTables.dirStep[d]
+                        var cur = adj
+                        var blocked = false
+                        while cur >= 0 && cur < 63 && FastSearchTables.tiles[cur] == 1 {
+                            if board[cur] != 0 {
+                                blocked = true
+                                break
+                            }
+                            cur += step
+                        }
+                        if blocked || cur < 0 || cur >= 63 { continue }
+                        dest = cur
+                    } else {
+                        continue
+                    }
+                }
+
+                if dest == ownDen { continue }
+                let target = board[dest]
+                if target != 0 {
+                    if !canCapturePiece(p, fromSq: sq, toSq: dest, targetPiece: target) { continue }
+                } else if capturesOnly {
+                    let isWin = (dest == enemyDen)
+                    let isSafeTrapCheck = (qDepth < 2 && FastSearchTables.tiles[dest] == enemyTrapType &&
+                        minAttackerVal(at: dest, assumedTargetPiece: p, attackerSide: 1 - side, ignoreSq: sq) == Int.max)
+                    if !isWin && !isSafeTrapCheck { continue }
+                }
+
+                moveBuf[base + count] = Int32(sq | (dest << 6))
+                count += 1
+            }
+        }
+        return count
+    }
+
+    private func scoreAndOrderMoves(ply: Int, count: Int, side: Int, ttMove: Int32) {
+        let base = ply * 128
+        let enemyDen = (side == 0 ? FastSearchTables.redDenSq : FastSearchTables.blueDenSq)
+        let myDen = (side == 0 ? FastSearchTables.blueDenSq : FastSearchTables.redDenSq)
+        let k1 = killers[ply * 2]
+        let k2 = killers[ply * 2 + 1]
+
+        for i in 0..<count {
+            let m = moveBuf[base + i]
+            if m == ttMove {
+                scoreBuf[base + i] = 3_000_000
+                continue
+            }
+            let fromSq = Int(m & 0x3F)
+            let toSq = Int((m >> 6) & 0x3F)
+            if toSq == enemyDen {
+                scoreBuf[base + i] = 2_500_000
+                continue
+            }
+            let cap = board[toSq]
+            let att = board[fromSq]
+            var s = 0
+            if cap != 0 {
+                let vicVal = FastSearchTables.rankValues[abs(cap)]
+                let attVal = FastSearchTables.rankValues[abs(att)]
+                let oppRecap = minAttackerVal(at: toSq, assumedTargetPiece: att, attackerSide: 1 - side, ignoreSq: fromSq)
+                if oppRecap == Int.max || vicVal >= attVal {
+                    s = 1_200_000 + vicVal * 10 - attVal / 10
+                } else {
+                    s = -200_000 + (vicVal - attVal)
+                }
+                if FastSearchTables.dist[toSq * 63 + myDen] <= 2 { s += 250_000 }
+            } else {
+                if m == k1 { s = 600_000 }
+                else if m == k2 { s = 550_000 }
+                else {
+                    s = min(400_000, history[(side * 63 + fromSq) * 63 + toSq])
+                    if FastSearchTables.tiles[toSq] == (side == 0 ? 3 : 2) { s += 80_000 } // 踏入敌方陷阱威胁绝杀
+                    let jumpDist = FastSearchTables.dist[fromSq * 63 + toSq]
+                    if jumpDist > 1 { s += 30_000 }
+                    s += (FastSearchTables.dist[fromSq * 63 + enemyDen] - FastSearchTables.dist[toSq * 63 + enemyDen]) * 400
+                }
+            }
+            scoreBuf[base + i] = s
+        }
+    }
+
+    private func pickBestMove(ply: Int, startIdx: Int, count: Int) -> Int32 {
+        let base = ply * 128
+        var bestIdx = startIdx
+        var bestScore = scoreBuf[base + startIdx]
+        var j = startIdx + 1
+        while j < count {
+            if scoreBuf[base + j] > bestScore {
+                bestScore = scoreBuf[base + j]
+                bestIdx = j
+            }
+            j += 1
+        }
+        if bestIdx != startIdx {
+            moveBuf.swapAt(base + startIdx, base + bestIdx)
+            scoreBuf.swapAt(base + startIdx, base + bestIdx)
+        }
+        return moveBuf[base + startIdx]
+    }
+
+    // 执行一步着法并更新全局状态，同时保存全部撤销数据于调用栈局部变量中
+    private func makeSearchMove(m: Int32, side: Int) -> (Int, Int, Int, Int, Int, UInt64) {
+        let fromSq = Int(m & 0x3F)
+        let toSq = Int((m >> 6) & 0x3F)
+        let moving = board[fromSq]
+        let captured = board[toSq]
+
+        let savedHash = boardHash
+        let savedFrozenSq = frozenSq
+        let savedFrozenTurns = frozenTurns
+        let savedBlueFrenzy = blueFrenzy
+        let savedRedFrenzy = redFrenzy
+
+        boardHash ^= pieceZKey(sq: fromSq, piece: moving)
+        if captured != 0 {
+            boardHash ^= pieceZKey(sq: toSq, piece: captured)
+        }
+        boardHash ^= pieceZKey(sq: toSq, piece: moving)
+        board[fromSq] = 0
+        board[toSq] = moving
+
+        if side == 0 && blueFrenzy > 0 { blueFrenzy -= 1 }
+        if side == 1 && redFrenzy > 0 { redFrenzy -= 1 }
+
+        if frozenTurns > 0 && frozenSq >= 0 {
+            if board[frozenSq] == 0 || toSq == frozenSq {
+                frozenSq = -1
+                frozenTurns = 0
+            } else if (board[frozenSq] > 0 ? 0 : 1) == side {
+                frozenTurns -= 1
+                if frozenTurns <= 0 { frozenSq = -1 }
+            }
+        }
+        return (captured, savedFrozenSq, savedFrozenTurns, savedBlueFrenzy, savedRedFrenzy, savedHash)
+    }
+
+    private func unmakeSearchMove(m: Int32, captured: Int, savedFrozenSq: Int, savedFrozenTurns: Int, savedBlueFrenzy: Int, savedRedFrenzy: Int, savedHash: UInt64) {
+        let fromSq = Int(m & 0x3F)
+        let toSq = Int((m >> 6) & 0x3F)
+        let moving = board[toSq]
+        board[fromSq] = moving
+        board[toSq] = captured
+        frozenSq = savedFrozenSq
+        frozenTurns = savedFrozenTurns
+        blueFrenzy = savedBlueFrenzy
+        redFrenzy = savedRedFrenzy
+        boardHash = savedHash
+    }
+
+    private func evaluate(sideToMove: Int) -> Int {
+        if board[FastSearchTables.redDenSq] > 0 { return sideToMove == 0 ? Self.winScore : -Self.winScore }
+        if board[FastSearchTables.blueDenSq] < 0 { return sideToMove == 1 ? Self.winScore : -Self.winScore }
+
+        var blueCount = 0
+        var redCount = 0
+        var blueEleSq = -1, redEleSq = -1
+        var blueRatSq = -1, redRatSq = -1
+        var blueDistMin = 99, redDistMin = 99
+
+        var blueScore = 0
+        var redScore = 0
+
+        // 第 1 遍：收集基本统计与子力统计（无分配）
+        for sq in 0..<63 {
+            let p = board[sq]
+            if p == 0 { continue }
+            let r = abs(p)
+            if p > 0 {
+                blueCount += 1
+                if r == 8 { blueEleSq = sq }
+                else if r == 1 { blueRatSq = sq }
+                let d = FastSearchTables.dist[sq * 63 + FastSearchTables.redDenSq]
+                if d < blueDistMin { blueDistMin = d }
+            } else {
+                redCount += 1
+                if r == 8 { redEleSq = sq }
+                else if r == 1 { redRatSq = sq }
+                let d = FastSearchTables.dist[sq * 63 + FastSearchTables.blueDenSq]
+                if d < redDistMin { redDistMin = d }
+            }
+        }
+
+        if blueCount == 0 { return sideToMove == 1 ? Self.winScore : -Self.winScore }
+        if redCount == 0 { return sideToMove == 0 ? Self.winScore : -Self.winScore }
+
+        let totalPieces = blueCount + redCount
+        let endgameBoost = max(0, 16 - totalPieces) // 0..14
+        let progressWeight = 135 + endgameBoost * 18
+
+        // 第 2 遍：位置、安全、进攻威胁、兽穴防卫及河道机动力评估
+        var blueNearMyDenCount = 0
+        var redNearMyDenCount = 0
+        var blueMobility = 0
+        var redMobility = 0
+
+        for sq in 0..<63 {
+            let p = board[sq]
+            if p == 0 { continue }
+            let owner = (p > 0 ? 0 : 1)
+            let opp = 1 - owner
+            let r = abs(p)
+            let isFrozenHere = (frozenTurns > 0 && frozenSq == sq)
+            let val = FastSearchTables.rankValues[r]
+            var ps = val
+
+            if r == 1 {
+                let oppHasEle = (owner == 0 ? redEleSq >= 0 : blueEleSq >= 0)
+                if oppHasEle { ps += 550 }
+            }
+
+            let enemyDen = (owner == 0 ? FastSearchTables.redDenSq : FastSearchTables.blueDenSq)
+            let myDen = (owner == 0 ? FastSearchTables.blueDenSq : FastSearchTables.redDenSq)
+            let enemyTrapType = (owner == 0 ? 3 : 2)
+            let distToEnemyDen = FastSearchTables.dist[sq * 63 + enemyDen]
+            let distToMyDen = FastSearchTables.dist[sq * 63 + myDen]
+
+            if distToMyDen <= 3 {
+                if owner == 0 { blueNearMyDenCount += 1 } else { redNearMyDenCount += 1 }
+            }
+
+            // 平滑推进梯度（重点强化象狮虎豹进攻力，残局倍增，绝无 dist=2 -> dist=1 悬崖倒挂）
+            if r >= 5 || totalPieces <= 8 {
+                ps += max(0, 12 - distToEnemyDen) * progressWeight
+            } else {
+                ps += max(0, 11 - distToEnemyDen) * 55
+            }
+
+            // 攻击与受攻击态势检测（SEE 简化）
+            let attInfo = minAttackerInfo(at: sq, assumedTargetPiece: p, attackerSide: opp, ignoreSq: -1)
+            let attMin = attInfo.val
+            let defended = (attInfo.piece != 0) && (minAttackerInfo(at: sq, assumedTargetPiece: attInfo.piece, attackerSide: owner, ignoreSq: -1).val < Int.max)
+
+            // 陷阱与门前绝杀点处理
+            if FastSearchTables.tiles[sq] == enemyTrapType {
+                if attMin == Int.max {
+                    // 踏入敌方无人防守的陷阱 -> 极强必杀威胁
+                    ps += 4600
+                } else {
+                    // 被敌子看守的陷阱（兽力归零）
+                    ps -= val * 70 / 100
+                }
+            } else {
+                if distToEnemyDen == 2 { ps += 850 }
+                if attMin < Int.max {
+                    let risk: Int
+                    if !defended {
+                        risk = val
+                    } else if attMin < val {
+                        risk = val - attMin
+                    } else {
+                        risk = 75
+                    }
+                    let penaltyPct = (sideToMove == opp) ? 62 : 20
+                    ps -= risk * penaltyPct / 100
+                }
+            }
+
+            // 狮虎控制开放跨河通道奖励（温和值，避免死守 row 2/6 岸边不进军）
+            if r == 6 || r == 7 {
+                for d in 0..<4 {
+                    let adj = FastSearchTables.adj[sq * 4 + d]
+                    if adj >= 0 && FastSearchTables.tiles[adj] == 1 {
+                        let step = FastSearchTables.dirStep[d]
+                        var cur = adj
+                        var blocked = false
+                        while cur >= 0 && cur < 63 && FastSearchTables.tiles[cur] == 1 {
+                            if board[cur] != 0 { blocked = true; break }
+                            cur += step
+                        }
+                        if !blocked && cur >= 0 && cur < 63 {
+                            let forwardDelta = FastSearchTables.dist[sq * 63 + enemyDen] - FastSearchTables.dist[cur * 63 + enemyDen]
+                            if forwardDelta > 0 { ps += 95 }
+                        }
+                    }
+                }
+            }
+
+            // 鼠入河道战略：仅在封锁敌狮/虎跳河航道或配合攻击敌象时高加分
+            if r == 1 && FastSearchTables.tiles[sq] == 1 {
+                ps += 220
+            }
+
+            // 机动性统计（不计入受冰封）
+            if !isFrozenHere {
+                var mCount = 0
+                for d in 0..<4 {
+                    let adj = FastSearchTables.adj[sq * 4 + d]
+                    if adj < 0 { continue }
+                    let tile = FastSearchTables.tiles[adj]
+                    if tile == 1 {
+                        if r == 1 { mCount += 1 }
+                        else if r == 6 || r == 7 { mCount += 1 }
+                    } else if adj != myDen {
+                        let t = board[adj]
+                        if t == 0 || (t > 0 ? 0 : 1) != owner { mCount += 1 }
+                    }
+                }
+                if owner == 0 { blueMobility += mCount } else { redMobility += mCount }
+            }
+
+            if owner == 0 { blueScore += ps } else { redScore += ps }
+        }
+
+        // 鼠防象：仅针对未冰封且已在陆地的敌方老鼠
+        if blueEleSq >= 0 && redRatSq >= 0 && !(frozenTurns > 0 && frozenSq == redRatSq) && FastSearchTables.tiles[redRatSq] != 1 {
+            let d = FastSearchTables.dist[blueEleSq * 63 + redRatSq]
+            if d == 2 { blueScore -= 260 }
+        }
+        if redEleSq >= 0 && blueRatSq >= 0 && !(frozenTurns > 0 && frozenSq == blueRatSq) && FastSearchTables.tiles[blueRatSq] != 1 {
+            let d = FastSearchTables.dist[redEleSq * 63 + blueRatSq]
+            if d == 2 { redScore -= 260 }
+        }
+
+        // 守门阵地防卫奖励（敌逼近时咽喉点守卫加成）
+        if redDistMin <= 4 {
+            blueScore += blueNearMyDenCount * 280
+            let gateP = board[FastSearchTables.blueChokeSq]
+            if gateP > 0 { blueScore += 420 }
+        }
+        if blueDistMin <= 4 {
+            redScore += redNearMyDenCount * 280
+            let gateP = board[FastSearchTables.redChokeSq]
+            if gateP < 0 { redScore += 420 }
+        }
+
+        // 机动性与困毙压缩
+        blueScore += blueMobility * 18
+        redScore += redMobility * 18
+        if redMobility <= 2 { blueScore += (3 - redMobility) * 280 }
+        if blueMobility <= 2 { redScore += (3 - blueMobility) * 280 }
+
+        if blueFrenzy > 0 { blueScore += 280 }
+        if redFrenzy > 0 { redScore += 280 }
+
+        let netBlue = blueScore - redScore
+        return sideToMove == 0 ? netBlue : -netBlue
+    }
+
+    private func qSearch(ply: Int, qDepth: Int, alpha: Int, beta: Int, side: Int) -> Int {
+        nodes += 1
+        if (nodes & 2047) == 0 && currentRootDepth > minCompletedDepth && CFAbsoluteTimeGetCurrent() >= deadline {
+            aborted = true
+            return 0
+        }
+        if board[FastSearchTables.redDenSq] > 0 { return (side == 0 ? Self.winScore - ply : -Self.winScore + ply) }
+        if board[FastSearchTables.blueDenSq] < 0 { return (side == 1 ? Self.winScore - ply : -Self.winScore + ply) }
+
+        let standPat = evaluate(sideToMove: side)
+        if qDepth >= 5 || ply >= Self.maxPly - 1 { return standPat }
+        var a = alpha
+        if standPat >= beta { return standPat }
+        if standPat > a { a = standPat }
+
+        let bufPly = ply + 1
+        let count = genMoves(ply: bufPly, side: side, capturesOnly: true, qDepth: qDepth)
+        if count == 0 { return a }
+        scoreAndOrderMoves(ply: bufPly, count: count, side: side, ttMove: 0)
+
+        let enemyDen = (side == 0 ? FastSearchTables.redDenSq : FastSearchTables.blueDenSq)
+        let myDen = (side == 0 ? FastSearchTables.blueDenSq : FastSearchTables.redDenSq)
+
+        for i in 0..<count {
+            let m = pickBestMove(ply: bufPly, startIdx: i, count: count)
+            let fromSq = Int(m & 0x3F)
+            let toSq = Int((m >> 6) & 0x3F)
+            let moving = board[fromSq]
+            let captured = board[toSq]
+
+            if toSq == enemyDen { return Self.winScore - (ply + 1) }
+
+            // Delta pruning & losing capture filter (keep defense captures near home Den)
+            if captured != 0 {
+                let vicVal = FastSearchTables.rankValues[abs(captured)]
+                let attVal = FastSearchTables.rankValues[abs(moving)]
+                if standPat + vicVal + 650 < a && FastSearchTables.dist[toSq * 63 + enemyDen] > 2 { continue }
+                if qDepth >= 2 && vicVal + 200 < attVal && FastSearchTables.dist[toSq * 63 + myDen] > 2 {
+                    let oppRecap = minAttackerVal(at: toSq, assumedTargetPiece: moving, attackerSide: 1 - side, ignoreSq: fromSq)
+                    if oppRecap < Int.max { continue }
+                }
+            }
+
+            let saved = makeSearchMove(m: m, side: side)
+            let score = -qSearch(ply: ply + 1, qDepth: qDepth + 1, alpha: -beta, beta: -a, side: 1 - side)
+            unmakeSearchMove(m: m, captured: saved.0, savedFrozenSq: saved.1, savedFrozenTurns: saved.2, savedBlueFrenzy: saved.3, savedRedFrenzy: saved.4, savedHash: saved.5)
+            if aborted { return 0 }
+
+            if score >= beta { return score }
+            if score > a { a = score }
+        }
+        return a
+    }
+
+    private func negaMax(ply: Int, depth: Int, alpha: Int, beta: Int, side: Int, allowNull: Bool) -> Int {
+        nodes += 1
+        pvLen[ply] = 0
+        if (nodes & 2047) == 0 && currentRootDepth > minCompletedDepth && CFAbsoluteTimeGetCurrent() >= deadline {
+            aborted = true
+            return 0
+        }
+
+        if board[FastSearchTables.redDenSq] > 0 { return (side == 0 ? Self.winScore - ply : -Self.winScore + ply) }
+        if board[FastSearchTables.blueDenSq] < 0 { return (side == 1 ? Self.winScore - ply : -Self.winScore + ply) }
+
+        let nodeHash = fullNodeHash(side: side)
+
+        // 重复局面探测：高于 root 时检查历史与路径，赢方规避死循环、劣势方争和棋
+        if ply > 0 {
+            var repOnPath = false
+            for k in 0..<ply {
+                if pathHashes[k] == nodeHash { repOnPath = true; break }
+            }
+            if repOnPath || (gameHashCounts[nodeHash] ?? 0) >= 2 {
+                return (side == rootSide) ? -contempt : contempt
+            }
+        }
+        pathHashes[ply] = nodeHash
+
+        let ttIdx = Int(truncatingIfNeeded: nodeHash) & Self.ttMask
+        let ttEntry = tt[ttIdx]
+        var ttMove: Int32 = 0
+        var a = alpha
+        var b = beta
+        let origAlpha = alpha
+
+        if ttEntry.hash == nodeHash && ttEntry.depth >= 0 {
+            ttMove = ttEntry.bestMove
+            if Int(ttEntry.depth) >= depth && ply > 0 {
+                var ttVal = Int(ttEntry.score)
+                if ttVal >= Self.mateThreshold { ttVal -= ply }
+                else if ttVal <= -Self.mateThreshold { ttVal += ply }
+
+                if ttEntry.flag == 0 { return ttVal }
+                if ttEntry.flag == 1 && ttVal > a { a = ttVal }
+                else if ttEntry.flag == 2 && ttVal < b { b = ttVal }
+                if a >= b { return ttVal }
+            }
+        }
+
+        if depth <= 0 || ply >= Self.maxPly - 2 {
+            return qSearch(ply: ply, qDepth: 0, alpha: a, beta: b, side: side)
+        }
+
+        // Null-Move Pruning (仅当没有紧急威胁、未开启狂暴、非残局及非冻结时)
+        let myFrenzy = (side == 0 ? blueFrenzy : redFrenzy)
+        let myDen = (side == 0 ? FastSearchTables.blueDenSq : FastSearchTables.redDenSq)
+        var myPieceCount = 0
+        var enemyNearDen = false
+        for sq in 0..<63 {
+            let p = board[sq]
+            if p == 0 { continue }
+            if (p > 0 ? 0 : 1) == side {
+                myPieceCount += 1
+            } else if FastSearchTables.dist[sq * 63 + myDen] <= 2 {
+                enemyNearDen = true
+            }
+        }
+        if allowNull && ply > 0 && depth >= 3 && !enemyNearDen && myPieceCount >= 4 && myFrenzy == 0 && !(frozenTurns > 0) {
+            let R = depth >= 6 ? 3 : 2
+            let nullScore = -negaMax(ply: ply + 1, depth: depth - 1 - R, alpha: -b, beta: -b + 1, side: 1 - side, allowNull: false)
+            if aborted { return 0 }
+            if nullScore >= b && abs(nullScore) < Self.mateThreshold { return nullScore }
+        }
+
+        let count = genMoves(ply: ply, side: side, capturesOnly: false, qDepth: 0)
+        if count == 0 {
+            // 规则对齐：唯一合法走步被冰封导致无法动弹时，解除冰封并跳过本回合（扣减本方剩余越级）
+            if frozenTurns > 0 && frozenSq >= 0 && (board[frozenSq] > 0 ? 0 : 1) == side {
+                let sFSq = frozenSq, sFT = frozenTurns, sBF = blueFrenzy, sRF = redFrenzy
+                frozenSq = -1; frozenTurns = 0
+                if side == 0 && blueFrenzy > 0 { blueFrenzy -= 1 }
+                else if side == 1 && redFrenzy > 0 { redFrenzy -= 1 }
+                let skipScore = -negaMax(ply: ply + 1, depth: depth - 1, alpha: -b, beta: -a, side: 1 - side, allowNull: false)
+                frozenSq = sFSq; frozenTurns = sFT; blueFrenzy = sBF; redFrenzy = sRF
+                return skipScore
+            }
+            return -Self.winScore + ply
+        }
+
+        scoreAndOrderMoves(ply: ply, count: count, side: side, ttMove: ttMove)
+
+        var bestScore = -Self.inf
+        var bestMove: Int32 = moveBuf[ply * 128]
+        let enemyDen = (side == 0 ? FastSearchTables.redDenSq : FastSearchTables.blueDenSq)
+
+        for i in 0..<count {
+            let m = pickBestMove(ply: ply, startIdx: i, count: count)
+            let fromSq = Int(m & 0x3F)
+            let toSq = Int((m >> 6) & 0x3F)
+            let isCapture = (board[toSq] != 0)
+            let isDenThreat = (FastSearchTables.dist[toSq * 63 + enemyDen] <= 1)
+
+            if toSq == enemyDen {
+                let winNow = Self.winScore - (ply + 1)
+                pvLen[ply] = 1
+                pvTable[ply * Self.maxPly] = m
+                if ply > 0 {
+                    tt[ttIdx] = FastTTEntry(hash: nodeHash, depth: Int32(depth), score: Int32(winNow + ply), flag: 0, bestMove: m)
+                }
+                return winNow
+            }
+
+            let saved = makeSearchMove(m: m, side: side)
+            var score: Int
+
+            if i == 0 {
+                score = -negaMax(ply: ply + 1, depth: depth - 1, alpha: -b, beta: -a, side: 1 - side, allowNull: true)
+            } else {
+                // Late Move Reductions (仅对后期安静低优先着法进行降深)
+                var reduce = 0
+                if depth >= 3 && i >= 4 && !isCapture && !isDenThreat && FastSearchTables.dist[fromSq * 63 + toSq] == 1 {
+                    reduce = (depth >= 6 && i >= 9) ? 2 : 1
+                }
+                score = -negaMax(ply: ply + 1, depth: depth - 1 - reduce, alpha: -a - 1, beta: -a, side: 1 - side, allowNull: true)
+                if !aborted && reduce > 0 && score > a {
+                    score = -negaMax(ply: ply + 1, depth: depth - 1, alpha: -a - 1, beta: -a, side: 1 - side, allowNull: true)
+                }
+                if !aborted && score > a && score < b {
+                    score = -negaMax(ply: ply + 1, depth: depth - 1, alpha: -b, beta: -a, side: 1 - side, allowNull: true)
+                }
+            }
+
+            unmakeSearchMove(m: m, captured: saved.0, savedFrozenSq: saved.1, savedFrozenTurns: saved.2, savedBlueFrenzy: saved.3, savedRedFrenzy: saved.4, savedHash: saved.5)
+            if aborted { return 0 }
+
+            if score > bestScore {
+                bestScore = score
+                bestMove = m
+                // 更新三角 PV 表
+                let childLen = pvLen[ply + 1]
+                let rowOff = ply * Self.maxPly
+                let childOff = (ply + 1) * Self.maxPly
+                pvTable[rowOff] = m
+                var cIdx = 0
+                while cIdx < childLen && cIdx + 1 < Self.maxPly {
+                    pvTable[rowOff + 1 + cIdx] = pvTable[childOff + cIdx]
+                    cIdx += 1
+                }
+                pvLen[ply] = cIdx + 1
+
+                if score > a {
+                    a = score
+                    if a >= b {
+                        if !isCapture {
+                            if killers[ply * 2] != m {
+                                killers[ply * 2 + 1] = killers[ply * 2]
+                                killers[ply * 2] = m
+                            }
+                            let hIdx = (side * 63 + fromSq) * 63 + toSq
+                            history[hIdx] = min(350_000, history[hIdx] + depth * depth * 12)
+                        }
+                        break
+                    }
+                }
+            }
+        }
+
+        // 修复版 TT bound 写入（严格相对于本节点搜索窗口 origAlpha / b）
+        let flag: UInt8 = (bestScore <= origAlpha) ? 2 : ((bestScore >= b) ? 1 : 0)
+        var storeScore = bestScore
+        if storeScore >= Self.mateThreshold { storeScore += ply }
+        else if storeScore <= -Self.mateThreshold { storeScore -= ply }
+        tt[ttIdx] = FastTTEntry(hash: nodeHash, depth: Int32(depth), score: Int32(storeScore), flag: flag, bestMove: bestMove)
+
+        return bestScore
+    }
+
+    static func evaluateStaticBoard(customBoard: [Position: Piece], for player: Player, state: SimState) -> Int {
+        let engine = FastSearchEngine(boardDict: customBoard, state: state)
+        return engine.evaluate(sideToMove: player == .blue ? 0 : 1)
+    }
+
+    static func searchRoot(
+        boardDict: [Position: Piece],
+        playerSide: Player,
+        state: SimState,
+        difficulty: AIDifficulty,
+        repetitionHashes: [UInt64],
+        isPlayerHint: Bool
+    ) -> [FastRootResult] {
+        let s = FastSearchEngine(boardDict: boardDict, state: state, repHashes: repetitionHashes)
+        let side = (playerSide == .blue ? 0 : 1)
+        s.rootSide = side
+        s.contempt = (difficulty == .hard) ? 320 : 120
+        let rootHash = s.fullNodeHash(side: side)
+        s.pathHashes[0] = rootHash
+
+        let rootCount = s.genMoves(ply: 0, side: side, capturesOnly: false, qDepth: 0)
+        if rootCount == 0 { return [] }
+
+        let totalPieces = boardDict.count
+        let targetMaxDepth: Int
+        let minDepth: Int
+        let budgetSec: Double
+        if isPlayerHint {
+            targetMaxDepth = totalPieces <= 10 ? 7 : 6
+            minDepth = 4
+            budgetSec = 0.42
+        } else {
+            switch difficulty {
+            case .easy:
+                targetMaxDepth = 2
+                minDepth = 2
+                budgetSec = 0.15
+            case .normal:
+                targetMaxDepth = 4
+                minDepth = 4
+                budgetSec = 0.45
+            case .hard:
+                targetMaxDepth = (totalPieces <= 10 ? 9 : (totalPieces <= 14 ? 8 : 7))
+                minDepth = 4
+                budgetSec = 1.05
+            }
+        }
+        s.minCompletedDepth = minDepth
+        s.deadline = CFAbsoluteTimeGetCurrent() + budgetSec
+
+        // 预先将全部根节点着法拷入本地数组，方便多轮加深重排序
+        var rootMoves = [Int32]()
+
+        s.scoreAndOrderMoves(ply: 0, count: rootCount, side: side, ttMove: 0)
+        for i in 0..<rootCount {
+            let m = s.pickBestMove(ply: 0, startIdx: i, count: rootCount)
+            rootMoves.append(m)
+        }
+
+        let enemyDen = (side == 0 ? FastSearchTables.redDenSq : FastSearchTables.blueDenSq)
+        var prevBestScore = 0
+        var lastCompletedOrder = rootMoves
+        var lastCompletedScores = [Int](repeating: 0, count: rootCount)
+        var lastCompletedPV1 = [Int32](repeating: 0, count: rootCount)
+        var lastCompletedPV2 = [Int32](repeating: 0, count: rootCount)
+
+        for depth in 1...targetMaxDepth {
+            s.currentRootDepth = depth
+            s.aborted = false
+
+            var curScores = [Int](repeating: -Self.inf, count: rootCount)
+            var curPV1 = [Int32](repeating: 0, count: rootCount)
+            var curPV2 = [Int32](repeating: 0, count: rootCount)
+
+            // 对 Hard 使用 Aspiration Window，简单/中等与最终根评估精准全窗搜索
+            let useAspiration = (difficulty == .hard && !isPlayerHint && depth >= 4) || (isPlayerHint && depth >= 4)
+            var aspDelta = 450
+            var alpha = useAspiration ? (prevBestScore - aspDelta) : -Self.inf
+            var beta = useAspiration ? (prevBestScore + aspDelta) : Self.inf
+
+            var completedIteration = false
+            while true {
+                var iterAlpha = alpha
+                var failHigh = false
+                var bestRootScore = -Self.inf
+                var stepOk = true
+
+                for i in 0..<rootCount {
+                    let m = rootMoves[i]
+                    let toSq = Int((m >> 6) & 0x3F)
+                    if toSq == enemyDen {
+                        curScores[i] = Self.winScore - 1
+                        curPV1[i] = 0
+                        curPV2[i] = 0
+                        if curScores[i] > bestRootScore { bestRootScore = curScores[i] }
+                        if curScores[i] > iterAlpha { iterAlpha = curScores[i] }
+                        continue
+                    }
+
+                    let saved = s.makeSearchMove(m: m, side: side)
+                    s.pvLen[1] = 0
+                    let sc: Int
+                    if difficulty != .hard || i == 0 {
+                        // 对于 Easy/Normal 全宽展开每步以便准确定价；对于 Hard 首步全窗 PVS
+                        sc = -s.negaMax(ply: 1, depth: depth - 1, alpha: -beta, beta: -iterAlpha, side: 1 - side, allowNull: true)
+                    } else {
+                        // Hard 后续着法采用零窗 PVS
+                        var z = -s.negaMax(ply: 1, depth: depth - 1, alpha: -iterAlpha - 1, beta: -iterAlpha, side: 1 - side, allowNull: true)
+                        if !s.aborted && z > iterAlpha && z < beta {
+                            z = -s.negaMax(ply: 1, depth: depth - 1, alpha: -beta, beta: -iterAlpha, side: 1 - side, allowNull: true)
+                        }
+                        sc = z
+                    }
+                    s.unmakeSearchMove(m: m, captured: saved.0, savedFrozenSq: saved.1, savedFrozenTurns: saved.2, savedBlueFrenzy: saved.3, savedRedFrenzy: saved.4, savedHash: saved.5)
+
+                    if s.aborted {
+                        stepOk = false
+                        break
+                    }
+                    curScores[i] = sc
+                    curPV1[i] = (s.pvLen[1] >= 1) ? s.pvTable[Self.maxPly] : 0
+                    curPV2[i] = (s.pvLen[1] >= 2) ? s.pvTable[Self.maxPly + 1] : 0
+                    if sc > bestRootScore { bestRootScore = sc }
+                    if sc > iterAlpha { iterAlpha = sc }
+                    if useAspiration && iterAlpha >= beta {
+                        failHigh = true
+                        break
+                    }
+                }
+
+                if !stepOk { break }
+
+                if useAspiration && (bestRootScore <= alpha || failHigh) {
+                    if aspDelta >= 3000 {
+                        alpha = -Self.inf
+                        beta = Self.inf
+                    } else {
+                        aspDelta *= 3
+                        if bestRootScore <= alpha { alpha = max(-Self.inf, bestRootScore - aspDelta) }
+                        if failHigh { beta = min(Self.inf, bestRootScore + aspDelta) }
+                    }
+                    continue
+                }
+
+                completedIteration = true
+                prevBestScore = bestRootScore
+                break
+            }
+
+            if !completedIteration { break }
+
+            // 按该深度最终得分重排根节点走步顺序供下一深度 PVS 使用
+            var orderIndices = Array(0..<rootCount)
+            orderIndices.sort { curScores[$0] > curScores[$1] }
+            lastCompletedOrder = orderIndices.map { rootMoves[$0] }
+            lastCompletedScores = orderIndices.map { curScores[$0] }
+            lastCompletedPV1 = orderIndices.map { curPV1[$0] }
+            lastCompletedPV2 = orderIndices.map { curPV2[$0] }
+            rootMoves = lastCompletedOrder
+
+            if abs(prevBestScore) >= Self.mateThreshold { break }
+            if CFAbsoluteTimeGetCurrent() >= s.deadline && depth >= minDepth { break }
+        }
+
+        return (0..<rootCount).map { idx in
+            let m = lastCompletedOrder[idx]
+            let pv1 = lastCompletedPV1[idx]
+            let pv2 = lastCompletedPV2[idx]
+            return FastRootResult(
+                fromSq: Int(m & 0x3F),
+                toSq: Int((m >> 6) & 0x3F),
+                score: lastCompletedScores[idx],
+                pv1From: Int(pv1 & 0x3F),
+                pv1To: Int((pv1 >> 6) & 0x3F),
+                pv2From: Int(pv2 & 0x3F),
+                pv2To: Int((pv2 >> 6) & 0x3F)
+            )
+        }
+    }
+}
+
 // MARK: - 2. 核心智能游戏引擎 (全员受威胁紧急逃生/入河避险优先体系)
 
 @MainActor
@@ -198,6 +1243,8 @@ class JungleGameEngine: ObservableObject {
     @Published var dangerousMoves: Set<Position> = []
     @Published var threatenedPieces: Set<Position> = []
     @Published var winner: Player? = nil
+    @Published var isDraw: Bool = false
+    @Published var winReason: WinReason? = nil
     
     @Published var optimalAdvice: OptimalMoveAdvice? = nil
     @Published var winAdvantagePercent: Int = 50
@@ -242,6 +1289,10 @@ class JungleGameEngine: ObservableObject {
     @Published var history: [MoveRecord] = []
     @Published var lastOpponentMove: MoveRecord? = nil
     private var gameEpoch: Int = 0
+    private var positionHashHistory: [UInt64] = []
+    private var nonProgressPlies: Int = 0
+    private var adviceTask: Task<Void, Never>? = nil
+    private var aiTask: Task<Void, Never>? = nil
     
     private var currentSimState: SimState {
         SimState(
@@ -329,16 +1380,26 @@ class JungleGameEngine: ObservableObject {
     }
     
     func resetGame() {
-        gameEpoch += 1
+        adviceTask?.cancel()
+        adviceTask = nil
+        aiTask?.cancel()
+        aiTask = nil
+        gameEpoch &+= 1
         isThinking = false
         board.removeAll()
         history.removeAll()
+        positionHashHistory.removeAll()
+        nonProgressPlies = 0
         lastOpponentMove = nil
         selectedPos = nil
         validMoves = []
         dangerousMoves = []
         threatenedPieces = []
         winner = nil
+        isDraw = false
+        winReason = nil
+        optimalAdvice = nil
+        winAdvantagePercent = 50
         currentTurn = .blue
         
         blueShieldSkillCount = 1
@@ -376,6 +1437,7 @@ class JungleGameEngine: ObservableObject {
         board[Position(row: 6, col: 2)] = Piece(type: .wolf, owner: .blue)
         board[Position(row: 6, col: 0)] = Piece(type: .elephant, owner: .blue)
         
+        positionHashHistory.append(JungleZobrist.computeHash(board: board, player: currentTurn, state: currentSimState))
         updateRoundEvaluation()
     }
 
@@ -394,17 +1456,23 @@ class JungleGameEngine: ObservableObject {
             redFrenzyTurns: redFrenzyRemainingTurns,
             frozenPos: frozenPiecePos,
             frozenTurnsCount: frozenTurns,
-            bannerText: skillBannerText
+            bannerText: skillBannerText,
+            previousTurn: currentTurn,
+            previousMoveCount: history.count,
+            previousNonProgressPlies: nonProgressPlies
         )
     }
 
     func activateFrenzySkill(for player: Player? = nil) {
         let targetPlayer = player ?? activeControlPlayer
-        guard winner == nil && !isThinking else { return }
+        guard winner == nil && !isDraw && !isThinking else { return }
         guard currentTurn == targetPlayer else { return }
 
         if targetPlayer == .blue {
             guard blueFrenzySkillCount > 0 else { return }
+            if let anchor = board.first(where: { $0.value.owner == .blue }) {
+                history.append(makeSkillSnapshotRecord(from: anchor.key, to: anchor.key, piece: anchor.value, existing: nil))
+            }
             blueFrenzySkillCount -= 1
             blueFrenzyRemainingTurns = 2
             skillBannerText = isVsAI
@@ -412,32 +1480,54 @@ class JungleGameEngine: ObservableObject {
                 : JungleLanguageManager.shared.pvpFrenzyBannerText(player: JungleLanguageManager.shared.playerName(.blue))
         } else {
             guard redFrenzySkillCount > 0 else { return }
+            if let anchor = board.first(where: { $0.value.owner == .red }) {
+                history.append(makeSkillSnapshotRecord(from: anchor.key, to: anchor.key, piece: anchor.value, existing: nil))
+            }
             redFrenzySkillCount -= 1
             redFrenzyRemainingTurns = 2
             skillBannerText = isVsAI
                 ? JungleLanguageManager.shared.aiFrenzyBannerText
                 : JungleLanguageManager.shared.pvpFrenzyBannerText(player: JungleLanguageManager.shared.playerName(.red))
         }
+        if let sel = selectedPos {
+            validMoves = calculateValidMoves(from: sel)
+            dangerousMoves = calculateDangerousMoves(from: sel, moves: validMoves)
+        }
         playSound(type: .win)
         updateRoundEvaluation()
     }
     
-    func activateShieldRecallSkill(for player: Player? = nil) {
+    func activateShieldRecallSkill(for player: Player? = nil, preferredDefender: Position? = nil) {
         let targetPlayer = player ?? activeControlPlayer
-        guard winner == nil && !isThinking else { return }
+        guard winner == nil && !isDraw && !isThinking else { return }
         guard currentTurn == targetPlayer else { return }
 
         let hasCharge = (targetPlayer == .blue) ? (blueShieldSkillCount > 0) : (redShieldSkillCount > 0)
         guard hasCharge else { return }
 
         let targetGate = (targetPlayer == .blue) ? Position(row: 7, col: 3) : Position(row: 1, col: 3)
+        let enemyDen = (targetPlayer == .blue) ? Position(row: 0, col: 3) : Position(row: 8, col: 3)
         var bestPiecePos: Position? = nil
         var bestPiece: Piece? = nil
 
-        for (pos, p) in board where p.owner == targetPlayer {
-            if pos != targetGate && (bestPiece == nil || p.type.rawValue > (bestPiece?.type.rawValue ?? 0)) {
-                bestPiecePos = pos
-                bestPiece = p
+        if let pref = preferredDefender, let p = board[pref], p.owner == targetPlayer, pref != targetGate {
+            bestPiecePos = pref
+            bestPiece = p
+        } else {
+            var bestScore = Int.min
+            for (pos, p) in board where p.owner == targetPlayer && pos != targetGate {
+                let distToEnemyDen = abs(pos.row - enemyDen.row) + abs(pos.col - enemyDen.col)
+                var score = p.type.pieceValue * 10
+                // Do not pull back an attacker already threatening opponent's den gate unless forced
+                if distToEnemyDen <= 2 { score -= 25000 }
+                // Prefer pieces that are NOT already adjacent/defending targetGate
+                let distToGate = abs(pos.row - targetGate.row) + abs(pos.col - targetGate.col)
+                if distToGate <= 1 { score -= 2500 }
+                if score > bestScore {
+                    bestScore = score
+                    bestPiecePos = pos
+                    bestPiece = p
+                }
             }
         }
 
@@ -461,19 +1551,34 @@ class JungleGameEngine: ObservableObject {
         } else {
             board.removeValue(forKey: fromPos)
             board[targetGate] = piece
-            if fromPos == frozenPiecePos { frozenPiecePos = targetGate }
+            if fromPos == frozenPiecePos {
+                frozenPiecePos = targetGate
+            } else if targetGate == frozenPiecePos {
+                // Captured frozen opponent standing at targetGate: clear freeze cleanly
+                frozenPiecePos = nil
+                frozenTurns = 0
+            }
             if existing != nil && checkWin(afterMoveTo: targetGate, by: targetPlayer) {
+                selectedPos = nil
+                validMoves = []
+                dangerousMoves = []
+                optimalAdvice = nil
                 winner = targetPlayer
+                winReason = .allCaptured
+                winAdvantagePercent = (targetPlayer == .blue) ? 100 : 0
                 playSound(type: .win)
                 return
             }
         }
 
-        // Refresh selection hints if the recalled piece was currently selected.
+        // Refresh selection hints after board changes
         if selectedPos == fromPos || selectedPos == targetGate {
             selectedPos = nil
             validMoves = []
             dangerousMoves = []
+        } else if let sel = selectedPos {
+            validMoves = calculateValidMoves(from: sel)
+            dangerousMoves = calculateDangerousMoves(from: sel, moves: validMoves)
         }
 
         if targetPlayer == .blue {
@@ -491,7 +1596,7 @@ class JungleGameEngine: ObservableObject {
     
     func activateFreezeSkill(for player: Player? = nil) {
         let targetPlayer = player ?? activeControlPlayer
-        guard winner == nil && !isThinking else { return }
+        guard winner == nil && !isDraw && !isThinking else { return }
         guard currentTurn == targetPlayer else { return }
 
         let hasCharge = (targetPlayer == .blue) ? (blueFreezeSkillCount > 0) : (redFreezeSkillCount > 0)
@@ -499,13 +1604,22 @@ class JungleGameEngine: ObservableObject {
 
         let opponent = targetPlayer.opponent
         let defendedDen = (targetPlayer == .blue) ? Position(row: 8, col: 3) : Position(row: 0, col: 3)
+        let oppFrenzy = (opponent == .blue) ? blueFrenzyRemainingTurns : redFrenzyRemainingTurns
+        let simState = currentSimState
         var targetPos: Position? = nil
-        var highestScore = -99999
+        var highestScore = Int.min
 
         for (pos, p) in board where p.owner == opponent && pos != frozenPiecePos {
+            let moves = Self.calculateValidMovesOnBoard(boardState: board, from: pos, state: simState)
+            let legalFlag = moves.isEmpty ? 0 : 1
             let distToDen = abs(pos.row - defendedDen.row) + abs(pos.col - defendedDen.col)
-            let legalCount = calculateValidMoves(from: pos).isEmpty ? 0 : 1
-            let score = p.type.pieceValue - (distToDen * 150) + (legalCount * 500)
+            var score = p.type.pieceValue - (distToDen * 150) + (legalFlag * 500)
+            if moves.contains(defendedDen) {
+                score += 6000
+            } else if distToDen <= 2 {
+                score += 1800
+            }
+            if oppFrenzy > 0 && legalFlag > 0 { score += 900 }
             if score > highestScore {
                 highestScore = score
                 targetPos = pos
@@ -513,6 +1627,8 @@ class JungleGameEngine: ObservableObject {
         }
 
         guard let freezeTarget = targetPos, let targetPiece = board[freezeTarget] else { return }
+        history.append(makeSkillSnapshotRecord(from: freezeTarget, to: freezeTarget, piece: targetPiece, existing: nil))
+
         if targetPlayer == .blue {
             blueFreezeSkillCount -= 1
             skillBannerText = isVsAI
@@ -526,13 +1642,17 @@ class JungleGameEngine: ObservableObject {
         }
         frozenPiecePos = freezeTarget
         frozenTurns = 1
+        if let sel = selectedPos {
+            validMoves = calculateValidMoves(from: sel)
+            dangerousMoves = calculateDangerousMoves(from: sel, moves: validMoves)
+        }
         playSound(type: .win)
         updateRoundEvaluation()
     }
     
     func handleTileTap(at pos: Position) {
-        guard winner == nil && !isThinking else { return }
-        if isVsAI && currentTurn == .red { return }
+        guard winner == nil && !isDraw && !isThinking else { return }
+        if isVsAI && currentTurn != .blue { return }
         
         let clickedPiece = board[pos]
         
@@ -567,9 +1687,12 @@ class JungleGameEngine: ObservableObject {
         dangerousMoves = []
     }
     
-    func makeMove(from: Position, to: Position) {
+    func makeMove(from: Position, to: Position, preserveSkillBanner: Bool = false) {
+        guard winner == nil && !isDraw else { return }
         guard let movingPiece = board[from] else { return }
         let capturedPiece = board[to]
+        let isRiverJump = (movingPiece.type == .lion || movingPiece.type == .tiger) &&
+                          (abs(from.row - to.row) > 1 || abs(from.col - to.col) > 1)
         
         let record = MoveRecord(
             from: from, to: to, movedPiece: movingPiece, capturedPiece: capturedPiece,
@@ -584,7 +1707,10 @@ class JungleGameEngine: ObservableObject {
             redFrenzyTurns: redFrenzyRemainingTurns,
             frozenPos: frozenPiecePos,
             frozenTurnsCount: frozenTurns,
-            bannerText: skillBannerText
+            bannerText: skillBannerText,
+            previousTurn: currentTurn,
+            previousMoveCount: history.count,
+            previousNonProgressPlies: nonProgressPlies
         )
         history.append(record)
         if movingPiece.owner == .red || !isVsAI {
@@ -595,9 +1721,12 @@ class JungleGameEngine: ObservableObject {
         
         board.removeValue(forKey: from)
         board[to] = movingPiece
+        nonProgressPlies = (capturedPiece != nil) ? 0 : (nonProgressPlies + 1)
         
         if capturedPiece != nil {
             playSound(type: .capture)
+        } else if isRiverJump {
+            playSound(type: .move)
         } else {
             playSound(type: .move)
         }
@@ -620,12 +1749,18 @@ class JungleGameEngine: ObservableObject {
         frozenPiecePos = nextState.frozenPos
         frozenTurns = nextState.frozenTurns
         
-        if blueFrenzyRemainingTurns == 0 && redFrenzyRemainingTurns == 0 && frozenPiecePos == nil {
+        if !preserveSkillBanner && blueFrenzyRemainingTurns == 0 && redFrenzyRemainingTurns == 0 && frozenPiecePos == nil {
             skillBannerText = nil
         }
         
         if checkWin(afterMoveTo: to, by: movingPiece.owner) {
             winner = movingPiece.owner
+            if case .den(let owner) = Self.getTileType(at: to), owner != movingPiece.owner {
+                winReason = .denEntry
+            } else {
+                winReason = .allCaptured
+            }
+            winAdvantagePercent = (movingPiece.owner == .blue) ? 100 : 0
             playSound(type: .win)
             return
         }
@@ -635,16 +1770,33 @@ class JungleGameEngine: ObservableObject {
         // 困毙胜负判定：先检查是否仅因寒冰禁锢导致唯一棋子无法动弹，若解除冰封也无合法走步才是真困毙
         if !hasLegalMoves(for: currentTurn) {
             if frozenPiecePos != nil && hasLegalMoves(for: currentTurn, ignoreFreeze: true) {
-                let skippedName = JungleLanguageManager.shared.playerName(currentTurn)
+                let skippedPlayer = currentTurn
+                let skippedName = JungleLanguageManager.shared.playerName(skippedPlayer)
                 frozenPiecePos = nil
                 frozenTurns = 0
+                if skippedPlayer == .blue && blueFrenzyRemainingTurns > 0 { blueFrenzyRemainingTurns -= 1 }
+                else if skippedPlayer == .red && redFrenzyRemainingTurns > 0 { redFrenzyRemainingTurns -= 1 }
                 skillBannerText = JungleLanguageManager.shared.freezeThawedSkipBanner(skippedPlayer: skippedName)
-                currentTurn = currentTurn.opponent
+                currentTurn = skippedPlayer.opponent
             } else {
                 winner = currentTurn.opponent
+                winReason = .stalemate
+                winAdvantagePercent = (winner == .blue) ? 100 : 0
                 playSound(type: .win)
                 return
             }
+        }
+        
+        let stateHash = JungleZobrist.computeHash(board: board, player: currentTurn, state: currentSimState)
+        positionHashHistory.append(stateHash)
+        let repCount = positionHashHistory.reduce(0) { $0 + ($1 == stateHash ? 1 : 0) }
+        if repCount >= 3 || nonProgressPlies >= 120 {
+            isDraw = true
+            winReason = nil
+            winAdvantagePercent = 50
+            optimalAdvice = nil
+            isThinking = false
+            return
         }
         
         updateRoundEvaluation()
@@ -655,13 +1807,30 @@ class JungleGameEngine: ObservableObject {
     }
 
     private func scheduleAIMove() {
+        aiTask?.cancel()
+        aiTask = nil
         isThinking = true
+        optimalAdvice = nil
+        gameEpoch &+= 1
         let epoch = gameEpoch
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-            guard let self = self else { return }
-            guard self.gameEpoch == epoch, self.isVsAI, self.currentTurn == .red, self.winner == nil, self.isThinking else { return }
+        let delayNs: UInt64 = 180_000_000
+
+        aiTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: delayNs)
+            guard !Task.isCancelled else { return }
+            guard let self = self,
+                  self.gameEpoch == epoch,
+                  self.isVsAI,
+                  self.currentTurn == .red,
+                  self.winner == nil,
+                  !self.isDraw,
+                  self.isThinking else { return }
+
+            let bannerBefore = self.skillBannerText
             self.evaluateAndTriggerAISkills()
-            if self.winner != nil || self.currentTurn != .red {
+            let triggeredSkillBanner = (self.skillBannerText != nil && self.skillBannerText != bannerBefore)
+
+            if self.winner != nil || self.isDraw || self.currentTurn != .red {
                 self.isThinking = false
                 return
             }
@@ -671,24 +1840,30 @@ class JungleGameEngine: ObservableObject {
             let historySnap = self.history
             let doctrineSnap = self.currentDoctrine
             let difficultySnap = self.aiDifficulty
+            let repSnap = self.positionHashHistory
 
-            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                let rawCandidates = JungleGameEngine.searchRawCandidates(
+            let rawCandidates: [RawMoveCandidate] = await Task.detached(priority: .userInitiated) {
+                JungleGameEngine.searchRawCandidates(
                     boardState: boardSnap,
                     playerSide: .red,
                     state: stateSnap,
                     history: historySnap,
                     doctrine: doctrineSnap,
-                    difficulty: difficultySnap
+                    difficulty: difficultySnap,
+                    repetitionHashes: repSnap,
+                    isPlayerHint: false
                 )
+            }.value
 
-                DispatchQueue.main.async {
-                    guard let self = self else { return }
-                    guard self.gameEpoch == epoch, self.isVsAI, self.currentTurn == .red, self.winner == nil, self.isThinking else { return }
-                    self.isThinking = false
-                    self.commitAIChoice(rawCandidates: rawCandidates)
-                }
-            }
+            guard !Task.isCancelled else { return }
+            guard self.gameEpoch == epoch,
+                  self.isVsAI,
+                  self.currentTurn == .red,
+                  self.winner == nil,
+                  !self.isDraw,
+                  self.isThinking else { return }
+            self.isThinking = false
+            self.commitAIChoice(rawCandidates: rawCandidates, preserveSkillBanner: triggeredSkillBanner)
         }
     }
     
@@ -703,19 +1878,31 @@ class JungleGameEngine: ObservableObject {
     }
     
     func undo() {
-        guard !history.isEmpty, winner == nil else { return }
-        gameEpoch += 1
+        guard !history.isEmpty, winner == nil, !isDraw else { return }
+        adviceTask?.cancel()
+        adviceTask = nil
+        aiTask?.cancel()
+        aiTask = nil
+        gameEpoch &+= 1
         isThinking = false
 
         var undoneOnce = false
         while let last = history.popLast() {
-            board[last.from] = last.movedPiece
-            if let captured = last.capturedPiece {
-                board[last.to] = captured
+            if last.from != last.to {
+                board[last.from] = last.movedPiece
+                if let captured = last.capturedPiece {
+                    board[last.to] = captured
+                } else {
+                    board.removeValue(forKey: last.to)
+                }
             } else {
-                board.removeValue(forKey: last.to)
+                board[last.from] = last.movedPiece
             }
-            currentTurn = last.movedPiece.owner
+            if !last.isSkillAction && positionHashHistory.count > 1 {
+                positionHashHistory.removeLast()
+            }
+            nonProgressPlies = last.previousNonProgressPlies
+            currentTurn = last.previousTurn
             
             blueShieldSkillCount = last.blueShieldCount
             redShieldSkillCount = last.redShieldCount
@@ -730,7 +1917,7 @@ class JungleGameEngine: ObservableObject {
             skillBannerText = last.bannerText
             undoneOnce = true
 
-            // In vsAI mode, never stop on Red's turn (deadlock) — keep popping until Blue's action is restored.
+            // In vsAI mode, never stop on Red's turn — keep popping Red's move/skills until Blue's turn is restored.
             if !isVsAI || currentTurn == .blue {
                 break
             }
@@ -750,7 +1937,7 @@ class JungleGameEngine: ObservableObject {
     }
     
     func executeBestAdvice() {
-        guard winner == nil && !isThinking else { return }
+        guard winner == nil && !isDraw && !isThinking else { return }
         guard currentTurn == .blue || !isVsAI else { return }
         if let advice = optimalAdvice {
             makeMove(from: advice.from, to: advice.to)
@@ -763,7 +1950,7 @@ class JungleGameEngine: ObservableObject {
     }
     
     func autoSelectRecommendedPiece() {
-        guard winner == nil && !isThinking else { return }
+        guard winner == nil && !isDraw && !isThinking else { return }
         guard currentTurn == .blue || !isVsAI else { return }
         if let advice = optimalAdvice {
             selectedPos = advice.from
@@ -774,7 +1961,24 @@ class JungleGameEngine: ObservableObject {
     }
     
     func updateRoundEvaluation() {
-        guard winner == nil else { return }
+        if winner == .blue {
+            winAdvantagePercent = 100
+            optimalAdvice = nil
+            threatenedPieces = []
+            return
+        }
+        if winner == .red {
+            winAdvantagePercent = 0
+            optimalAdvice = nil
+            threatenedPieces = []
+            return
+        }
+        if isDraw {
+            winAdvantagePercent = 50
+            optimalAdvice = nil
+            threatenedPieces = []
+            return
+        }
         
         let playerTarget: Player = isVsAI ? .blue : currentTurn
         scanThreatenedPieces(for: playerTarget)
@@ -790,25 +1994,35 @@ class JungleGameEngine: ObservableObject {
                 redDistToDen = min(redDistToDen, dist)
             }
         }
-        let boardScore = Self.evaluateBoardScore(
-            customBoard: board,
-            for: .blue,
-            state: currentSimState,
-            doctrine: currentDoctrine,
-            moveCount: moveCount
-        )
-        var percent = Int((100.0 / (1.0 + exp(-Double(boardScore) / 4800.0))).rounded())
-        if blueDistToDen <= 3 { percent = max(percent, 85) }
-        if blueDistToDen <= 1 { percent = 98 }
-        if redDistToDen <= 2 { percent = min(percent, 25) }
-        if redDistToDen <= 1 { percent = min(percent, 10) }
-        winAdvantagePercent = max(5, min(99, percent))
-        
-        computePlayerOptimalMove()
-        
-        if let advice = optimalAdvice {
-            inspectPiece = advice.piece
+        if currentTurn == .blue && blueDistToDen <= 1 {
+            winAdvantagePercent = 99
+        } else if currentTurn == .red && redDistToDen <= 1 {
+            winAdvantagePercent = 1
+        } else {
+            let boardScore = Self.evaluateBoardScore(
+                customBoard: board,
+                for: .blue,
+                state: currentSimState,
+                doctrine: currentDoctrine,
+                moveCount: moveCount
+            )
+            var percent = Int((100.0 / (1.0 + exp(-Double(boardScore) / 4800.0))).rounded())
+            if blueDistToDen <= 3 { percent = max(percent, 85) }
+            if blueDistToDen <= 1 { percent = max(percent, 96) }
+            if redDistToDen <= 2 { percent = min(percent, 25) }
+            if redDistToDen <= 1 && !(currentTurn == .blue && blueDistToDen <= 1) {
+                percent = min(percent, 10)
+            }
+            winAdvantagePercent = max(5, min(99, percent))
         }
+        
+        if isVsAI && currentTurn == .red {
+            adviceTask?.cancel()
+            adviceTask = nil
+            optimalAdvice = nil
+            return
+        }
+        computePlayerOptimalMoveAsync()
     }
     
     private func scanThreatenedPieces(for player: Player) {
@@ -913,150 +2127,7 @@ class JungleGameEngine: ObservableObject {
         doctrine: StrategicDoctrine = .lionBlitz,
         moveCount: Int = 20
     ) -> Int {
-        let blueDen = Position(row: 8, col: 3)
-        let redDen = Position(row: 0, col: 3)
-        
-        if customBoard[redDen]?.owner == .blue {
-            return (player == .blue ? 1_000_000 : -1_000_000)
-        }
-        if customBoard[blueDen]?.owner == .red {
-            return (player == .red ? 1_000_000 : -1_000_000)
-        }
-        
-        let myDen = (player == .red ? redDen : blueDen)
-        let enemyDen = (player == .red ? blueDen : redDen)
-        let myTraps: Set<Position> = (player == .red ?
-            [Position(row: 0, col: 2), Position(row: 0, col: 4), Position(row: 1, col: 3)] :
-            [Position(row: 8, col: 2), Position(row: 8, col: 4), Position(row: 7, col: 3)])
-        let enemyTraps: Set<Position> = (player == .red ?
-            [Position(row: 8, col: 2), Position(row: 8, col: 4), Position(row: 7, col: 3)] :
-            [Position(row: 0, col: 2), Position(row: 0, col: 4), Position(row: 1, col: 3)])
-        
-        func pieceBaseValue(_ type: AnimalType) -> Int {
-            switch type {
-            case .rat: return 3800       // 下水控河、捕杀巨象、侦察突破
-            case .cat: return 2000
-            case .dog: return 3000       // 守护犬、捕鼠护象
-            case .wolf: return 4200
-            case .leopard: return 5800   // 中期强力战力
-            case .tiger: return 8800     // 纵横飞河伏击
-            case .lion: return 10000     // 万兽之王，绝对控盘核心
-            case .elephant: return 9200  // 陆地重炮，需防老鼠
-            }
-        }
-        
-        var score = 0
-        var myElephantPos: Position? = nil
-        var oppRatPos: Position? = nil
-        var oppElephantPos: Position? = nil
-        var myRatPos: Position? = nil
-        let isOpening = moveCount < 10
-        
-        for (pos, piece) in customBoard {
-            if piece.owner == player {
-                if piece.type == .elephant { myElephantPos = pos }
-                if piece.type == .rat { myRatPos = pos }
-            } else {
-                if piece.type == .elephant { oppElephantPos = pos }
-                if piece.type == .rat { oppRatPos = pos }
-            }
-            
-            let isMine = (piece.owner == player)
-            let baseVal = pieceBaseValue(piece.type)
-            var posBonus = 0
-            
-            let targetDen = isMine ? enemyDen : myDen
-            let distToTarget = abs(pos.row - targetDen.row) + abs(pos.col - targetDen.col)
-            
-            // 1. 战略推进动力 (平滑梯度)
-            posBonus += (12 - distToTarget) * 50
-            
-            // 2. 攻入大本营绝杀威胁
-            if distToTarget == 1 {
-                posBonus += 4000
-            } else if distToTarget == 2 {
-                posBonus += 1800
-            } else if distToTarget <= 3 {
-                posBonus += 700
-            }
-            
-            // 3. 狮虎抢占跳河发射平台 (河岸关键发射阵位)
-            if piece.type == .lion || piece.type == .tiger {
-                if pos.row == 2 || pos.row == 6 {
-                    posBonus += 600
-                    if [1, 2, 4, 5].contains(pos.col) {
-                        posBonus += 700
-                    }
-                }
-            }
-            
-            // 4. 老鼠入河战术价值 (封锁狮虎跳河 + 隐蔽机动)
-            if piece.type == .rat && getTileType(at: pos) == .river {
-                posBonus += 750
-            }
-
-            // 开局棋风流派细微偏好（不干扰战术大局）
-            if isOpening {
-                switch doctrine {
-                case .lionBlitz:
-                    if piece.type == .lion || piece.type == .tiger { posBonus += 70 }
-                case .elephantTank:
-                    if piece.type == .elephant || piece.type == .dog { posBonus += 70 }
-                case .ratStealth:
-                    if piece.type == .rat { posBonus += 80 }
-                case .packHunt:
-                    if piece.type == .wolf || piece.type == .leopard { posBonus += 70 }
-                }
-            }
-
-            // 冰封与越级状态感知
-            if state.frozenPos == pos && state.frozenTurns > 0 {
-                posBonus -= 450
-            }
-            
-            // 5. 陷阱禁区与防守认知
-            if isMine {
-                if enemyTraps.contains(pos) {
-                    posBonus -= 3500
-                }
-                if myTraps.contains(pos) {
-                    posBonus += 400
-                }
-                score += (baseVal + posBonus)
-            } else {
-                if myTraps.contains(pos) {
-                    posBonus -= 3500
-                }
-                if enemyTraps.contains(pos) {
-                    posBonus += 400
-                }
-                score -= (baseVal + posBonus)
-            }
-        }
-        
-        // 6. 象鼠克制动态加权
-        if let ePos = myElephantPos, let rPos = oppRatPos {
-            let dist = abs(ePos.row - rPos.row) + abs(ePos.col - rPos.col)
-            if getTileType(at: rPos) != .river {
-                if dist == 1 { score -= 5000 }
-                else if dist == 2 { score -= 2200 }
-            }
-        }
-        if let rPos = myRatPos, let ePos = oppElephantPos {
-            let dist = abs(rPos.row - ePos.row) + abs(rPos.col - ePos.col)
-            if getTileType(at: rPos) != .river {
-                if dist == 1 { score += 5000 }
-                else if dist == 2 { score += 2200 }
-            }
-        }
-
-        // 7. 越级技能残余价值
-        let myFrenzy = (player == .blue) ? state.blueFrenzyTurns : state.redFrenzyTurns
-        let oppFrenzy = (player == .blue) ? state.redFrenzyTurns : state.blueFrenzyTurns
-        if myFrenzy > 0 { score += 900 }
-        if oppFrenzy > 0 { score -= 900 }
-        
-        return score
+        return FastSearchEngine.evaluateStaticBoard(customBoard: customBoard, for: player, state: state)
     }
 
     func evaluateBoardScore(customBoard: [Position: Piece], for player: Player) -> Int {
@@ -1309,207 +2380,128 @@ class JungleGameEngine: ObservableObject {
         state: SimState,
         history: [MoveRecord],
         doctrine: StrategicDoctrine,
-        difficulty: AIDifficulty
+        difficulty: AIDifficulty,
+        repetitionHashes: [UInt64] = [],
+        isPlayerHint: Bool = false
     ) -> [RawMoveCandidate] {
-        let enemyDen = (playerSide == .blue ? Position(row: 0, col: 3) : Position(row: 8, col: 3))
-        let myDen = (playerSide == .blue ? Position(row: 8, col: 3) : Position(row: 0, col: 3))
-        let myChokePoints: Set<Position> = (playerSide == .blue ?
-            [Position(row: 8, col: 2), Position(row: 8, col: 4), Position(row: 7, col: 3), Position(row: 7, col: 2), Position(row: 7, col: 4)] :
-            [Position(row: 0, col: 2), Position(row: 0, col: 4), Position(row: 1, col: 3), Position(row: 1, col: 2), Position(row: 1, col: 4)])
-        let moveCount = history.filter { !$0.isSkillAction }.count
-        // Adaptive depth: 6-ply tactical horizon in mid/endgame (<= 12 pieces), 4-ply in crowded opening
-        let searchDepth = (difficulty == .hard && boardState.count <= 12) ? 3 : 2
-        var tt: [UInt64: TTEntry] = [:]
-        tt.reserveCapacity(4096)
+        let rawResults = FastSearchEngine.searchRoot(
+            boardDict: boardState,
+            playerSide: playerSide,
+            state: state,
+            difficulty: difficulty,
+            repetitionHashes: repetitionHashes,
+            isPlayerHint: isPlayerHint
+        )
+        let myDen = (playerSide == .blue) ? Position(row: 8, col: 3) : Position(row: 0, col: 3)
+        let enemyDen = (playerSide == .blue) ? Position(row: 0, col: 3) : Position(row: 8, col: 3)
+        let myChokes: Set<Position> = (playerSide == .blue)
+            ? [Position(row: 7, col: 3), Position(row: 8, col: 2), Position(row: 8, col: 4)]
+            : [Position(row: 1, col: 3), Position(row: 0, col: 2), Position(row: 0, col: 4)]
+        let invaders = boardState.compactMap { (pPos, pPiece) -> (pos: Position, piece: Piece, dist: Int)? in
+            guard pPiece.owner != playerSide else { return nil }
+            let d = abs(pPos.row - myDen.row) + abs(pPos.col - myDen.col)
+            return d <= 2 ? (pPos, pPiece, d) : nil
+        }.sorted { $0.dist < $1.dist }
 
-        // 🚨 1. 大本营紧急受威胁检测（仅在敌军逼近兽穴 dist <= 2 时进入守家模式，防止中局误判回撤）
-        var urgentHomeInvaders: [(pos: Position, piece: Piece, dist: Int)] = []
-        for (rPos, rPiece) in boardState where rPiece.owner != playerSide {
-            let dist = abs(rPos.row - myDen.row) + abs(rPos.col - myDen.col)
-            if dist <= 2 {
-                urgentHomeInvaders.append((rPos, rPiece, dist))
-            }
-        }
-        let isHomeUnderSiege = !urgentHomeInvaders.isEmpty
-        let closestInvader = urgentHomeInvaders.min(by: { $0.dist < $1.dist })
-        
-        // 🚨 2. 我方大象受敌鼠威胁检测
-        var myElephantPos: Position? = nil
         var oppRatPos: Position? = nil
-        for (pos, piece) in boardState {
-            if piece.owner == playerSide && piece.type == .elephant { myElephantPos = pos }
-            if piece.owner != playerSide && piece.type == .rat { oppRatPos = pos }
+        var myElePos: Position? = nil
+        var oppElePos: Position? = nil
+        for (pPos, pPiece) in boardState {
+            if pPiece.owner != playerSide && pPiece.type == .rat { oppRatPos = pPos }
+            if pPiece.owner == playerSide && pPiece.type == .elephant { myElePos = pPos }
+            if pPiece.owner != playerSide && pPiece.type == .elephant { oppElePos = pPos }
         }
-        var ratDistToMyElephant = 99
-        if let ePos = myElephantPos, let rPos = oppRatPos {
-            ratDistToMyElephant = abs(ePos.row - rPos.row) + abs(ePos.col - rPos.col)
-        }
-        
-        // 🌊 3. 水中敌鼠封锁检测
-        let isOppRatInRiver: Bool = {
-            if let rPos = oppRatPos {
-                return getTileType(at: rPos) == .river
-            }
-            return false
-        }()
-        
+
         var evaluatedMoves: [RawMoveCandidate] = []
-        
-        for (from, piece) in boardState where piece.owner == playerSide {
-            let moves = calculateValidMovesOnBoard(boardState: boardState, from: from, state: state)
-            let isCurrentPieceUnderThreat = isPositionThreatened(pos: from, piece: piece, boardState: boardState, state: state)
-            let dangerousSet = calculateDangerousMoves(boardState: boardState, from: from, moves: moves, state: state)
-            
-            for to in moves {
-                // 🏆 一步直接占穴获胜
-                if to == enemyDen {
-                    return [RawMoveCandidate(
-                        from: from, to: to, piece: piece, score: 10_000_000,
-                        kind: .win, bestOppPieceType: nil,
-                        isEmergency: false, isWin: true, isTrade: false
-                    )]
+        evaluatedMoves.reserveCapacity(rawResults.count)
+        for res in rawResults {
+            let from = Position(row: res.fromSq / 7, col: res.fromSq % 7)
+            let to = Position(row: res.toSq / 7, col: res.toSq % 7)
+            guard let piece = boardState[from] else { continue }
+            let cap = boardState[to]
+            var nextBoard = boardState
+            nextBoard.removeValue(forKey: from)
+            nextBoard[to] = piece
+            let dangerousSet = calculateDangerousMoves(boardState: boardState, from: from, moves: [to], state: state)
+            let isDangerousDest = dangerousSet.contains(to)
+            let isRiverJump = (piece.type == .lion || piece.type == .tiger) &&
+                (abs(from.row - to.row) > 1 || abs(from.col - to.col) > 1)
+            let pvOppType: AnimalType? = {
+                guard res.pv1From != res.pv1To else { return nil }
+                let oppFrom = Position(row: res.pv1From / 7, col: res.pv1From % 7)
+                return nextBoard[oppFrom]?.type
+            }()
+
+            if to == enemyDen || res.score >= 850_000 {
+                evaluatedMoves.append(RawMoveCandidate(
+                    from: from, to: to, piece: piece, score: res.score,
+                    kind: .win, bestOppPieceType: nil,
+                    isEmergency: false, isWin: true, isTrade: false
+                ))
+                continue
+            }
+
+            var kind: AdviceKind = .recommended
+            var isEm = false
+            var isTr = false
+
+            if let inv = invaders.first {
+                if to == inv.pos {
+                    kind = .counterKill(invaderType: inv.piece.type); isEm = true
+                } else if myChokes.contains(to) && inv.dist <= 2 {
+                    kind = .blockGate(invaderType: inv.piece.type); isEm = true
+                } else if abs(to.row - myDen.row) + abs(to.col - myDen.col) < abs(from.row - myDen.row) + abs(from.col - myDen.col) {
+                    kind = .fallBack(invaderType: inv.piece.type); isEm = true
                 }
-                
-                var simBoard1 = boardState
-                let captured1 = simBoard1[to]
-                simBoard1.removeValue(forKey: from)
-                simBoard1[to] = piece
-                let nextState1 = advanceSimState(state: state, afterMoveFrom: from, to: to, mover: playerSide, boardAfterMove: simBoard1)
-                
-                let minimaxScore = -alphaBetaSearch(
-                    boardState: simBoard1,
-                    state: nextState1,
-                    depth: searchDepth,
-                    alpha: -9_999_999,
-                    beta: 9_999_999,
-                    player: playerSide.opponent,
-                    doctrine: doctrine,
-                    moveCount: moveCount + 1,
-                    tt: &tt
-                )
-                
-                let oppMoves = getAllSimMovesForPlayer(boardState: simBoard1, for: playerSide.opponent, state: nextState1)
-                let bestOppMove = orderSimMoves(moves: oppMoves, for: playerSide.opponent).first
-                
-                let isDangerousDest = dangerousSet.contains(to)
-                let toTile = getTileType(at: to)
-                let curDist = abs(from.row - enemyDen.row) + abs(from.col - enemyDen.col)
-                let newDist = abs(to.row - enemyDen.row) + abs(to.col - enemyDen.col)
-                
-                var totalScore = minimaxScore
-                var kind: AdviceKind = .recommended
-                var isEm = false
-                var isTr = false
-                
-                // 🚨 4. 【大本营生死保卫战】
-                if isHomeUnderSiege, let inv = closestInvader {
-                    let curDistToDen = abs(from.row - myDen.row) + abs(from.col - myDen.col)
-                    let newDistToDen = abs(to.row - myDen.row) + abs(to.col - myDen.col)
-                    let curDistToInv = abs(from.row - inv.pos.row) + abs(from.col - inv.pos.col)
-                    let newDistToInv = abs(to.row - inv.pos.row) + abs(to.col - inv.pos.col)
-                    
-                    if to == inv.pos {
-                        totalScore += isDangerousDest ? 12000 : 25000
-                        kind = .counterKill(invaderType: inv.piece.type)
-                        isEm = true
-                    } else if (to == myDen || myChokePoints.contains(to)) && (!isDangerousDest || inv.dist == 1) {
-                        totalScore += isDangerousDest ? 7000 : 15000
-                        kind = .blockGate(invaderType: inv.piece.type)
-                        isEm = true
-                    } else if (newDistToDen < curDistToDen || newDistToInv < curDistToInv) && !isDangerousDest {
-                        totalScore += 4500
-                        kind = .fallBack(invaderType: inv.piece.type)
-                        isEm = true
+            }
+            if kindTagIsDefault(kind) {
+                if let c = cap {
+                    let net = c.type.pieceValue - piece.type.pieceValue
+                    if isDangerousDest {
+                        if net >= 0 {
+                            kind = .profitableTrade(captured: c.type, oppKiller: pvOppType); isTr = true
+                        } else {
+                            kind = .badTrade(captured: c.type)
+                        }
+                    } else {
+                        kind = .freeCapture(captured: c.type, isJumpRiver: isRiverJump)
                     }
-                }
-                // 🛡️ 5. 【己方受威胁棋子紧急避险/逃入河中】
-                else if isCurrentPieceUnderThreat && !isDangerousDest {
-                    totalScore += 5500 + piece.type.pieceValue / 2
+                } else if isPositionThreatened(pos: from, piece: piece, boardState: boardState, state: state) && !isDangerousDest {
                     isEm = true
-                    
-                    if toTile == .river && piece.type == .rat {
+                    if getTileType(at: to) == .river && piece.type == .rat {
                         kind = .ratSwimEvade
                     } else if piece.type == .rat {
                         kind = .ratFlee
                     } else {
                         kind = .pieceRetreat
                     }
-                }
-                // 🌊 6. 【水中清障·解除跳河封锁】
-                else if isOppRatInRiver, let rPos = oppRatPos, piece.type == .rat {
-                    if to == rPos {
-                        totalScore += 14000
-                        kind = .huntRiverRat
-                    } else {
-                        let curD = abs(from.row - rPos.row) + abs(from.col - rPos.col)
-                        let newD = abs(to.row - rPos.row) + abs(to.col - rPos.col)
-                        if newD < curD && !isDangerousDest {
-                            totalScore += 3200
-                            kind = .underwaterPursuit
-                        }
+                } else if let rPos = oppRatPos, let ePos = myElePos, rPos != state.frozenPos,
+                          getTileType(at: rPos) != .river,
+                          abs(rPos.row - ePos.row) + abs(rPos.col - ePos.col) == 1 {
+                    if piece.type == .elephant { kind = .elephantEscape; isEm = true }
+                    else if abs(to.row - rPos.row) + abs(to.col - rPos.col) < abs(from.row - rPos.row) + abs(from.col - rPos.col) {
+                        kind = .flankRat; isEm = true
                     }
-                }
-                // 🐘 7. 【大象遭遇老鼠生死危机】
-                else if ratDistToMyElephant <= 2, let rPos = oppRatPos {
-                    if piece.type != .elephant && to == rPos {
-                        totalScore += 18000
-                        kind = .protectElephant
-                    } else if ratDistToMyElephant == 1 && piece.type == .elephant {
-                        let newD = abs(to.row - rPos.row) + abs(to.col - rPos.col)
-                        if newD > 1 && !isDangerousDest {
-                            totalScore += 15000
-                            kind = .elephantEscape
-                        }
-                    } else if ratDistToMyElephant == 2 && piece.type != .elephant {
-                        let curD = abs(from.row - rPos.row) + abs(from.col - rPos.col)
-                        let newD = abs(to.row - rPos.row) + abs(to.col - rPos.col)
-                        if newD < curD && !isDangerousDest {
-                            totalScore += 3500
-                            kind = .flankRat
-                        }
-                    }
-                }
-                // ⚖️ 8. 【正常吃子与战术兑子分析】
-                else if let cap = captured1 {
-                    let netProfit = cap.type.pieceValue - piece.type.pieceValue
-                    if isDangerousDest {
-                        if netProfit > 0 {
-                            kind = .profitableTrade(captured: cap.type, oppKiller: bestOppMove?.piece.type)
-                            isTr = true
-                        } else {
-                            totalScore -= 6000
-                            kind = .badTrade(captured: cap.type)
-                        }
-                    } else {
-                        let isRiverJump = (piece.type == .lion || piece.type == .tiger) && (abs(from.row - to.row) > 1 || abs(from.col - to.col) > 1)
-                        kind = .freeCapture(captured: cap.type, isJumpRiver: isRiverJump)
-                    }
-                }
-                // 🚶 9. 正常推进
-                else if newDist < curDist && !isDangerousDest {
+                } else if abs(to.row - enemyDen.row) + abs(to.col - enemyDen.col) < abs(from.row - enemyDen.row) + abs(from.col - enemyDen.col) {
+                    let newDist = abs(to.row - enemyDen.row) + abs(to.col - enemyDen.col)
                     kind = (newDist <= 2) ? .assaultDen : .approachDen
+                } else if oppElePos != nil && piece.type == .rat && getTileType(at: to) == .river {
+                    kind = .underwaterPursuit
                 }
-                
-                // 🛑 10. 智能禁长捉防循环死锁惩罚
-                let repPenalty = calculateRepetitionPenalty(
-                    history: history,
-                    from: from,
-                    to: to,
-                    piece: piece,
-                    isUnderThreat: isCurrentPieceUnderThreat,
-                    isCapture: captured1 != nil
-                )
-                totalScore -= repPenalty
-                
-                evaluatedMoves.append(RawMoveCandidate(
-                    from: from, to: to, piece: piece, score: totalScore,
-                    kind: kind, bestOppPieceType: bestOppMove?.piece.type,
-                    isEmergency: isEm, isWin: false, isTrade: isTr
-                ))
             }
+
+            evaluatedMoves.append(RawMoveCandidate(
+                from: from, to: to, piece: piece, score: res.score,
+                kind: kind, bestOppPieceType: pvOppType,
+                isEmergency: isEm, isWin: false, isTrade: isTr
+            ))
         }
-        
         return evaluatedMoves.sorted { $0.score > $1.score }
+    }
+
+    nonisolated private static func kindTagIsDefault(_ kind: AdviceKind) -> Bool {
+        if case .recommended = kind { return true }
+        return false
     }
 
     private func buildAdvice(for raw: RawMoveCandidate, playerSide: Player) -> OptimalMoveAdvice {
@@ -1643,13 +2635,21 @@ class JungleGameEngine: ObservableObject {
             state: currentSimState,
             history: history,
             doctrine: currentDoctrine,
-            difficulty: aiDifficulty
+            difficulty: aiDifficulty,
+            repetitionHashes: positionHashHistory,
+            isPlayerHint: false
         )
         return raws.map { ($0.from, $0.to, $0.piece, $0.score, buildAdvice(for: $0, playerSide: playerSide)) }
     }
     
-    // 🎯 玩家最优解决策 (全面覆盖：大本营保卫 + 己方受威胁紧急逃生/入河避险 + 水中清障 + 战术进攻)
+    // 🎯 玩家最优解决策（后台异步计算，仅在人工回合计算推荐；支持同步调用供立即走子/单测使用）
     func computePlayerOptimalMove() {
+        adviceTask?.cancel()
+        adviceTask = nil
+        if winner != nil || isDraw || (isVsAI && currentTurn == .red) {
+            optimalAdvice = nil
+            return
+        }
         let playerSide: Player = isVsAI ? .blue : currentTurn
         let raws = Self.searchRawCandidates(
             boardState: board,
@@ -1657,7 +2657,9 @@ class JungleGameEngine: ObservableObject {
             state: currentSimState,
             history: history,
             doctrine: currentDoctrine,
-            difficulty: aiDifficulty
+            difficulty: .hard,
+            repetitionHashes: positionHashHistory,
+            isPlayerHint: true
         )
         if let best = raws.first {
             self.optimalAdvice = buildAdvice(for: best, playerSide: playerSide)
@@ -1665,13 +2667,76 @@ class JungleGameEngine: ObservableObject {
             self.optimalAdvice = nil
         }
     }
+
+    func computePlayerOptimalMoveAsync() {
+        adviceTask?.cancel()
+        adviceTask = nil
+        if winner != nil || isDraw || (isVsAI && currentTurn == .red) {
+            optimalAdvice = nil
+            return
+        }
+        let epoch = gameEpoch
+        let playerSide: Player = isVsAI ? .blue : currentTurn
+        let boardSnap = board
+        let stateSnap = currentSimState
+        let historySnap = history
+        let doctrineSnap = currentDoctrine
+        let repSnap = positionHashHistory
+
+        adviceTask = Task { [weak self] in
+            let raws: [RawMoveCandidate] = await Task.detached(priority: .userInitiated) {
+                JungleGameEngine.searchRawCandidates(
+                    boardState: boardSnap,
+                    playerSide: playerSide,
+                    state: stateSnap,
+                    history: historySnap,
+                    doctrine: doctrineSnap,
+                    difficulty: .hard,
+                    repetitionHashes: repSnap,
+                    isPlayerHint: true
+                )
+            }.value
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                guard let self = self,
+                      self.gameEpoch == epoch,
+                      self.winner == nil,
+                      !self.isDraw,
+                      self.currentTurn == playerSide else { return }
+                if let best = raws.first {
+                    self.optimalAdvice = self.buildAdvice(for: best, playerSide: playerSide)
+                } else {
+                    self.optimalAdvice = nil
+                }
+            }
+        }
+    }
     
     // MARK: - 🤖 红方电脑走棋与技能决策
     func evaluateAndTriggerAISkills() {
-        guard isVsAI && currentTurn == .red && winner == nil else { return }
+        guard currentTurn == .red && winner == nil && !isDraw else { return }
         let blueDen = Position(row: 8, col: 3)
-        
-        // 1. 🛡️ 守家绝技：当蓝方逼近兽穴 (距离 <= 2) 且门前防守空虚时，召回最强猛兽（不拉回已兵临蓝穴的功城猛将）
+        let redDen = Position(row: 0, col: 3)
+        let simState = currentSimState
+
+        // 若红方已可一步直取蓝方兽穴获胜，直接赢棋，绝不浪费任何技能
+        for (pos, piece) in board where piece.owner == .red {
+            let moves = Self.calculateValidMovesOnBoard(boardState: board, from: pos, state: simState)
+            if moves.contains(blueDen) { return }
+        }
+
+        // 1. ❄️ 优先检查即时绝杀威胁：若蓝方下一手可直入红方兽穴（尤其在(0,2)/(0,4)非(1,3)门前），优先冰封阻杀！
+        if redFreezeSkillCount > 0 && frozenPiecePos == nil {
+            let directDenMate = board.first { pos, piece in
+                piece.owner == .blue && Self.calculateValidMovesOnBoard(boardState: board, from: pos, state: simState).contains(redDen)
+            }
+            if directDenMate != nil {
+                activateFreezeSkill(for: .red)
+                return
+            }
+        }
+
+        // 2. 🛡️ 守家神技：当蓝方逼近红穴 (dist <= 2) 且有合适合格后防猛兽（不拉回已兵临蓝穴的功城猛将）
         if redShieldSkillCount > 0 {
             let blueThreatsNearDen = board.filter { pos, piece in
                 piece.owner == .blue && (abs(pos.row - 0) + abs(pos.col - 3) <= 2)
@@ -1686,12 +2751,12 @@ class JungleGameEngine: ObservableObject {
                let candidate = bestNonFinishingDefender,
                candidate.value.type.rawValue > gateRank,
                gateRank < 6 {
-                activateShieldRecallSkill(for: .red)
+                activateShieldRecallSkill(for: .red, preferredDefender: candidate.key)
                 return
             }
         }
         
-        // 2. ❄️ 控场冰封：当蓝方逼近红方兽穴，或者蓝方开启了狂暴，红方冰封蓝方最有威胁的核心
+        // 3. ❄️ 控场冰封：当蓝方逼近红方兽穴，或蓝方开启越级狂暴威胁主力时
         if redFreezeSkillCount > 0 && frozenPiecePos == nil {
             let playerNearRedDen = board.first { pos, piece in
                 piece.owner == .blue && (abs(pos.row - 0) + abs(pos.col - 3) <= 2)
@@ -1702,60 +2767,78 @@ class JungleGameEngine: ObservableObject {
             }
         }
         
-        // 3. ✨ 逆袭越级：当红方未冰封的弱兽 (鼠猫狗狼) 与蓝方同地形(陆/水)大兽 (狮虎象) 相邻，开启越级完成斩杀
+        // 4. ✨ 逆袭越级：红方未冰封棋子（不含已克制大象的老鼠，也不针对已踩陷阱棋子）开启后可盈利越级捕食高价值敌兽
         if redFrenzySkillCount > 0 && redFrenzyRemainingTurns == 0 {
-            for (redPos, redPiece) in board where redPiece.owner == .red && redPiece.type.rawValue <= 4 && redPos != frozenPiecePos {
-                let redInRiver = (Self.getTileType(at: redPos) == .river)
-                let neighbors = [Position(row: redPos.row - 1, col: redPos.col),
-                                 Position(row: redPos.row + 1, col: redPos.col),
-                                 Position(row: redPos.row, col: redPos.col - 1),
-                                 Position(row: redPos.row, col: redPos.col + 1)]
-                for nPos in neighbors {
-                    guard (0...8).contains(nPos.row) && (0...6).contains(nPos.col) else { continue }
-                    let sameMedium = ((Self.getTileType(at: nPos) == .river) == redInRiver)
-                    if sameMedium, let bluePiece = board[nPos], bluePiece.owner == .blue, bluePiece.type.rawValue >= 6 {
-                        activateFrenzySkill(for: .red)
-                        return
+            var frenzySimState = simState
+            frenzySimState.redFrenzyTurns = 2
+            for (redPos, redPiece) in board where redPiece.owner == .red && redPiece.type.rawValue >= 2 && redPiece.type.rawValue <= 7 && redPos != frozenPiecePos {
+                let legalTargets = Self.calculateValidMovesOnBoard(boardState: board, from: redPos, state: frenzySimState)
+                for nPos in legalTargets {
+                    guard let bluePiece = board[nPos], bluePiece.owner == .blue else { continue }
+                    // 本就能吃的不必浪费狂暴（除非狂暴本身无需：已检查等级差或陷阱）
+                    if case .trap(let tOwner) = Self.getTileType(at: nPos), tOwner == .red { continue }
+                    if redPiece.type.rawValue >= bluePiece.type.rawValue { continue }
+                    if bluePiece.type.pieceValue >= 580 || (abs(nPos.row - redDen.row) + abs(nPos.col - redDen.col) <= 3) {
+                        var afterBoard = board
+                        afterBoard.removeValue(forKey: redPos)
+                        afterBoard[nPos] = redPiece
+                        let danger = Self.calculateDangerousMoves(boardState: afterBoard, from: nPos, moves: [nPos], state: simState).contains(nPos)
+                        let netGain = bluePiece.type.pieceValue - (danger ? redPiece.type.pieceValue : 0)
+                        if netGain >= 150 || (abs(nPos.row - redDen.row) + abs(nPos.col - redDen.col) <= 2) {
+                            activateFrenzySkill(for: .red)
+                            return
+                        }
                     }
                 }
             }
         }
     }
 
-    private func commitAIChoice(rawCandidates: [RawMoveCandidate]) {
+    private func commitAIChoice(rawCandidates: [RawMoveCandidate], preserveSkillBanner: Bool = false) {
         guard let first = rawCandidates.first else {
             self.winner = .blue
+            self.winReason = .stalemate
+            self.winAdvantagePercent = 100
             playSound(type: .win)
             return
         }
         let chosen: RawMoveCandidate = {
             switch aiDifficulty {
             case .hard:
+                if moveCount < 6 && board.count >= 14 && abs(first.score) < 5000 {
+                    let topTie = rawCandidates.prefix(2).filter { $0.score >= first.score - 12 }
+                    return topTie.randomElement() ?? first
+                }
                 return first
             case .normal:
-                let topGroup = rawCandidates.filter { $0.score >= first.score - 300 }
+                let topGroup = rawCandidates.prefix(2).filter { $0.score >= first.score - 35 }
                 return topGroup.randomElement() ?? first
             case .easy:
-                let topGroup = rawCandidates.filter { $0.score >= first.score - 750 }
+                let topGroup = rawCandidates.filter { $0.score >= first.score - 180 }
                 return topGroup.randomElement() ?? first
             }
         }()
-        self.makeMove(from: chosen.from, to: chosen.to)
+        self.makeMove(from: chosen.from, to: chosen.to, preserveSkillBanner: preserveSkillBanner)
     }
     
     func triggerAIMove() {
-        guard winner == nil && currentTurn == .red else { return }
+        guard winner == nil && !isDraw && currentTurn == .red else { return }
+        let bannerBefore = skillBannerText
         evaluateAndTriggerAISkills()
+        let skillUsed = (skillBannerText != nil && skillBannerText != bannerBefore)
+        if winner != nil || isDraw || currentTurn != .red { return }
         let rawCandidates = Self.searchRawCandidates(
             boardState: board,
             playerSide: .red,
             state: currentSimState,
             history: history,
             doctrine: currentDoctrine,
-            difficulty: aiDifficulty
+            difficulty: aiDifficulty,
+            repetitionHashes: positionHashHistory,
+            isPlayerHint: false
         )
         self.isThinking = false
-        commitAIChoice(rawCandidates: rawCandidates)
+        commitAIChoice(rawCandidates: rawCandidates, preserveSkillBanner: skillUsed)
     }
     
     // MARK: - 辅助模拟函数 (单一真实规则来源，供棋盘交互与 Alpha-Beta 共用)
@@ -1838,12 +2921,21 @@ class JungleGameEngine: ObservableObject {
         if fromTile == .river && toTile != .river { return false }
         if fromTile != .river && toTile == .river { return false }
         
-        if attacker.owner == .blue && state.blueFrenzyTurns > 0 { return true }
-        if attacker.owner == .red && state.redFrenzyTurns > 0 { return true }
-        
+        // 敌方落入我方陷阱：兽力归零，任意己方邻格棋子均可捕获
         if case .trap(let trapOwner) = toTile, trapOwner == attacker.owner {
             return true
         }
+        
+        let attackerHasFrenzy = (attacker.owner == .blue && state.blueFrenzyTurns > 0) ||
+                                (attacker.owner == .red && state.redFrenzyTurns > 0)
+        
+        // 我方深陷敌方陷阱：普通攻击能力归零，不可向外直接捕食对方正常棋子（除非开启越级神技）
+        if case .trap(let trapOwner) = fromTile, trapOwner == defender.owner {
+            return attackerHasFrenzy
+        }
+        
+        if attackerHasFrenzy { return true }
+        
         if attacker.type == .rat && defender.type == .elephant {
             return true
         }
@@ -2003,8 +3095,13 @@ struct ContentView: View {
                 }
                 .padding(.vertical, 4)
                 
-                if let winner = engine.winner {
-                    VictoryOverlay(winner: winner) {
+                if engine.winner != nil || engine.isDraw {
+                    VictoryOverlay(
+                        winner: engine.winner,
+                        isDraw: engine.isDraw,
+                        isVsAI: engine.isVsAI,
+                        winReason: engine.winReason
+                    ) {
                         engine.resetGame()
                     }
                 }
@@ -2320,7 +3417,7 @@ struct ContentView: View {
     
     private var superpowerBar: some View {
         let activeOwner = engine.activeControlPlayer
-        let controlsLocked = engine.isThinking || engine.winner != nil || engine.currentTurn != activeOwner
+        let controlsLocked = engine.isThinking || engine.winner != nil || engine.isDraw || engine.currentTurn != activeOwner
         return HStack(spacing: 6) {
             Button(action: { engine.activateShieldRecallSkill(for: activeOwner) }) {
                 HStack(spacing: 3) {
@@ -2393,7 +3490,7 @@ struct ContentView: View {
                 .cornerRadius(12)
                 .shadow(color: .green.opacity(0.35), radius: 4, y: 2)
             }
-            .disabled(engine.winner != nil || engine.isThinking || (engine.isVsAI && engine.currentTurn != .blue))
+            .disabled(engine.winner != nil || engine.isDraw || engine.isThinking || (engine.isVsAI && engine.currentTurn != .blue))
             
             Button(action: { engine.undo() }) {
                 Label(lang.undoBtn, systemImage: "arrow.uturn.backward.circle.fill")
@@ -2401,11 +3498,11 @@ struct ContentView: View {
                     .padding(.horizontal, 8)
                     .padding(.vertical, 10)
                     .background(Color.white)
-                    .foregroundColor(engine.history.isEmpty || engine.winner != nil ? .secondary : .blue)
+                    .foregroundColor(engine.history.isEmpty || engine.winner != nil || engine.isDraw || engine.isThinking ? .secondary : .blue)
                     .cornerRadius(12)
                     .shadow(color: .black.opacity(0.06), radius: 2)
             }
-            .disabled(engine.history.isEmpty || engine.winner != nil)
+            .disabled(engine.history.isEmpty || engine.winner != nil || engine.isDraw || engine.isThinking)
             
             Button(action: { engine.resetGame() }) {
                 Label(lang.restartBtn, systemImage: "arrow.clockwise.circle.fill")
@@ -2452,10 +3549,11 @@ struct BoardView: View {
                             let pos = Position(row: r, col: c)
                             let tileType = engine.getTileType(at: pos)
                             
+                            let isRecommendedDest = engine.optimalAdvice?.to == pos && (engine.selectedPos == nil || engine.selectedPos == engine.optimalAdvice?.from)
                             let actionBadge: String? = {
                                 if let selected = engine.selectedPos {
                                     return engine.getActionBadge(for: pos, from: selected)
-                                } else if engine.optimalAdvice?.to == pos {
+                                } else if isRecommendedDest {
                                     return engine.optimalAdvice?.badgeText
                                 }
                                 return nil
@@ -2468,8 +3566,8 @@ struct BoardView: View {
                                      isValidTarget: engine.validMoves.contains(pos),
                                      isDangerous: engine.dangerousMoves.contains(pos),
                                      actionBadgeText: actionBadge,
-                                     isGlobalOptimalTarget: engine.optimalAdvice?.to == pos,
-                                     isEmergencyTarget: engine.optimalAdvice?.isEmergency == true && engine.optimalAdvice?.to == pos,
+                                     isGlobalOptimalTarget: isRecommendedDest,
+                                     isEmergencyTarget: engine.optimalAdvice?.isEmergency == true && isRecommendedDest,
                                      isSelected: engine.selectedPos == pos,
                                      isOpponentSource: isOpponentSource)
                                 .frame(width: cellSize, height: cellSize)
@@ -2582,7 +3680,17 @@ struct TileView: View {
                             .stroke(Color.red, lineWidth: 3)
                     )
             }
-            // 👑 2. 金色最优推荐或行动标牌
+            // 🔴 2. 红色危险格子（优先于普通吃子/跳河绿标，防止盲目送吃）
+            else if isValidTarget && isDangerous {
+                Text("⚠️")
+                    .font(.system(size: 10, weight: .black))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 3)
+                    .padding(.vertical, 2)
+                    .background(Color.red.opacity(0.85))
+                    .cornerRadius(4)
+            }
+            // 👑 3. 金色最优推荐或安全行动标牌
             else if (isValidTarget || isGlobalOptimalTarget), let badge = actionBadgeText {
                 Text(badge)
                     .font(.system(size: 7.5, weight: .black))
@@ -2598,16 +3706,6 @@ struct TileView: View {
                         RoundedRectangle(cornerRadius: 6)
                             .stroke((badge.contains("+") || badge.contains("🟣")) ? Color.pink : Color.green, lineWidth: 2)
                     )
-            }
-            // 🔴 3. 红色危险格子
-            else if isValidTarget && isDangerous {
-                Text("⚠️")
-                    .font(.system(size: 10, weight: .black))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 3)
-                    .padding(.vertical, 2)
-                    .background(Color.red.opacity(0.85))
-                    .cornerRadius(4)
             }
             // 🟢 4. 正常安全格子 (清爽绿圈)
             else if isValidTarget {
@@ -2787,24 +3885,60 @@ struct PieceBadgeView: View {
     }
 }
 
-// 胜利祝贺弹窗
+// 胜负与和棋弹窗
 struct VictoryOverlay: View {
     @ObservedObject private var lang = JungleLanguageManager.shared
-    let winner: Player
+    let winner: Player?
+    let isDraw: Bool
+    let isVsAI: Bool
+    let winReason: WinReason?
     let onRestart: () -> Void
     
     var body: some View {
+        let isPositive = !isDraw && winner != nil && (!isVsAI || winner == .blue)
+        let titleText: String = {
+            if isDraw || winner == nil { return lang.drawTitle }
+            if isVsAI {
+                return (winner == .blue) ? lang.victoryTitle : lang.defeatTitle
+            } else {
+                return "\(lang.playerName(winner!)) \(lang.victoryTitle)"
+            }
+        }()
+        let subtitleText: String = {
+            if isDraw || winner == nil { return lang.drawReasonRepetition }
+            switch winReason {
+            case .allCaptured: return "🐾 \(lang.winByCaptureDesc)"
+            case .stalemate: return "🚧 \(lang.winByStalemateDesc)"
+            case .denEntry, .none: return "🏰 \(lang.playerName(winner!)) \(lang.adviceWinBadge)"
+            }
+        }()
+        let accentColor: Color = {
+            if isDraw || winner == nil { return Color(red: 0.15, green: 0.45, blue: 0.72) }
+            return isPositive ? .green : .red
+        }()
+        
         ZStack {
             Color.black.opacity(0.5).ignoresSafeArea()
             
-            VStack(spacing: 16) {
-                Text(lang.victoryTitle)
-                    .font(.system(size: 23, weight: .black, design: .rounded))
-                    .foregroundColor(.orange)
+            VStack(spacing: 14) {
+                Text(isDraw ? "🤝" : (isPositive ? "🏆" : "💔"))
+                    .font(.system(size: 46))
                 
-                Text("👑 \(lang.playerName(winner))")
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundColor(winner.color)
+                Text(titleText)
+                    .font(.system(size: 22, weight: .black, design: .rounded))
+                    .foregroundColor(isDraw ? .blue : (isPositive ? .green : .red))
+                    .multilineTextAlignment(.center)
+                
+                if let w = winner, !isDraw {
+                    Text("👑 \(lang.playerName(w))")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(w.color)
+                }
+                
+                Text(subtitleText)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
                 
                 Button(action: onRestart) {
                     Text(lang.playAgainBtn)
@@ -2812,10 +3946,11 @@ struct VictoryOverlay: View {
                         .foregroundColor(.white)
                         .padding(.horizontal, 32)
                         .padding(.vertical, 12)
-                        .background(winner.color)
+                        .background(accentColor)
                         .cornerRadius(22)
                         .shadow(radius: 6)
                 }
+                .padding(.top, 4)
             }
             .padding(26)
             .background(Color.white)
@@ -2862,17 +3997,19 @@ struct RuleGuideView: View {
                         sectionTitle("⚡️ \(lang.ruleSpecialAbilitiesTitle)")
                         Text("• 🌊: \(lang.animalName(.rat)) - \(lang.animalEatRule(.rat))")
                         Text("• 🦁 / 🐯: \(lang.animalEatRule(.lion))")
-                        Text("• \(lang.shieldSkillText(1))")
-                        Text("• \(lang.frenzySkillText(1))")
-                        Text("• \(lang.freezeSkillText(1))")
+                        Text("• \(lang.ruleTrapDesc)")
+                        Text("• \(lang.ruleDrawDesc)")
+                        Text("• \(lang.ruleSkillShieldDesc)")
+                        Text("• \(lang.ruleSkillFrenzyDesc)")
+                        Text("• \(lang.ruleSkillFreezeDesc)")
                     }
                     Divider()
                     VStack(spacing: 4) {
                         Text(lang.appTitle)
                             .font(.system(size: 13, weight: .bold))
                             .foregroundColor(.primary)
-                        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.4"
-                        let buildNumber = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+                        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.9.0"
+                        let buildNumber = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "11"
                         Text("v\(appVersion) (Build \(buildNumber))")
                             .font(.system(size: 11, weight: .medium, design: .monospaced))
                             .foregroundColor(.secondary)
