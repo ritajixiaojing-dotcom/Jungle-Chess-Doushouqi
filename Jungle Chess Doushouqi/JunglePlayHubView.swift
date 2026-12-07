@@ -49,223 +49,13 @@ struct JunglePlayHubView: View {
         GeometryReader { geo in
             let isCompact = geo.size.height < 690
             TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
-                let t = timeline.date.timeIntervalSinceReferenceDate
-                let ambientPhase = (t * 0.8).truncatingRemainder(dividingBy: 2.0 * Double.pi)
-                let heroPulse = 0.5 + 0.5 * sin(t * 2.2)
-
-                ZStack {
-                    // 1. 全屏宏大灵动的丛林秘境背景画布
-                    JungleWorldBackdropCanvas(ambientPhase: ambientPhase, heroPulse: heroPulse)
-                        .ignoresSafeArea()
-
-                    // 2. 同屏无滚动前台 HUD（左上角现有等级 · 右上角语言/灯泡/音效/规则 · 中央百兽舞台 · 底部操作坞）
-                    VStack(spacing: 0) {
-                        // Top Bar
-                        HStack(alignment: .top, spacing: 6) {
-                            // 左上角：现有等级段位徽章（点击可开启 38 关视图）
-                            Button(action: { showLevelGrid = true }) {
-                                HStack(spacing: 8) {
-                                    Text("👑")
-                                        .font(.system(size: 16))
-                                        .frame(width: 32, height: 32)
-                                        .background(
-                                            LinearGradient(
-                                                colors: [accent, Color(red: 1.0, green: 0.84, blue: 0.31)],
-                                                startPoint: .topLeading,
-                                                endPoint: .bottomTrailing
-                                            )
-                                        )
-                                        .cornerRadius(9)
-
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        HStack(spacing: 4) {
-                                            Text("Lv.\(selectedLevel) / 38")
-                                                .font(.system(size: 11.5, weight: .black, design: .rounded))
-                                                .foregroundColor(Color(red: 1.0, green: 0.88, blue: 0.51))
-                                            Text("· \(lang.levelTitle(selectedLevel))")
-                                                .font(.system(size: 11, weight: .bold))
-                                                .foregroundColor(.white)
-                                                .lineLimit(1)
-                                                .minimumScaleFactor(0.7)
-                                        }
-
-                                        HStack(spacing: 5) {
-                                            ZStack(alignment: .leading) {
-                                                Capsule().fill(Color.white.opacity(0.2))
-                                                Capsule()
-                                                    .fill(Color(red: 1.0, green: 0.84, blue: 0.31))
-                                                    .frame(width: max(4, 48 * CGFloat(engine.clearedLevelCount) / 38.0))
-                                            }
-                                            .frame(width: 48, height: 4)
-
-                                            Text("\(engine.clearedLevelCount)/38")
-                                                .font(.system(size: 8.5, weight: .bold))
-                                                .foregroundColor(Color(red: 0.65, green: 0.84, blue: 0.65))
-                                                .lineLimit(1)
-                                        }
-                                    }
-                                }
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 6)
-                                .background(Color(red: 0.04, green: 0.15, blue: 0.11).opacity(0.84))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 15)
-                                        .stroke(accent.opacity(0.85), lineWidth: 1.2)
-                                )
-                                .cornerRadius(15)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(lang.levelSelectTitle)
-
-                            Spacer(minLength: 4)
-
-                            // 右上角：灯泡数 · 静音 · 语言选择 · 规则
-                            HStack(spacing: 5) {
-                                Text("💡 \(engine.freeHintBulbsRemaining)/8")
-                                    .font(.system(size: 10.5, weight: .black, design: .rounded))
-                                    .foregroundColor(engine.freeHintBulbsRemaining > 0 ? Color(red: 1.0, green: 0.88, blue: 0.51) : Color.gray)
-                                    .padding(.horizontal, 8)
-                                    .frame(height: 32)
-                                    .background(Color(red: 0.11, green: 0.14, blue: 0.09).opacity(0.84))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 13)
-                                            .stroke(engine.freeHintBulbsRemaining > 0 ? Color(red: 1.0, green: 0.79, blue: 0.16).opacity(0.8) : Color.gray.opacity(0.45), lineWidth: 1)
-                                    )
-                                    .cornerRadius(13)
-
-                                Button(action: { engine.toggleSoundMute() }) {
-                                    Image(systemName: engine.isSoundMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundColor(engine.isSoundMuted ? .gray : Color(red: 0.65, green: 0.84, blue: 0.65))
-                                        .frame(width: 32, height: 32)
-                                        .background(Color(red: 0.04, green: 0.15, blue: 0.11).opacity(0.84))
-                                        .overlay(Circle().stroke(Color.white.opacity(0.22), lineWidth: 1))
-                                        .clipShape(Circle())
-                                }
-
-                                Menu {
-                                    Button(action: { lang.setFollowSystem() }) {
-                                        Label(lang.systemDefaultText, systemImage: lang.isFollowingSystem ? "checkmark" : "globe")
-                                    }
-                                    Divider()
-                                    ForEach(JungleLanguage.allCases) { item in
-                                        Button(action: { lang.setLanguage(item) }) {
-                                            if !lang.isFollowingSystem && lang.currentLanguage == item {
-                                                Label(item.displayName, systemImage: "checkmark")
-                                            } else {
-                                                Text(item.displayName)
-                                            }
-                                        }
-                                    }
-                                } label: {
-                                    HStack(spacing: 3) {
-                                        Text(lang.currentLanguage.flag).font(.system(size: 13))
-                                        Image(systemName: "globe").font(.system(size: 11))
-                                        Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
-                                            .foregroundColor(Color(red: 1.0, green: 0.88, blue: 0.51))
-                                    }
-                                    .foregroundColor(.white)
-                                    .padding(.horizontal, 8)
-                                    .frame(height: 32)
-                                    .background(Color(red: 0.04, green: 0.15, blue: 0.11).opacity(0.84))
-                                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.28), lineWidth: 1))
-                                    .cornerRadius(16)
-                                }
-
-                                Button(action: onShowRules) {
-                                    Image(systemName: "questionmark")
-                                        .font(.system(size: 12, weight: .bold))
-                                        .foregroundColor(.white)
-                                        .frame(width: 32, height: 32)
-                                        .background(Color(red: 0.29, green: 0.08, blue: 0.55).opacity(0.85))
-                                        .overlay(Circle().stroke(Color.purple.opacity(0.6), lineWidth: 1))
-                                        .clipShape(Circle())
-                                }
-                            }
-                        }
-
-                        Spacer(minLength: 6)
-
-                        // Center Hero Title & Living Animals Stage
-                        VStack(spacing: isCompact ? 5 : 10) {
-                            Text(lang.playHubSubtitle)
-                                .font(.system(size: isCompact ? 9.5 : 11, weight: .bold))
-                                .foregroundColor(Color(red: 1.0, green: 0.93, blue: 0.70))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.75)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 4)
-                                .background(Color(red: 0.03, green: 0.10, blue: 0.07).opacity(0.65))
-                                .overlay(
-                                    Capsule().stroke(Color(red: 1.0, green: 0.84, blue: 0.31).opacity(0.45), lineWidth: 1)
-                                )
-                                .clipShape(Capsule())
-
-                            Text(lang.appTitle)
-                                .font(.system(size: isCompact ? 23 : 27, weight: .black, design: .rounded))
-                                .foregroundColor(.white)
-                                .shadow(color: Color.black.opacity(0.75), radius: 8, y: 4)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.72)
-
-                            JungleLivingAnimalsStageView(
-                                ambientPhase: ambientPhase,
-                                heroPulse: heroPulse,
-                                compact: isCompact,
-                                selectedLevel: selectedLevel,
-                                playPrompt: "\(lang.playNowBtn) · Lv.\(selectedLevel)",
-                                battleAccessibilityLabel: lang.battleModeTitle,
-                                onLionClick: { engine.enterBattleMode(level: selectedLevel, vsAI: true) }
-                            )
-                            .frame(height: isCompact ? 185 : 245)
-                        }
-
-                        Spacer(minLength: 8)
-
-                        // Bottom Centered Action: 仅保留正下方「学习模式」按钮（首页同色系墨绿色）
-                        Button(action: { engine.enterLearningMode() }) {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 18)
-                                    .fill(Color(red: 0.03, green: 0.11, blue: 0.08))
-                                    .offset(y: 4)
-                                VStack(spacing: 3) {
-                                    Text(lang.learningModeTitle)
-                                        .font(.system(size: isCompact ? 15 : 16.5, weight: .black, design: .rounded))
-                                        .foregroundColor(Color(red: 0.91, green: 0.96, blue: 0.91))
-                                        .lineLimit(1)
-                                    Text(lang.learningModeDesc)
-                                        .font(.system(size: 9.5, weight: .medium))
-                                        .foregroundColor(Color(red: 0.65, green: 0.84, blue: 0.65))
-                                        .lineLimit(1)
-                                        .minimumScaleFactor(0.75)
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, isCompact ? 11 : 13)
-                                .background(
-                                    LinearGradient(
-                                        colors: [
-                                            Color(red: 0.10, green: 0.32, blue: 0.23),
-                                            Color(red: 0.05, green: 0.22, blue: 0.17)
-                                        ],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 17)
-                                        .stroke(Color.green.opacity(0.55), lineWidth: 1.2)
-                                )
-                                .cornerRadius(17)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .frame(maxWidth: min(geo.size.width * 0.78, 320))
-                        .padding(.bottom, isCompact ? 4 : 8)
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                }
+                hubCanvasLayer(
+                    timelineDate: timeline.date,
+                    size: geo.size,
+                    isCompact: isCompact,
+                    selectedLevel: selectedLevel,
+                    accent: accent
+                )
             }
         }
         .sheet(isPresented: $showLevelGrid) {
@@ -274,6 +64,246 @@ struct JunglePlayHubView: View {
                 engine.enterBattleMode(level: lv, vsAI: true)
             }
         }
+    }
+
+    @ViewBuilder
+    private func hubCanvasLayer(
+        timelineDate: Date,
+        size: CGSize,
+        isCompact: Bool,
+        selectedLevel: Int,
+        accent: Color
+    ) -> some View {
+        let t = timelineDate.timeIntervalSinceReferenceDate
+        let ambientPhase = (t * 0.8).truncatingRemainder(dividingBy: 2.0 * Double.pi)
+        let heroPulse = 0.5 + 0.5 * sin(t * 2.2)
+        let bottomMargin = max(CGFloat(isCompact ? 22 : 34), size.height * 0.105)
+        let stageWidth = max(CGFloat(240), size.width - 12)
+        let stageHeight = min(size.height * 0.66, max(CGFloat(isCompact ? 310 : 410), size.width * 1.10))
+
+        ZStack {
+            JungleWorldBackdropCanvas(ambientPhase: ambientPhase, heroPulse: heroPulse)
+                .ignoresSafeArea()
+
+            // 中央动物舞台：占屏幕约 2/3 并居中屏幕
+            VStack(spacing: isCompact ? 4 : 8) {
+                VStack(spacing: isCompact ? 3 : 5) {
+                    Text(lang.playHubSubtitle)
+                        .font(.system(size: isCompact ? 9.5 : 11, weight: .bold))
+                        .foregroundColor(Color(red: 1.0, green: 0.93, blue: 0.70))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 4)
+                        .background(Color(red: 0.03, green: 0.10, blue: 0.07).opacity(0.65))
+                        .overlay(
+                            Capsule().stroke(Color(red: 1.0, green: 0.84, blue: 0.31).opacity(0.45), lineWidth: 1)
+                        )
+                        .clipShape(Capsule())
+
+                    Text(lang.appTitle)
+                        .font(.system(size: isCompact ? 22 : 26, weight: .black, design: .rounded))
+                        .foregroundColor(.white)
+                        .shadow(color: Color.black.opacity(0.75), radius: 8, y: 4)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.72)
+                }
+
+                JungleLivingAnimalsStageView(
+                    ambientPhase: ambientPhase,
+                    heroPulse: heroPulse,
+                    stageWidth: stageWidth,
+                    stageHeight: stageHeight * 0.85,
+                    selectedLevel: selectedLevel,
+                    playPrompt: "\(lang.playNowBtn) · Lv.\(selectedLevel)",
+                    battleAccessibilityLabel: lang.battleModeTitle,
+                    onLionClick: { engine.enterBattleMode(level: selectedLevel, vsAI: true) }
+                )
+                .frame(width: stageWidth, height: stageHeight * 0.85)
+            }
+            .frame(width: size.width, height: max(stageHeight, size.height * 0.66))
+            .position(x: size.width / 2, y: size.height * 0.445)
+
+            // 顶栏与底部学习模式按钮
+            VStack(spacing: 0) {
+                topBarView(selectedLevel: selectedLevel, accent: accent)
+                Spacer()
+                learningModeButtonView(width: size.width, isCompact: isCompact, bottomMargin: bottomMargin)
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 8)
+        }
+    }
+
+    @ViewBuilder
+    private func topBarView(selectedLevel: Int, accent: Color) -> some View {
+        HStack(alignment: .top, spacing: 6) {
+            Button(action: { showLevelGrid = true }) {
+                HStack(spacing: 7) {
+                    Text("👑")
+                        .font(.system(size: 15))
+                        .frame(width: 30, height: 30)
+                        .background(
+                            LinearGradient(
+                                colors: [accent, Color(red: 1.0, green: 0.84, blue: 0.31)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .cornerRadius(9)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 3) {
+                            Text("Lv.\(selectedLevel)/38")
+                                .font(.system(size: 11, weight: .black, design: .rounded))
+                                .foregroundColor(Color(red: 1.0, green: 0.88, blue: 0.51))
+                                .fixedSize()
+                            Text("· \(lang.levelTitle(selectedLevel))")
+                                .font(.system(size: 10.5, weight: .bold))
+                                .foregroundColor(.white)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.65)
+                        }
+
+                        HStack(spacing: 4) {
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Color.white.opacity(0.2))
+                                Capsule()
+                                    .fill(Color(red: 1.0, green: 0.84, blue: 0.31))
+                                    .frame(width: max(CGFloat(4), 44 * CGFloat(engine.clearedLevelCount) / 38.0))
+                            }
+                            .frame(width: 44, height: 4)
+
+                            Text("\(engine.clearedLevelCount)/38")
+                                .font(.system(size: 8.5, weight: .bold))
+                                .foregroundColor(Color(red: 0.65, green: 0.84, blue: 0.65))
+                                .lineLimit(1)
+                                .fixedSize()
+                        }
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(Color(red: 0.04, green: 0.15, blue: 0.11).opacity(0.84))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 15)
+                        .stroke(accent.opacity(0.85), lineWidth: 1.2)
+                )
+                .cornerRadius(15)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(lang.levelSelectTitle)
+
+            Spacer(minLength: 4)
+
+            HStack(spacing: 4) {
+                Text("💡 \(engine.freeHintBulbsRemaining)/8")
+                    .font(.system(size: 10.5, weight: .black, design: .rounded))
+                    .foregroundColor(engine.freeHintBulbsRemaining > 0 ? Color(red: 1.0, green: 0.88, blue: 0.51) : Color.gray)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 7)
+                    .frame(height: 30)
+                    .background(Color(red: 0.11, green: 0.14, blue: 0.09).opacity(0.84))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 13)
+                            .stroke(engine.freeHintBulbsRemaining > 0 ? Color(red: 1.0, green: 0.79, blue: 0.16).opacity(0.8) : Color.gray.opacity(0.45), lineWidth: 1)
+                    )
+                    .cornerRadius(13)
+
+                Button(action: { engine.toggleSoundMute() }) {
+                    Image(systemName: engine.isSoundMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundColor(engine.isSoundMuted ? .gray : Color(red: 0.65, green: 0.84, blue: 0.65))
+                        .frame(width: 30, height: 30)
+                        .background(Color(red: 0.04, green: 0.15, blue: 0.11).opacity(0.84))
+                        .overlay(Circle().stroke(Color.white.opacity(0.22), lineWidth: 1))
+                        .clipShape(Circle())
+                }
+
+                Menu {
+                    Button(action: { lang.setFollowSystem() }) {
+                        Label(lang.systemDefaultText, systemImage: lang.isFollowingSystem ? "checkmark" : "globe")
+                    }
+                    Divider()
+                    ForEach(JungleLanguage.allCases) { item in
+                        Button(action: { lang.setLanguage(item) }) {
+                            if !lang.isFollowingSystem && lang.currentLanguage == item {
+                                Label(item.displayName, systemImage: "checkmark")
+                            } else {
+                                Text(item.displayName)
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Text(lang.currentLanguage.flag)
+                            .font(.system(size: 13))
+                            .fixedSize()
+                        Image(systemName: "globe").font(.system(size: 11))
+                        Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
+                            .foregroundColor(Color(red: 1.0, green: 0.88, blue: 0.51))
+                    }
+                    .fixedSize()
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 7)
+                    .frame(height: 30)
+                    .background(Color(red: 0.04, green: 0.15, blue: 0.11).opacity(0.84))
+                    .overlay(RoundedRectangle(cornerRadius: 15).stroke(Color.white.opacity(0.28), lineWidth: 1))
+                    .cornerRadius(15)
+                }
+
+                Button(action: onShowRules) {
+                    Image(systemName: "questionmark")
+                        .font(.system(size: 11.5, weight: .bold))
+                        .foregroundColor(.white)
+                        .frame(width: 30, height: 30)
+                        .background(Color(red: 0.29, green: 0.08, blue: 0.55).opacity(0.85))
+                        .overlay(Circle().stroke(Color.purple.opacity(0.6), lineWidth: 1))
+                        .clipShape(Circle())
+                }
+            }
+            .fixedSize()
+        }
+    }
+
+    @ViewBuilder
+    private func learningModeButtonView(width: CGFloat, isCompact: Bool, bottomMargin: CGFloat) -> some View {
+        Button(action: { engine.enterLearningMode() }) {
+            VStack(spacing: 3) {
+                Text(lang.learningModeTitle)
+                    .font(.system(size: isCompact ? 15 : 16.5, weight: .black, design: .rounded))
+                    .foregroundColor(Color(red: 0.91, green: 0.96, blue: 0.91))
+                    .lineLimit(1)
+                Text(lang.learningModeDesc)
+                    .font(.system(size: 9.5, weight: .medium))
+                    .foregroundColor(Color(red: 0.65, green: 0.84, blue: 0.65))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 16)
+            .padding(.vertical, isCompact ? 11 : 13)
+            .background(
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.10, green: 0.32, blue: 0.23),
+                        Color(red: 0.05, green: 0.22, blue: 0.17)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 17)
+                    .stroke(Color.green.opacity(0.55), lineWidth: 1.2)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 17))
+            .shadow(color: Color(red: 0.02, green: 0.08, blue: 0.05).opacity(0.65), radius: 8, y: 4)
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: min(width * 0.78, 320))
+        .padding(.bottom, bottomMargin)
     }
 }
 
@@ -427,14 +457,32 @@ private struct JungleWorldBackdropCanvas: View {
 private struct JungleLivingAnimalsStageView: View {
     let ambientPhase: Double
     let heroPulse: Double
-    let compact: Bool
+    let stageWidth: CGFloat
+    let stageHeight: CGFloat
     let selectedLevel: Int
     let playPrompt: String
     let battleAccessibilityLabel: String
     let onLionClick: () -> Void
 
     var body: some View {
+        let unit = min(stageWidth * 0.96, stageHeight * 0.96)
+        let ringSize = unit * 0.64
+        let lionSize = unit * 0.28
+        let titanSize = unit * 0.205
+        let hunterSize = unit * 0.145
+        let guardSize = unit * 0.13
+        let ratSize = unit * 0.14
+
         ZStack {
+            // Outer Sacred Jungle Aura Ring (fills ~2/3 of the screen stage)
+            Circle()
+                .stroke(
+                    Color(red: 1.0, green: 0.84, blue: 0.31).opacity(0.18 + heroPulse * 0.12),
+                    style: StrokeStyle(lineWidth: 1.5, dash: [6, 6])
+                )
+                .frame(width: unit * 0.92, height: unit * 0.92)
+                .rotationEffect(.radians(ambientPhase * 0.15))
+
             // Illuminated Ancient Pedestal Ring
             Circle()
                 .fill(
@@ -446,7 +494,7 @@ private struct JungleLivingAnimalsStageView: View {
                         ],
                         center: .center,
                         startRadius: 8,
-                        endRadius: compact ? 80 : 100
+                        endRadius: ringSize * 0.56
                     )
                 )
                 .overlay(
@@ -461,46 +509,46 @@ private struct JungleLivingAnimalsStageView: View {
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             ),
-                            lineWidth: 2
+                            lineWidth: 2.2
                         )
                 )
-                .frame(width: compact ? 148 : 186, height: compact ? 148 : 186)
+                .frame(width: ringSize, height: ringSize)
 
             // Supporting Jungle Cast
-            animalToken("🐆", size: compact ? 38 : 44, ring: .orange, bob: sin(ambientPhase + 0.6) * 5)
-                .offset(x: compact ? -104 : -118, y: compact ? -48 : -64)
-            animalToken("🐺", size: compact ? 38 : 44, ring: Color(red: 0.56, green: 0.79, blue: 0.98), bob: sin(ambientPhase + 1.8) * 5)
-                .offset(x: compact ? 104 : 118, y: compact ? -48 : -64)
-            animalToken("🐱", size: compact ? 32 : 38, ring: Color(red: 0.65, green: 0.84, blue: 0.65), bob: cos(ambientPhase + 2.5) * 4)
-                .offset(x: compact ? -118 : -132, y: compact ? 42 : 54)
-            animalToken("🐶", size: compact ? 32 : 38, ring: Color(red: 1.0, green: 0.80, blue: 0.50), bob: cos(ambientPhase + 4.0) * 4)
-                .offset(x: compact ? 118 : 132, y: compact ? 42 : 54)
+            animalToken("🐆", size: hunterSize, ring: .orange, bob: sin(ambientPhase + 0.6) * 6.5)
+                .offset(x: -unit * 0.33, y: -unit * 0.26)
+            animalToken("🐺", size: hunterSize, ring: Color(red: 0.56, green: 0.79, blue: 0.98), bob: sin(ambientPhase + 1.8) * 6.5)
+                .offset(x: unit * 0.33, y: -unit * 0.26)
+            animalToken("🐱", size: guardSize, ring: Color(red: 0.65, green: 0.84, blue: 0.65), bob: cos(ambientPhase + 2.5) * 5.5)
+                .offset(x: -unit * 0.36, y: unit * 0.22)
+            animalToken("🐶", size: guardSize, ring: Color(red: 1.0, green: 0.80, blue: 0.50), bob: cos(ambientPhase + 4.0) * 5.5)
+                .offset(x: unit * 0.36, y: unit * 0.22)
 
             // Core Guardians & River Raider
-            animalToken("🐘", size: compact ? 52 : 62, ring: .blue, bob: sin(ambientPhase + 1.1) * 6)
-                .offset(x: compact ? -74 : -86, y: 4)
-            animalToken("🐯", size: compact ? 52 : 62, ring: .red, bob: sin(ambientPhase + 3.2) * 6)
-                .offset(x: compact ? 74 : 86, y: 4)
+            animalToken("🐘", size: titanSize, ring: .blue, bob: sin(ambientPhase + 1.1) * 7.5)
+                .offset(x: -unit * 0.28, y: unit * 0.01)
+            animalToken("🐯", size: titanSize, ring: .red, bob: sin(ambientPhase + 3.2) * 7.5)
+                .offset(x: unit * 0.28, y: unit * 0.01)
             Button(action: onLionClick) {
-                VStack(spacing: 3) {
-                    animalToken("🦁", size: compact ? 74 : 88, ring: Color(red: 1.0, green: 0.84, blue: 0.31), bob: sin(ambientPhase) * 7, showCrown: true)
+                VStack(spacing: 4) {
+                    animalToken("🦁", size: lionSize, ring: Color(red: 1.0, green: 0.84, blue: 0.31), bob: sin(ambientPhase) * 8.5, showCrown: true)
                     Text("⚔️ \(playPrompt)")
-                        .font(.system(size: 10, weight: .black))
+                        .font(.system(size: max(CGFloat(10), unit * 0.032), weight: .black))
                         .foregroundColor(Color(red: 0.17, green: 0.11, blue: 0.02))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
                         .background(Color(red: 1.0, green: 0.79, blue: 0.16))
-                        .cornerRadius(10)
-                        .shadow(color: .black.opacity(0.3), radius: 3, y: 1)
+                        .cornerRadius(11)
+                        .shadow(color: .black.opacity(0.32), radius: 4, y: 2)
                 }
             }
             .buttonStyle(.plain)
             .accessibilityLabel(battleAccessibilityLabel)
-            .offset(y: compact ? -4 : -6)
-            animalToken("🐭", size: compact ? 34 : 40, ring: .cyan, bob: cos(ambientPhase * 1.4) * 5)
-                .offset(y: compact ? 56 : 74)
+            .offset(y: -unit * 0.02)
+            animalToken("🐭", size: ratSize, ring: .cyan, bob: cos(ambientPhase * 1.4) * 6.0)
+                .offset(y: unit * 0.295)
         }
-        .frame(maxWidth: .infinity)
+        .frame(width: stageWidth, height: stageHeight)
     }
 
     private func animalToken(_ emoji: String, size: CGFloat, ring: Color, bob: Double, showCrown: Bool = false) -> some View {
