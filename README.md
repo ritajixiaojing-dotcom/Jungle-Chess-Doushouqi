@@ -2,8 +2,8 @@
 
 [![iOS Platform](https://img.shields.io/badge/Platform-iOS%2016%2B%20%7C%20iPadOS%20%7C%20macOS-blue?logo=apple)](https://apps.apple.com)
 [![Android Platform](https://img.shields.io/badge/Platform-Android%208.0%2B%20(API%2026--36)-green?logo=android)](https://play.google.com)
-[![iOS Status](https://img.shields.io/badge/App%20Store-v2.0.1%20Updating-blue?logo=apple)]()
-[![Android Status](https://img.shields.io/badge/Google%20Play-Closed%20Testing%20(v2.0.1)-orange?logo=google-play)]()
+[![iOS Status](https://img.shields.io/badge/App%20Store-v2.0.1%20Waiting%20for%20Review-success?logo=apple)]()
+[![Android Status](https://img.shields.io/badge/Google%20Play-Closed%20Testing%20(v2.0.1%20In%20Review)-orange?logo=google-play)]()
 [![License](https://img.shields.io/badge/License-MIT-purple.svg)](LICENSE)
 
 > 一款基于 **双原生架构 (iOS SwiftUI + Android Jetpack Compose)** 深度打造的现代化经典单机益智斗兽棋游戏。内置统一的 **7-Ply / 9-Ply 迭代深化 + PVS + 静态延伸博弈 AI 引擎**、灵动动物世界主界面 (`Play Hub`)、**38 段位阶梯闯关 (Lv.1–Lv.38)**、实时异步深度战术推演、三大神兽战略绝技（神兽天降、妙手越级、寒冰禁锢）、三次重复和棋机制、全局音效开关及 7 国语言无缝体验。
@@ -14,8 +14,8 @@
 
 | 平台 | 技术栈 | 当前版本 | 状态 / 渠道 | 说明 |
 | :--- | :--- | :--- | :--- | :--- |
-| 🍏 **iOS / iPadOS / macOS** | SwiftUI / Swift 6 | **v2.0.1 (Build 14)** | ⏫ **准备提交审核 (`2.0.0` 已过审)** | 移除繁体中文（保留 7 国语言并将繁体系统回退简体），优化 Play Hub 动物主舞台比例与学习按钮位置 |
-| 🤖 **Android** | Jetpack Compose / Kotlin | **v2.0.1 (Build 16)** | 🧪 **Google Play Alpha 准备发布 (`2.0.0` 已测试发布)** | 移除繁体中文（保留 7 国语言），全新 Play Hub、草地游鱼池塘、河流蓝战术横幅与双引擎同步升级 |
+| 🍏 **iOS / iPadOS / macOS** | SwiftUI / Swift 6 | **v2.0.1 (Build 14)** | ⏳ **App Store 审核中 (Waiting for Review)** | 移除繁体中文（保留 7 国语言并将繁体系统回退简体），优化 Play Hub 动物主舞台比例与学习按钮位置 |
+| 🤖 **Android** | Jetpack Compose / Kotlin | **v2.0.1 (Build 16)** | 🧪 **Google Play Alpha 审核中 (In Review)** | 移除繁体中文（保留 7 国语言），全新 Play Hub、草地游鱼池塘、河流蓝战术横幅与双引擎同步升级 |
 
 ### 🤖 Android 封闭测试 (Google Play Closed Testing) 参与方式
 Android 版本支持通过 Google Play 封闭测试（Closed Testing - Alpha Track）及商店通道分发，采用 Google Groups 自动化分发机制：
