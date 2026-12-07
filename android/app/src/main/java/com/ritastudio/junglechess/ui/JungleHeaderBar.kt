@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
@@ -14,6 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,21 +41,43 @@ fun JungleHeaderBar(
             .padding(horizontal = 14.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // Top Row: Title, Language, Mode
+        // Top Row: Back to Hub, Title, Mute, Language, Mode
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = lang.appTitle,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Black,
-                color = Color(0xFF2E7D32),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.weight(1f)
-            )
+            ) {
+                Surface(
+                    onClick = { engine.returnToPlayHub() },
+                    shape = RoundedCornerShape(15.dp),
+                    color = Color.White,
+                    shadowElevation = 2.dp,
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = lang.backToPlayHubLabel,
+                            tint = Color(0xFF2E7D32),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+
+                Text(
+                    text = if (engine.isBattleMode && engine.isVsAI) "Lv.${engine.currentBattleLevel} ${lang.levelTitle(engine.currentBattleLevel)}" else lang.appTitle,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color(0xFFE8F5E9),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
 
             Row(
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -112,7 +137,9 @@ fun JungleHeaderBar(
                             },
                             onClick = {
                                 lang.setFollowSystem()
-                                engine.computePlayerOptimalMove()
+                                if (!engine.isBattleMode || engine.battleHintUnlockedThisTurn) {
+                                    engine.computePlayerOptimalMove()
+                                }
                                 showLanguageMenu = false
                             }
                         )
@@ -130,7 +157,9 @@ fun JungleHeaderBar(
                                 },
                                 onClick = {
                                     lang.setLanguage(item)
-                                    engine.computePlayerOptimalMove()
+                                    if (!engine.isBattleMode || engine.battleHintUnlockedThisTurn) {
+                                        engine.computePlayerOptimalMove()
+                                    }
                                     showLanguageMenu = false
                                 }
                             )
@@ -183,7 +212,7 @@ fun JungleHeaderBar(
                 val activeDot = if (engine.currentTurn == PlayerColor.BLUE) "🔵" else "🔴"
                 "$activeDot ${lang.playerName(engine.currentTurn)} · 🔵$bluePct% / 🔴$redPct% · ${lang.moveCountLabel(engine.moveCount)}"
             }
-            val statusColor = if (engine.isVsAI || engine.currentTurn == PlayerColor.BLUE) BluePlayerColor else RedPlayerColor
+            val statusColor = if (engine.isVsAI || engine.currentTurn == PlayerColor.BLUE) Color(0xFF64B5F6) else Color(0xFFFF7979)
 
             Text(
                 text = statusSummary,
@@ -200,7 +229,7 @@ fun JungleHeaderBar(
                     text = "🤖 ${lang.deducingBestMove}",
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = RedPlayerColor,
+                    color = Color(0xFFFF7979),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -209,7 +238,7 @@ fun JungleHeaderBar(
                     text = "🔴 ${lang.aiSkillsTitle}: 🛡️${engine.redShieldSkillCount} ✨${engine.redFrenzySkillCount} ❄️${engine.redFreezeSkillCount}",
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = RedPlayerColor,
+                    color = Color(0xFFFF7979),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -223,42 +252,89 @@ fun JungleHeaderBar(
                     text = "$passiveDot ${lang.playerName(passivePlayer)}: 🛡️$pShield ✨$pFrenzy ❄️$pFreeze",
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (passivePlayer == PlayerColor.RED) RedPlayerColor else BluePlayerColor,
+                    color = if (passivePlayer == PlayerColor.RED) Color(0xFFFF7979) else Color(0xFF64B5F6),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
 
-        // Difficulty Selector Bar (Fixed height 30dp)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(30.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            AIDifficulty.entries.forEach { diff ->
-                val isSelected = engine.aiDifficulty == diff
+        // Difficulty Selector Bar (Learning Mode) OR Ranked Battle Status Bar (Battle Mode) - Fixed height 30dp
+        if (engine.isBattleMode) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(30.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
+                        .fillMaxHeight()
                         .clip(RoundedCornerShape(10.dp))
-                        .background(if (isSelected) Color(0xFF2E7D32) else Color.White)
-                        .clickable {
-                            engine.aiDifficulty = diff
-                            engine.resetGame()
-                        }
-                        .padding(vertical = 5.dp),
+                        .background(Color(0xFF1B5E20)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = lang.difficultyName(diff),
+                        text = if (engine.isVsAI) "⚔️ ${lang.battleAiLabel(engine.currentBattleLevel)}" else "⚔️ ${lang.battlePvpLabel}",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (isSelected) Color.White else Color.DarkGray,
+                        color = Color.White,
                         maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 6.dp)
                     )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (engine.freeHintBulbsRemaining > 0) Color(0xFFFFF8E1) else Color(0xFFEEEEEE))
+                        .padding(horizontal = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "💡 ${engine.freeHintBulbsRemaining}/8",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Black,
+                        color = if (engine.freeHintBulbsRemaining > 0) Color(0xFFE65100) else Color.Gray,
+                        maxLines = 1
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(30.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                AIDifficulty.entries.forEach { diff ->
+                    val isSelected = engine.aiDifficulty == diff
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isSelected) Color(0xFF2E7D32) else Color.White)
+                            .semantics { selected = isSelected }
+                            .clickable {
+                                engine.aiDifficulty = diff
+                                engine.resetGame()
+                            }
+                            .padding(vertical = 5.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = lang.difficultyName(diff),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isSelected) Color.White else Color.DarkGray,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }

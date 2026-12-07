@@ -1,5 +1,6 @@
 package com.ritastudio.junglechess.engine
 
+import android.content.Context
 import androidx.compose.runtime.*
 import com.ritastudio.junglechess.localization.JungleLanguageManager
 import com.ritastudio.junglechess.model.*
@@ -77,7 +78,7 @@ class JungleGameEngine(
 
     var inspectPiece by mutableStateOf<Piece?>(null)
     var isVsAI by mutableStateOf(true)
-    var aiDifficulty by mutableStateOf(AIDifficulty.HARD)
+    var aiDifficulty by mutableStateOf(AIDifficulty.EASY)
     var isThinking by mutableStateOf(false)
     var isSoundMuted by mutableStateOf(JungleSoundManager.getOrNull()?.isMuted ?: false)
     val history = mutableStateListOf<MoveRecord>()
@@ -88,10 +89,167 @@ class JungleGameEngine(
     private val positionHashHistory = mutableListOf<Long>()
     private var nonProgressPlies = 0
 
+    // ── v2.0 Play Hub · 38 关 · 对战模式 / 学习模式分流状态 ─────────────────
+    private var progressStore = JungleProgressStore(context = null)
+    private var contextAttached = false
+
+    var activeScreen by mutableStateOf(GameScreen.PLAY_HUB)
+    var playMode by mutableStateOf(GamePlayMode.LEARNING)
+    var currentBattleLevel by mutableStateOf(progressStore.selectedLevel)
+    var maxUnlockedLevel by mutableStateOf(progressStore.maxUnlockedLevel)
+    var clearedLevelCount by mutableStateOf(progressStore.clearedLevelCount)
+    var freeHintBulbsRemaining by mutableStateOf(progressStore.freeHintBulbs)
+    var battleWins by mutableStateOf(progressStore.battleWins)
+    var battleHintUnlockedThisTurn by mutableStateOf(false)
+    var battleHintBlockedNotice by mutableStateOf(false)
+    var battleLevelUpMessage by mutableStateOf<String?>(null)
+
+    val isBattleMode: Boolean
+        get() = playMode == GamePlayMode.BATTLE
+
+    val currentLevelConfig: LevelSearchConfig?
+        get() = if (isBattleMode && isVsAI) JungleLevelSystem.configFor(currentBattleLevel) else null
+
+    fun attachContext(context: Context) {
+        if (contextAttached) return
+        contextAttached = true
+        progressStore = JungleProgressStore(context)
+        maxUnlockedLevel = progressStore.maxUnlockedLevel
+        currentBattleLevel = progressStore.selectedLevel
+        clearedLevelCount = progressStore.clearedLevelCount
+        freeHintBulbsRemaining = progressStore.freeHintBulbs
+        battleWins = progressStore.battleWins
+    }
+
+    fun selectBattleLevel(level: Int) {
+        val allowed = level.coerceIn(JungleLevelSystem.MIN_LEVEL, maxUnlockedLevel)
+        currentBattleLevel = allowed
+        progressStore.selectedLevel = allowed
+    }
+
+    fun enterBattleMode(level: Int = currentBattleLevel, vsAI: Boolean = true) {
+        val allowed = level.coerceIn(JungleLevelSystem.MIN_LEVEL, maxUnlockedLevel)
+        currentBattleLevel = allowed
+        progressStore.selectedLevel = allowed
+        playMode = GamePlayMode.BATTLE
+        isVsAI = vsAI
+        aiDifficulty = AIDifficulty.HARD
+        activeScreen = GameScreen.BATTLE
+        resetGame()
+    }
+
+    fun enterLearningMode() {
+        playMode = GamePlayMode.LEARNING
+        isVsAI = true
+        aiDifficulty = AIDifficulty.EASY
+        activeScreen = GameScreen.LEARNING
+        resetGame()
+    }
+
+    fun returnToPlayHub() {
+        cancelBackgroundWork()
+        isThinking = false
+        currentBattleLevel = progressStore.selectedLevel
+        battleHintUnlockedThisTurn = false
+        battleHintBlockedNotice = false
+        optimalAdvice = null
+        activeScreen = GameScreen.PLAY_HUB
+    }
+
+    fun startNextBattleLevel() {
+        if (currentBattleLevel < JungleLevelSystem.MAX_LEVEL) {
+            val next = (currentBattleLevel + 1).coerceAtMost(maxUnlockedLevel)
+            enterBattleMode(level = next, vsAI = true)
+        } else {
+            resetGame()
+        }
+    }
+
+    fun resetBattleProgressForTesting() {
+        progressStore.resetAllForTesting()
+        maxUnlockedLevel = progressStore.maxUnlockedLevel
+        currentBattleLevel = progressStore.selectedLevel
+        clearedLevelCount = progressStore.clearedLevelCount
+        freeHintBulbsRemaining = progressStore.freeHintBulbs
+        battleWins = progressStore.battleWins
+        battleHintUnlockedThisTurn = false
+        battleHintBlockedNotice = false
+        battleLevelUpMessage = null
+    }
+
+    fun useBattleHintBulb(synchronous: Boolean = false) {
+        if (!isBattleMode || winner != null || isDraw || isThinking) return
+        if (isVsAI && currentTurn != PlayerColor.BLUE) return
+
+        // 本回合已解锁过灯泡提示时，不再重复扣费
+        if (battleHintUnlockedThisTurn) {
+            if (optimalAdvice == null) {
+                computePlayerOptimalMove()
+            }
+            autoSelectRecommendedPiece()
+            return
+        }
+
+        if (freeHintBulbsRemaining <= 0) {
+            selectedPos = null
+            validMoves = emptyList()
+            dangerousMoves = emptySet()
+            battleHintBlockedNotice = true
+            return
+        }
+
+        val nextBulbs = freeHintBulbsRemaining - 1
+        freeHintBulbsRemaining = nextBulbs
+        progressStore.freeHintBulbs = nextBulbs
+        battleHintUnlockedThisTurn = true
+        battleHintBlockedNotice = false
+        JungleSoundManager.getOrNull()?.playSelect()
+
+        if (!synchronous && hasAndroidMainLooper()) {
+            computePlayerOptimalMoveAsync()
+        } else {
+            computePlayerOptimalMove()
+            autoSelectRecommendedPiece()
+        }
+    }
+
+    private fun handleWinDetected(victor: PlayerColor, reason: WinReason) {
+        winner = victor
+        winReason = reason
+        winAdvantagePercent = if (victor == PlayerColor.BLUE) 100 else 0
+        isThinking = false
+        battleHintUnlockedThisTurn = false
+        optimalAdvice = null
+        JungleSoundManager.getOrNull()?.playWin()
+
+        if (isBattleMode && isVsAI && victor == PlayerColor.BLUE) {
+            recordBattleVictory()
+        }
+    }
+
+    private fun recordBattleVictory() {
+        battleWins += 1
+        progressStore.battleWins = battleWins
+        if (currentBattleLevel > clearedLevelCount) {
+            clearedLevelCount = currentBattleLevel
+            progressStore.clearedLevelCount = clearedLevelCount
+        }
+        if (currentBattleLevel >= maxUnlockedLevel && maxUnlockedLevel < JungleLevelSystem.MAX_LEVEL) {
+            val unlocked = maxUnlockedLevel + 1
+            maxUnlockedLevel = unlocked
+            progressStore.maxUnlockedLevel = unlocked
+            progressStore.selectedLevel = unlocked
+            battleLevelUpMessage = JungleLanguageManager.shared.levelUnlockedToast(unlocked)
+        } else if (currentBattleLevel == JungleLevelSystem.MAX_LEVEL) {
+            battleLevelUpMessage = JungleLanguageManager.shared.all38ClearedToast
+        }
+    }
+
     fun cancelBackgroundWork() {
         gameEpoch++
         aiJob?.cancel()
         aiJob = null
+        gameEpoch++
         adviceJob?.cancel()
         adviceJob = null
     }
@@ -143,6 +301,9 @@ class JungleGameEngine(
         lastMoveFrom = null
         lastMoveTo = null
         lastOpponentMove = null
+        gameEpoch++
+        adviceJob?.cancel()
+        adviceJob = null
         selectedPos = null
         validMoves = emptyList()
         dangerousMoves = emptySet()
@@ -150,6 +311,9 @@ class JungleGameEngine(
         winner = null
         isDraw = false
         winReason = null
+        battleHintUnlockedThisTurn = false
+        battleHintBlockedNotice = false
+        battleLevelUpMessage = null
         currentTurn = PlayerColor.BLUE
 
         blueShieldSkillCount = 1
@@ -241,7 +405,7 @@ class JungleGameEngine(
         }
         selectedPos?.let { sel ->
             validMoves = calculateValidMoves(sel)
-            dangerousMoves = calculateDangerousMoves(sel, validMoves)
+            dangerousMoves = if (!isBattleMode) calculateDangerousMoves(sel, validMoves) else emptySet()
         }
         JungleSoundManager.getOrNull()?.playJump()
         updateRoundEvaluation()
@@ -305,14 +469,13 @@ class JungleGameEngine(
             }
             board = newBoard
             if (existing != null && checkWin(afterMoveTo = targetGate, by = player)) {
-                selectedPos = null
+                gameEpoch++
+        adviceJob?.cancel()
+        adviceJob = null
+        selectedPos = null
                 validMoves = emptyList()
                 dangerousMoves = emptySet()
-                optimalAdvice = null
-                winner = player
-                winReason = WinReason.ALL_CAPTURED
-                winAdvantagePercent = if (player == PlayerColor.BLUE) 100 else 0
-                JungleSoundManager.getOrNull()?.playWin()
+                handleWinDetected(player, WinReason.ALL_CAPTURED)
                 return
             }
         }
@@ -386,7 +549,7 @@ class JungleGameEngine(
         frozenTurns = 1
         selectedPos?.let { sel ->
             validMoves = calculateValidMoves(sel)
-            dangerousMoves = calculateDangerousMoves(sel, validMoves)
+            dangerousMoves = if (!isBattleMode) calculateDangerousMoves(sel, validMoves) else emptySet()
         }
         JungleSoundManager.getOrNull()?.playWin()
         updateRoundEvaluation()
@@ -409,10 +572,11 @@ class JungleGameEngine(
                 JungleSoundManager.getOrNull()?.playSelect()
                 return
             }
+            battleHintBlockedNotice = false
             selectedPos = pos
             inspectPiece = clickedPiece
             validMoves = calculateValidMoves(pos)
-            dangerousMoves = calculateDangerousMoves(pos, validMoves)
+            dangerousMoves = if (!isBattleMode) calculateDangerousMoves(pos, validMoves) else emptySet()
             JungleSoundManager.getOrNull()?.playSelect()
             return
         }
@@ -470,11 +634,16 @@ class JungleGameEngine(
         board = newBoard
         nonProgressPlies = if (capturedPiece != null) 0 else nonProgressPlies + 1
 
+        gameEpoch++
+        adviceJob?.cancel()
+        adviceJob = null
         selectedPos = null
         validMoves = emptyList()
         dangerousMoves = emptySet()
         threatenedPieces = emptySet()
         optimalAdvice = null
+        battleHintUnlockedThisTurn = false
+        battleHintBlockedNotice = false
 
         val isJump = (movingPiece.type == AnimalType.LION || movingPiece.type == AnimalType.TIGER) &&
                 (abs(from.row - to.row) > 1 || abs(from.col - to.col) > 1)
@@ -504,15 +673,13 @@ class JungleGameEngine(
         }
 
         if (checkWin(afterMoveTo = to, by = movingPiece.owner)) {
-            winner = movingPiece.owner
             val destTile = getTileTypeAt(to)
-            winReason = if (destTile is TileType.Den && destTile.owner != movingPiece.owner) {
+            val reason = if (destTile is TileType.Den && destTile.owner != movingPiece.owner) {
                 WinReason.DEN_ENTRY
             } else {
                 WinReason.ALL_CAPTURED
             }
-            winAdvantagePercent = if (movingPiece.owner == PlayerColor.BLUE) 100 else 0
-            JungleSoundManager.getOrNull()?.playWin()
+            handleWinDetected(movingPiece.owner, reason)
             return
         }
 
@@ -528,10 +695,7 @@ class JungleGameEngine(
                 skillBannerText = JungleLanguageManager.shared.freezeThawedSkipBanner(skippedName)
                 currentTurn = skippedPlayer.opponent
             } else {
-                winner = currentTurn.opponent
-                winReason = WinReason.STALEMATE
-                winAdvantagePercent = if (winner == PlayerColor.BLUE) 100 else 0
-                JungleSoundManager.getOrNull()?.playWin()
+                handleWinDetected(currentTurn.opponent, WinReason.STALEMATE)
                 return
             }
         }
@@ -563,42 +727,50 @@ class JungleGameEngine(
         val epoch = gameEpoch
         try {
             aiJob = scope.launch {
-                delay(180)
-                if (gameEpoch != epoch || !isVsAI || currentTurn != PlayerColor.RED || winner != null || isDraw || !isThinking) {
-                    return@launch
-                }
-                val bannerBefore = skillBannerText
-                evaluateAndTriggerAISkills()
-                val usedSkillBanner = (skillBannerText != null && skillBannerText != bannerBefore)
-                if (winner != null || isDraw || currentTurn != PlayerColor.RED) {
-                    isThinking = false
-                    return@launch
-                }
+                try {
+                    delay(180)
+                    if (gameEpoch != epoch || !isVsAI || currentTurn != PlayerColor.RED || winner != null || isDraw || !isThinking) {
+                        return@launch
+                    }
+                    val bannerBefore = skillBannerText
+                    evaluateAndTriggerAISkills()
+                    val usedSkillBanner = (skillBannerText != null && skillBannerText != bannerBefore)
+                    if (winner != null || isDraw || currentTurn != PlayerColor.RED) {
+                        isThinking = false
+                        return@launch
+                    }
 
-                val boardSnap = board.toMap()
-                val stateSnap = currentSimState
-                val historySnap = history.toList()
-                val doctrineSnap = currentDoctrine
-                val diffSnap = aiDifficulty
-                val repSnap = positionHashHistory.toList()
+                    val boardSnap = board.toMap()
+                    val stateSnap = currentSimState
+                    val historySnap = history.toList()
+                    val doctrineSnap = currentDoctrine
+                    val diffSnap = aiDifficulty
+                    val levelCfgSnap = currentLevelConfig
+                    val repSnap = positionHashHistory.toList()
 
-                val rawCandidates = withContext(Dispatchers.Default) {
-                    searchRawCandidates(
-                        boardState = boardSnap,
-                        playerSide = PlayerColor.RED,
-                        state = stateSnap,
-                        history = historySnap,
-                        doctrine = doctrineSnap,
-                        difficulty = diffSnap,
-                        repetitionHashes = repSnap,
-                        isPlayerHint = false,
-                        shouldCancel = { !coroutineContext.isActive || gameEpoch != epoch }
-                    )
-                }
+                    val rawCandidates = withContext(Dispatchers.Default) {
+                        searchRawCandidates(
+                            boardState = boardSnap,
+                            playerSide = PlayerColor.RED,
+                            state = stateSnap,
+                            history = historySnap,
+                            doctrine = doctrineSnap,
+                            difficulty = diffSnap,
+                            repetitionHashes = repSnap,
+                            isPlayerHint = false,
+                            shouldCancel = { !coroutineContext.isActive || gameEpoch != epoch },
+                            levelConfig = levelCfgSnap
+                        )
+                    }
 
-                if (gameEpoch == epoch && isVsAI && currentTurn == PlayerColor.RED && winner == null && !isDraw && isThinking) {
-                    isThinking = false
-                    commitAIChoice(rawCandidates, preserveSkillBanner = usedSkillBanner)
+                    if (gameEpoch == epoch && isVsAI && currentTurn == PlayerColor.RED && winner == null && !isDraw && isThinking) {
+                        isThinking = false
+                        commitAIChoice(rawCandidates, preserveSkillBanner = usedSkillBanner)
+                    }
+                } finally {
+                    if (gameEpoch == epoch) {
+                        isThinking = false
+                    }
                 }
             }
         } catch (_: IllegalStateException) {
@@ -617,6 +789,8 @@ class JungleGameEngine(
     }
 
     fun undo() {
+        // 对战模式彻底禁用悔棋
+        if (isBattleMode) return
         if (history.isEmpty() || winner != null || isDraw) return
         cancelBackgroundWork()
         isThinking = false
@@ -667,6 +841,9 @@ class JungleGameEngine(
         }
         board = newBoard
 
+        gameEpoch++
+        adviceJob?.cancel()
+        adviceJob = null
         selectedPos = null
         validMoves = emptyList()
         dangerousMoves = emptySet()
@@ -678,10 +855,11 @@ class JungleGameEngine(
     fun executeBestAdvice() {
         if (winner != null || isDraw || isThinking) return
         if (currentTurn != PlayerColor.BLUE && isVsAI) return
+        if (isBattleMode && !battleHintUnlockedThisTurn) return
         val advice = optimalAdvice
         if (advice != null) {
             makeMove(from = advice.from, to = advice.to)
-        } else {
+        } else if (!isBattleMode) {
             computePlayerOptimalMove()
             val newAdv = optimalAdvice
             if (newAdv != null) {
@@ -698,7 +876,7 @@ class JungleGameEngine(
             selectedPos = advice.from
             inspectPiece = advice.piece
             validMoves = calculateValidMoves(advice.from)
-            dangerousMoves = calculateDangerousMoves(advice.from, validMoves)
+            dangerousMoves = if (!isBattleMode) calculateDangerousMoves(advice.from, validMoves) else emptySet()
         }
     }
 
@@ -752,6 +930,16 @@ class JungleGameEngine(
             winAdvantagePercent = max(5, min(99, percent))
         }
 
+        if (isBattleMode) {
+            if (!battleHintUnlockedThisTurn) {
+                adviceJob?.cancel()
+                adviceJob = null
+                optimalAdvice = null
+            }
+            threatenedPieces = emptySet()
+            return
+        }
+
         if (isVsAI && currentTurn == PlayerColor.RED) {
             adviceJob?.cancel()
             adviceJob = null
@@ -766,6 +954,10 @@ class JungleGameEngine(
     }
 
     private fun scanThreatenedPieces(player: PlayerColor) {
+        if (isBattleMode) {
+            threatenedPieces = emptySet()
+            return
+        }
         val threatened = mutableSetOf<Position>()
         val opponent = player.opponent
         val state = currentSimState
@@ -988,6 +1180,7 @@ class JungleGameEngine(
     }
 
     fun computePlayerOptimalMove() {
+        gameEpoch++
         adviceJob?.cancel()
         adviceJob = null
         if (winner != null || isDraw || (isVsAI && currentTurn == PlayerColor.RED)) {
@@ -1010,6 +1203,7 @@ class JungleGameEngine(
     }
 
     fun computePlayerOptimalMoveAsync() {
+        gameEpoch++
         adviceJob?.cancel()
         adviceJob = null
         if (winner != null || isDraw || (isVsAI && currentTurn == PlayerColor.RED)) {
@@ -1040,9 +1234,18 @@ class JungleGameEngine(
                     )
                 }
                 if (gameEpoch == epoch && winner == null && !isDraw && currentTurn == playerSide) {
+                    if (isBattleMode && !battleHintUnlockedThisTurn) return@launch
                     val best = raws.firstOrNull()
                     optimalAdvice = best?.let { buildAdvice(it, playerSide) }
-                    best?.let { if (selectedPos == null) inspectPiece = it.piece }
+                    if (isBattleMode && battleHintUnlockedThisTurn) {
+                        if (optimalAdvice != null) {
+                            autoSelectRecommendedPiece()
+                        } else {
+                            battleHintUnlockedThisTurn = false
+                        }
+                    } else {
+                        best?.let { if (selectedPos == null) inspectPiece = it.piece }
+                    }
                 }
             }
         } catch (_: IllegalStateException) {
@@ -1052,6 +1255,11 @@ class JungleGameEngine(
 
     fun evaluateAndTriggerAISkills() {
         if (currentTurn != PlayerColor.RED || winner != null || isDraw) return
+        val lvlCfg = currentLevelConfig
+        if (lvlCfg != null) {
+            if (!lvlCfg.allowSkillUsage) return
+            if (lvlCfg.aiSkillChance < 100 && (0..99).random() >= lvlCfg.aiSkillChance) return
+        }
         val blueDen = Position(8, 3)
         val redDen = Position(0, 3)
         val simState = currentSimState
@@ -1094,7 +1302,14 @@ class JungleGameEngine(
             val playerNearRedDen = board.entries.firstOrNull { (pos, piece) ->
                 piece.owner == PlayerColor.BLUE && (abs(pos.row - 0) + abs(pos.col - 3) <= 2)
             }
-            if (playerNearRedDen != null || blueFrenzyRemainingTurns > 0) {
+            val urgentFrenzyThreat = blueFrenzyRemainingTurns > 0 && board.entries.any { (pos, piece) ->
+                if (piece.owner != PlayerColor.BLUE || pos == frozenPiecePos) false
+                else calculateValidMovesOnBoard(board, pos, simState).any { target ->
+                    val victim = board[target]
+                    target == redDen || (victim != null && victim.owner == PlayerColor.RED && victim.type.rank >= 5)
+                }
+            }
+            if (playerNearRedDen != null || urgentFrenzyThreat) {
                 activateFreezeSkill(PlayerColor.RED)
                 return
             }
@@ -1129,29 +1344,53 @@ class JungleGameEngine(
     private fun commitAIChoice(rawCandidates: List<RawMoveCandidate>, preserveSkillBanner: Boolean = false) {
         val first = rawCandidates.firstOrNull()
         if (first == null) {
-            this.winner = PlayerColor.BLUE
-            this.winReason = WinReason.STALEMATE
-            this.winAdvantagePercent = 100
-            JungleSoundManager.getOrNull()?.playWin()
+            handleWinDetected(PlayerColor.BLUE, WinReason.STALEMATE)
             return
         }
 
-        val chosen = when (aiDifficulty) {
-            AIDifficulty.HARD -> {
-                if (moveCount < 6 && board.size >= 14 && abs(first.score) < 5000) {
-                    val topTie = rawCandidates.take(2).filter { it.score >= first.score - 12 }
-                    if (topTie.isNotEmpty()) topTie.random() else first
-                } else {
-                    first
+        val lvlCfg = currentLevelConfig
+        val chosen = if (lvlCfg != null) {
+            when {
+                first.score >= 850_000 -> first
+                lvlCfg.blunderPercent > 0 && rawCandidates.size > 1 && (0..99).random() < lvlCfg.blunderPercent -> {
+                    val band = rawCandidates.filter { it.score >= first.score - lvlCfg.scoreWindow }
+                    val softer = if (lvlCfg.level <= 5 && band.size > 1) band.drop(1) else band
+                    if (softer.isNotEmpty()) softer.random() else first
                 }
+                lvlCfg.scoreWindow > 0 -> {
+                    val tightWindow = (lvlCfg.scoreWindow / 2).coerceAtMost(700)
+                    val band = rawCandidates.filter { it.score >= first.score - tightWindow }
+                    if (band.isNotEmpty()) band.random() else first
+                }
+                lvlCfg.level >= 35 && moveCount < 6 && board.size >= 14 && abs(first.score) < 5000 -> {
+                    val topTie = rawCandidates.take(2).filter { it.score >= first.score - 8 }
+                    if (topTie.isNotEmpty()) topTie.random() else first
+                }
+                else -> first
             }
-            AIDifficulty.MEDIUM -> {
-                val topGroup = rawCandidates.take(2).filter { it.score >= first.score - 35 }
-                if (topGroup.isNotEmpty()) topGroup.random() else first
-            }
-            AIDifficulty.EASY -> {
-                val topGroup = rawCandidates.filter { it.score >= first.score - 180 }
-                if (topGroup.isNotEmpty()) topGroup.random() else first
+        } else {
+            // 学习模式：严禁“变笨乱走”，即使入门/进阶也保持严谨战术水准
+            when (aiDifficulty) {
+                AIDifficulty.HARD -> {
+                    if (moveCount < 4 && board.size >= 14 && abs(first.score) < 5000) {
+                        val topTie = rawCandidates.take(2).filter { it.score >= first.score - 6 }
+                        if (topTie.isNotEmpty()) topTie.random() else first
+                    } else {
+                        first
+                    }
+                }
+                AIDifficulty.MEDIUM -> {
+                    if (moveCount < 8 && abs(first.score) < 5000) {
+                        val topGroup = rawCandidates.take(2).filter { it.score >= first.score - 12 }
+                        if (topGroup.isNotEmpty()) topGroup.random() else first
+                    } else {
+                        first
+                    }
+                }
+                AIDifficulty.EASY -> {
+                    val topGroup = rawCandidates.take(2).filter { it.score >= first.score - 35 }
+                    if (topGroup.isNotEmpty()) topGroup.random() else first
+                }
             }
         }
 
@@ -1173,7 +1412,8 @@ class JungleGameEngine(
             doctrine = currentDoctrine,
             difficulty = aiDifficulty,
             repetitionHashes = positionHashHistory.toList(),
-            isPlayerHint = false
+            isPlayerHint = false,
+            levelConfig = currentLevelConfig
         )
         this.isThinking = false
         commitAIChoice(rawCandidates, preserveSkillBanner = skillUsed)
@@ -1183,6 +1423,10 @@ class JungleGameEngine(
         val movingPiece = board[from] ?: return null
         if (movingPiece.owner != PlayerColor.BLUE && isVsAI) return null
         if (!validMoves.contains(pos)) return null
+
+        if (isBattleMode && !battleHintUnlockedThisTurn) {
+            return null
+        }
 
         if (optimalAdvice?.from == from && optimalAdvice?.to == pos) {
             return optimalAdvice?.badgeText
@@ -1463,7 +1707,8 @@ class JungleGameEngine(
             difficulty: AIDifficulty = AIDifficulty.HARD,
             repetitionHashes: List<Long> = emptyList(),
             isPlayerHint: Boolean = false,
-            shouldCancel: (() -> Boolean)? = null
+            shouldCancel: (() -> Boolean)? = null,
+            levelConfig: LevelSearchConfig? = null
         ): List<RawMoveCandidate> {
             val rawResults = FastSearchEngine.searchRoot(
                 boardMap = boardState,
@@ -1472,7 +1717,8 @@ class JungleGameEngine(
                 difficulty = difficulty,
                 repetitionHashes = repetitionHashes,
                 isPlayerHint = isPlayerHint,
-                shouldCancel = shouldCancel
+                shouldCancel = shouldCancel,
+                levelConfig = levelConfig
             )
             val myDen = if (playerSide == PlayerColor.BLUE) Position(8, 3) else Position(0, 3)
             val enemyDen = if (playerSide == PlayerColor.BLUE) Position(0, 3) else Position(8, 3)

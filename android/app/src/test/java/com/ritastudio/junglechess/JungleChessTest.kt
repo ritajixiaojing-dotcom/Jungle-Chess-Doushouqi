@@ -1,6 +1,6 @@
 package com.ritastudio.junglechess
 
-import com.ritastudio.junglechess.engine.JungleGameEngine
+import com.ritastudio.junglechess.engine.*
 import com.ritastudio.junglechess.localization.JungleLanguage
 import com.ritastudio.junglechess.localization.JungleLanguageManager
 import com.ritastudio.junglechess.model.*
@@ -1009,5 +1009,319 @@ class JungleChessTest {
                 JungleLanguageManager.shared.ruleSkillShieldDesc.isNotBlank()
         })
         JungleLanguageManager.shared.setLanguage(JungleLanguage.ZH_HANS)
+    }
+
+    // =========================================================================
+    // v2.0.0 Play Hub · 38 Levels · Battle Mode (No Undo, 8 Free Bulbs) · Learning
+    // =========================================================================
+
+    @Test
+    fun testV20_38LevelsConfigAnd8LanguageTitles() {
+        val configs = JungleLevelSystem.allConfigs
+        assertEquals("Must have exactly 38 levels", 38, configs.size)
+        assertEquals(1, configs.first().level)
+        assertEquals(38, configs.last().level)
+        assertEquals(8, JungleLevelSystem.INITIAL_FREE_HINT_BULBS)
+
+        // Monotonic progression checks (弱 → 强，含对方战力分差)
+        val lv1 = JungleLevelSystem.configFor(1)
+        val lv10 = JungleLevelSystem.configFor(10)
+        val lv25 = JungleLevelSystem.configFor(25)
+        val lv38 = JungleLevelSystem.configFor(38)
+        assertTrue(lv38.maxDepth > lv25.maxDepth)
+        assertTrue(lv25.maxDepth > lv10.maxDepth)
+        assertTrue(lv10.maxDepth > lv1.maxDepth)
+        assertTrue("Lv.1 must be strictly weaker than player base so beginners can advance", lv1.scoreGap < 0)
+        assertTrue("Lv.38 must be strongest", lv38.scoreGap > 0)
+        for (i in 0 until configs.size - 1) {
+            assertTrue("aiRating must strictly increase from Lv.${configs[i].level} to Lv.${configs[i + 1].level}",
+                configs[i].aiRating < configs[i + 1].aiRating)
+            assertTrue("scoreGap must strictly increase from Lv.${configs[i].level} to Lv.${configs[i + 1].level}",
+                configs[i].scoreGap < configs[i + 1].scoreGap)
+        }
+        assertFalse("Lv.1 beginner should not use skills", lv1.allowSkillUsage)
+        assertTrue("Lv.38 boss uses full skills with 0 noise", lv38.allowSkillUsage && lv38.scoreWindow == 0 && lv38.qDepth == 5)
+
+        // Every level 1..38 has distinct localized titles across all 8 languages
+        for (lang in JungleLanguage.entries) {
+            JungleLanguageManager.shared.setLanguage(lang)
+            val titles = (1..38).map { JungleLanguageManager.shared.levelTitle(it) }
+            assertTrue("Language $lang must have non-blank level titles", titles.all { it.isNotBlank() })
+            assertEquals("Language $lang must have 38 unique rank names", 38, titles.toSet().size)
+            assertTrue(JungleLanguageManager.shared.battleModeTitle.isNotBlank())
+            assertTrue(JungleLanguageManager.shared.learningModeTitle.isNotBlank())
+            assertTrue(JungleLanguageManager.shared.ruleBattleModeDesc.isNotBlank())
+            assertTrue(JungleLanguageManager.shared.levelOrderSubtitle(JungleLevelSystem.PLAYER_BASE_RATING).isNotBlank())
+            assertTrue(JungleLanguageManager.shared.levelPowerShortBadge(lv1.aiRating, lv1.scoreGap).isNotBlank())
+            assertTrue(JungleLanguageManager.shared.battlePowerDeltaBadge(lv38.aiRating, lv38.scoreGap).isNotBlank())
+        }
+        JungleLanguageManager.shared.setLanguage(JungleLanguage.ZH_HANS)
+    }
+
+    @Test
+    fun testV20_PlayHubBattleNoUndoAnd8FreeHintBulbs() {
+        val engine = JungleGameEngine()
+        engine.resetBattleProgressForTesting()
+
+        assertEquals(GameScreen.PLAY_HUB, engine.activeScreen)
+        assertEquals(1, engine.maxUnlockedLevel)
+        assertEquals(8, engine.freeHintBulbsRemaining)
+
+        // Enter Battle Mode Lv.1
+        engine.enterBattleMode(level = 1, vsAI = true)
+        assertEquals(GameScreen.BATTLE, engine.activeScreen)
+        assertTrue(engine.isBattleMode)
+        assertEquals(1, engine.currentBattleLevel)
+        assertNull("Battle Mode must start with no auto optimalAdvice", engine.optimalAdvice)
+        assertTrue("Battle Mode must hide threatenedPieces spoilers", engine.threatenedPieces.isEmpty())
+
+        // Selecting a piece must not show dangerousMoves spoiler in Battle Mode
+        engine.handleTileTap(Position(6, 0)) // Blue Elephant
+        assertTrue(engine.validMoves.isNotEmpty())
+        assertTrue("Battle Mode must not spoil dangerousMoves", engine.dangerousMoves.isEmpty())
+
+        // Execute manual move on Blue's side (switch to 2P Battle or advance Blue move cleanly)
+        engine.isVsAI = false
+        val eleFrom = Position(6, 0)
+        val eleTo = Position(5, 0)
+        engine.makeMove(eleFrom, eleTo)
+        assertEquals(1, engine.history.size)
+        assertNull(engine.board[eleFrom])
+        assertEquals(AnimalType.ELEPHANT, engine.board[eleTo]?.type)
+
+        // Try Undo in Battle Mode -> MUST BE COMPLETELY BLOCKED!
+        engine.undo()
+        assertEquals("Undo MUST do nothing in Battle Mode", 1, engine.history.size)
+        assertEquals("Piece must remain moved after blocked Undo", AnimalType.ELEPHANT, engine.board[eleTo]?.type)
+
+        // Spend 1 free hint bulb on Red's turn
+        val beforeBulbs = engine.freeHintBulbsRemaining
+        assertEquals(8, beforeBulbs)
+        engine.useBattleHintBulb()
+        assertEquals("Using bulb must decrement 8 -> 7", 7, engine.freeHintBulbsRemaining)
+        assertTrue(engine.battleHintUnlockedThisTurn)
+        assertNotNull("Bulb unlock must reveal optimalAdvice for this turn", engine.optimalAdvice)
+
+        // Tapping bulb again on SAME turn must NOT consume a second bulb
+        engine.useBattleHintBulb()
+        assertEquals("Re-tapping bulb on same turn must not double charge", 7, engine.freeHintBulbsRemaining)
+
+        // Execute the unlocked hinted move -> hint clears afterwards
+        engine.executeBestAdvice()
+        assertFalse(engine.battleHintUnlockedThisTurn)
+        assertNull("Hint must clear after move", engine.optimalAdvice)
+        assertEquals(7, engine.freeHintBulbsRemaining)
+
+        // Without bulb, executeBestAdvice must do nothing in Battle Mode
+        val movesBeforeBlockedExec = engine.history.size
+        engine.executeBestAdvice()
+        assertEquals(movesBeforeBlockedExec, engine.history.size)
+
+        // Consume remaining 7 bulbs across alternating moves down to 0
+        repeat(7) {
+            engine.useBattleHintBulb()
+            assertTrue(engine.battleHintUnlockedThisTurn)
+            engine.executeBestAdvice()
+        }
+        assertEquals("All 8 free hint bulbs should now be exhausted", 0, engine.freeHintBulbsRemaining)
+
+        // Attempt 9th hint -> blocked!
+        engine.useBattleHintBulb()
+        assertEquals(0, engine.freeHintBulbsRemaining)
+        assertFalse(engine.battleHintUnlockedThisTurn)
+        assertTrue(engine.battleHintBlockedNotice)
+        assertNull(engine.optimalAdvice)
+    }
+
+    @Test
+    fun testV20_BattleLevelUnlockAndLearningModePreserved() {
+        val engine = JungleGameEngine()
+        engine.resetBattleProgressForTesting()
+        engine.enterBattleMode(level = 1, vsAI = true)
+        engine.isVsAI = true
+
+        // Place Blue Rat adjacent to Red Den (0,3) -> win Lv.1 cleanly
+        engine.board = mapOf(
+            Position(1, 3) to Piece(type = AnimalType.RAT, owner = PlayerColor.BLUE),
+            Position(2, 6) to Piece(type = AnimalType.CAT, owner = PlayerColor.RED)
+        )
+        engine.currentTurn = PlayerColor.BLUE
+        engine.makeMove(Position(1, 3), Position(0, 3))
+
+        assertEquals(PlayerColor.BLUE, engine.winner)
+        assertEquals("Winning Lv.1 must unlock Lv.2", 2, engine.maxUnlockedLevel)
+        assertEquals(1, engine.clearedLevelCount)
+        assertNotNull(engine.battleLevelUpMessage)
+
+        // Test Learning Mode keeps classic features intact and defaults to EASY
+        engine.enterLearningMode()
+        assertEquals(GameScreen.LEARNING, engine.activeScreen)
+        assertFalse(engine.isBattleMode)
+        assertEquals("Entering Learning Mode must default to EASY (轻松入门)", AIDifficulty.EASY, engine.aiDifficulty)
+        engine.isVsAI = false
+        engine.makeMove(Position(6, 0), Position(5, 0))
+        assertEquals(1, engine.history.size)
+        engine.computePlayerOptimalMove()
+        assertNotNull("Learning Mode must compute optimalAdvice freely", engine.optimalAdvice)
+        engine.undo()
+        assertEquals("Learning Mode MUST keep Undo working!", 0, engine.history.size)
+        assertEquals(AnimalType.ELEPHANT, engine.board[Position(6, 0)]?.type)
+
+        // Verify Lv.1 vs Lv.38 Battle AI plays 10 full rounds cleanly (Lv.38 beats Lv.1 decisively)
+        var bossWins = 0
+        var battleGamesCompleted = 0
+        for (round in 1..10) {
+            val g = JungleGameEngine()
+            g.enterLearningMode() // configure dual-AI sim loop using real LevelSearchConfig levels
+            g.isVsAI = false
+            var plies = 0
+            while (g.winner == null && !g.isDraw && plies < 140) {
+                val isRed = g.currentTurn == PlayerColor.RED
+                val cfg = JungleLevelSystem.configFor(if (isRed) 38 else 1)
+                val cands = FastSearchEngine.searchRoot(
+                    boardMap = g.board,
+                    playerSide = g.currentTurn,
+                    state = SimState(g.frozenPiecePos, g.frozenTurns, g.blueFrenzyRemainingTurns, g.redFrenzyRemainingTurns),
+                    difficulty = AIDifficulty.HARD,
+                    repetitionHashes = emptyList(),
+                    isPlayerHint = false,
+                    levelConfig = cfg
+                )
+                if (cands.isEmpty()) break
+                val first = cands.first()
+                val chosen = if (cfg.scoreWindow > 0 && first.score < 850_000) {
+                    val band = cands.filter { it.score >= first.score - cfg.scoreWindow }
+                    band.randomOrNull() ?: first
+                } else first
+                g.makeMove(Position(chosen.fromSq / 7, chosen.fromSq % 7), Position(chosen.toSq / 7, chosen.toSq % 7))
+                plies++
+            }
+            if (g.winner == PlayerColor.RED) bossWins++
+            if (g.winner != null || g.isDraw || plies >= 140) battleGamesCompleted++
+        }
+        println("Android v2.0.0 10-Round Battle Level Gaunlet (Lv.38 vs Lv.1): Boss Wins = $bossWins/10, Completed = $battleGamesCompleted/10")
+        assertEquals(10, battleGamesCompleted)
+        assertTrue("Lv.38 Final Boss must crush Lv.1 Novice ($bossWins/10)", bossWins >= 8)
+    }
+
+    @Test
+    fun test10x_BattleWeakToStrong_And_SmartLearningMode() {
+        // 1) 10局真实对抗：学习模式入门(EASY) 对阵 对战模式第1关(Lv.1 战力500/分差-700)
+        // 验证：第1关确实足够友好易上手，且学习模式即使是入门难度也不会乱送子太傻
+        var learningEasyWinsVsLv1 = 0
+        var finished = 0
+        val lv1Cfg = JungleLevelSystem.configFor(1)
+        for (round in 1..10) {
+            val g = JungleGameEngine()
+            g.enterLearningMode()
+            g.isVsAI = false
+            var plies = 0
+            while (g.winner == null && !g.isDraw && plies < 140) {
+                if (g.currentTurn == PlayerColor.BLUE) {
+                    val cands = FastSearchEngine.searchRoot(
+                        boardMap = g.board,
+                        playerSide = PlayerColor.BLUE,
+                        state = SimState(g.frozenPiecePos, g.frozenTurns, g.blueFrenzyRemainingTurns, g.redFrenzyRemainingTurns),
+                        difficulty = AIDifficulty.EASY,
+                        repetitionHashes = emptyList(),
+                        isPlayerHint = false,
+                        levelConfig = null
+                    )
+                    if (cands.isEmpty()) break
+                    val best = cands.first()
+                    g.makeMove(Position(best.fromSq / 7, best.fromSq % 7), Position(best.toSq / 7, best.toSq % 7))
+                } else {
+                    val cands = FastSearchEngine.searchRoot(
+                        boardMap = g.board,
+                        playerSide = PlayerColor.RED,
+                        state = SimState(g.frozenPiecePos, g.frozenTurns, g.blueFrenzyRemainingTurns, g.redFrenzyRemainingTurns),
+                        difficulty = AIDifficulty.HARD,
+                        repetitionHashes = emptyList(),
+                        isPlayerHint = false,
+                        levelConfig = lv1Cfg
+                    )
+                    if (cands.isEmpty()) break
+                    val first = cands.first()
+                    val chosen = if (first.score < 850_000 && cands.size > 1 && (0..99).random() < lv1Cfg.blunderPercent) {
+                        val band = cands.filter { it.score >= first.score - lv1Cfg.scoreWindow }
+                        val softer = if (band.size > 1) band.drop(1) else band
+                        softer.randomOrNull() ?: first
+                    } else first
+                    g.makeMove(Position(chosen.fromSq / 7, chosen.fromSq % 7), Position(chosen.toSq / 7, chosen.toSq % 7))
+                }
+                plies++
+            }
+            if (g.winner == PlayerColor.BLUE) learningEasyWinsVsLv1++
+            if (g.winner != null || g.isDraw || plies >= 140) finished++
+        }
+        println("Android 10-Round Learning(EASY) vs Battle(Lv.1): Blue Wins = $learningEasyWinsVsLv1/10, Finished = $finished/10")
+        assertEquals(10, finished)
+        assertTrue("Lv.1 must be genuinely beatable (Learning EASY won $learningEasyWinsVsLv1/10)", learningEasyWinsVsLv1 >= 7)
+
+        // 2) 学习模式 10 组战术智商校验（绝不犯傻 + 不乱交冰冻 + 各难度与军师提示精准）
+        for (trial in 1..10) {
+            val g = JungleGameEngine()
+            g.enterLearningMode()
+            g.isVsAI = false
+            g.aiDifficulty = when (trial % 3) {
+                0 -> AIDifficulty.HARD
+                1 -> AIDifficulty.MEDIUM
+                else -> AIDifficulty.EASY
+            }
+            when (trial % 5) {
+                1 -> {
+                    // 必胜一步入红穴
+                    g.board = mapOf(
+                        Position(1, 3) to Piece(type = AnimalType.CAT, owner = PlayerColor.BLUE),
+                        Position(3, 6) to Piece(type = AnimalType.LION, owner = PlayerColor.RED),
+                        Position(8, 0) to Piece(type = AnimalType.DOG, owner = PlayerColor.BLUE)
+                    )
+                    g.currentTurn = PlayerColor.BLUE
+                    g.computePlayerOptimalMove()
+                    assertEquals("Trial $trial advisor must find Den win", Position(0, 3), g.optimalAdvice?.to)
+                }
+                2 -> {
+                    // 鼠捉象机会（陆地）
+                    g.board = mapOf(
+                        Position(5, 0) to Piece(type = AnimalType.RAT, owner = PlayerColor.BLUE),
+                        Position(4, 0) to Piece(type = AnimalType.ELEPHANT, owner = PlayerColor.RED),
+                        Position(0, 6) to Piece(type = AnimalType.CAT, owner = PlayerColor.RED),
+                        Position(8, 6) to Piece(type = AnimalType.LION, owner = PlayerColor.BLUE)
+                    )
+                    g.currentTurn = PlayerColor.BLUE
+                    g.computePlayerOptimalMove()
+                    assertEquals("Trial $trial advisor must eat Elephant with Rat", Position(4, 0), g.optimalAdvice?.to)
+                }
+                3 -> {
+                    // 敌兽临门，学习模式AI绝不放着不救
+                    g.board = mapOf(
+                        Position(7, 3) to Piece(type = AnimalType.TIGER, owner = PlayerColor.RED),
+                        Position(7, 2) to Piece(type = AnimalType.LION, owner = PlayerColor.BLUE),
+                        Position(1, 0) to Piece(type = AnimalType.CAT, owner = PlayerColor.RED)
+                    )
+                    g.currentTurn = PlayerColor.BLUE
+                    g.computePlayerOptimalMove()
+                    assertEquals("Trial $trial must eliminate Den invader immediately", Position(7, 3), g.optimalAdvice?.to)
+                }
+                4 -> {
+                    // 远端毫无威胁时蓝方开越级，红方学习AI不应白白交掉唯一冰冻
+                    g.activateFrenzySkill(PlayerColor.BLUE)
+                    g.currentTurn = PlayerColor.RED
+                    g.evaluateAndTriggerAISkills()
+                    assertEquals("Trial $trial AI must save Freeze when Frenzy poses no immediate threat", 1, g.redFreezeSkillCount)
+                }
+                else -> {
+                    // 跳河奇袭捉敌狗
+                    g.board = mapOf(
+                        Position(6, 1) to Piece(type = AnimalType.LION, owner = PlayerColor.BLUE),
+                        Position(2, 1) to Piece(type = AnimalType.DOG, owner = PlayerColor.RED),
+                        Position(0, 6) to Piece(type = AnimalType.CAT, owner = PlayerColor.RED)
+                    )
+                    g.currentTurn = PlayerColor.BLUE
+                    g.computePlayerOptimalMove()
+                    assertEquals("Trial $trial Lion must leap across empty river to capture Dog", Position(2, 1), g.optimalAdvice?.to)
+                }
+            }
+        }
     }
 }

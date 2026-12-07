@@ -22,13 +22,18 @@ fun JungleVictoryDialog(
     isDraw: Boolean = false,
     winReason: WinReason? = null,
     isVsAI: Boolean,
+    isBattleMode: Boolean = false,
+    battleLevel: Int = 1,
+    levelUpMessage: String? = null,
+    onNextLevel: (() -> Unit)? = null,
+    onReturnHub: (() -> Unit)? = null,
     onPlayAgain: () -> Unit,
     lang: JungleLanguageManager = JungleLanguageManager.shared
 ) {
     Dialog(onDismissRequest = {}) {
         Card(
             modifier = Modifier
-                .fillMaxWidth(0.85f)
+                .fillMaxWidth(0.86f)
                 .padding(16.dp),
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -39,7 +44,7 @@ fun JungleVictoryDialog(
                     .fillMaxWidth()
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 val isPositiveVictory = !isDraw && winner != null && (!isVsAI || winner == PlayerColor.BLUE)
                 val title = when {
@@ -79,6 +84,39 @@ fun JungleVictoryDialog(
                     textAlign = TextAlign.Center
                 )
 
+                if (levelUpMessage != null) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFFFF8E1),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = levelUpMessage,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFE65100),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+
+                if (isBattleMode && isPositiveVictory && isVsAI && battleLevel < 38 && onNextLevel != null) {
+                    Button(
+                        onClick = onNextLevel,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().height(44.dp)
+                    ) {
+                        Text(
+                            text = lang.nextLevelBtn(battleLevel + 1),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color.White
+                        )
+                    }
+                }
+
                 Button(
                     onClick = onPlayAgain,
                     colors = ButtonDefaults.buttonColors(containerColor = accentColor),
@@ -91,6 +129,17 @@ fun JungleVictoryDialog(
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
+                }
+
+                if (onReturnHub != null) {
+                    TextButton(onClick = onReturnHub) {
+                        Text(
+                            text = lang.backToPlayHubLabel,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF607D8B)
+                        )
+                    }
                 }
             }
         }

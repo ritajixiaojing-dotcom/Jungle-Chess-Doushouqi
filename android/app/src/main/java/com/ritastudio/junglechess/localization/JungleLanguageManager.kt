@@ -827,13 +827,14 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val closeBtn: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "我知道了，开始对弈"
-        JungleLanguage.EN -> "Got it, Let's Play"
-        JungleLanguage.JA -> "了解、対局を開始"
-        JungleLanguage.KO -> "확인, 대국 시작"
-        JungleLanguage.ES -> "Entendido, ¡A jugar!"
-        JungleLanguage.FR -> "Compris, Jouer"
-        JungleLanguage.DE -> "Verstanden, Los geht's"
+        JungleLanguage.ZH_HANS -> "我知道了，回到首页"
+        JungleLanguage.ZH_HANT -> "我知道了，回到首頁"
+        JungleLanguage.EN -> "Got it, Home"
+        JungleLanguage.JA -> "了解・ホームへ戻る"
+        JungleLanguage.KO -> "확인 · 홈으로"
+        JungleLanguage.ES -> "Entendido, Inicio"
+        JungleLanguage.FR -> "Compris, Accueil"
+        JungleLanguage.DE -> "Verstanden, Menü"
         }
     }
     
@@ -2385,5 +2386,452 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.FR -> "🤝 Pat et Nulle : Sans coup légal (hors gel), défaite ; triple répétition ou 120 coups sans prise font nulle."
             JungleLanguage.DE -> "🤝 Zugzwang & Remis: Keine legalen Züge (ohne Frost) bedeuten Niederlage; 3x Wiederholung oder 120 Züge ohne Schlag = Remis."
         }
+
+    // ── v2.0 Play Hub, 38-Level Progression & Battle Mode ─────────────────────
+
+    val playHubSubtitle: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "38 阶丛林段位挑战 · 竞技对战 & 智能研习"
+            JungleLanguage.ZH_HANT -> "38 階叢林段位挑戰 · 競技對戰 & 智能研習"
+            JungleLanguage.EN -> "38-Level Jungle Challenge · Ranked Battle & Study"
+            JungleLanguage.JA -> "全38段階ランク挑戦・真剣勝負 & 学習モード"
+            JungleLanguage.KO -> "38단계 정글 랭크 도전 · 대전 & 학습 모드"
+            JungleLanguage.ES -> "Desafío de 38 Niveles · Batalla y Aprendizaje"
+            JungleLanguage.FR -> "Défi 38 Niveaux · Combat Classé & Apprentissage"
+            JungleLanguage.DE -> "38-Stufen-Herausforderung · Kampf & Lernmodus"
+        }
+
+    val playNowBtn: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "PLAY"
+            JungleLanguage.EN, JungleLanguage.JA, JungleLanguage.KO -> "PLAY"
+            JungleLanguage.ES -> "JUGAR"
+            JungleLanguage.FR -> "JOUER"
+            JungleLanguage.DE -> "SPIELEN"
+        }
+
+    val battleModeTitle: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "⚔️ 对战模式"
+            JungleLanguage.ZH_HANT -> "⚔️ 對戰模式"
+            JungleLanguage.EN -> "⚔️ Battle Mode"
+            JungleLanguage.JA -> "⚔️ バトルモード"
+            JungleLanguage.KO -> "⚔️ 대전 모드"
+            JungleLanguage.ES -> "⚔️ Modo Batalla"
+            JungleLanguage.FR -> "⚔️ Mode Combat"
+            JungleLanguage.DE -> "⚔️ Kampfmodus"
+        }
+
+    val battleModeDesc: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "禁止悔棋 · 自己独立下 · 共 8 个免费提示灯泡"
+            JungleLanguage.ZH_HANT -> "禁止悔棋 · 自己獨立下 · 共 8 個免費提示燈泡"
+            JungleLanguage.EN -> "No Undo · Play On Your Own · 8 Free Hint Bulbs"
+            JungleLanguage.JA -> "待った禁止・自力対局・無料ヒント電球 8個"
+            JungleLanguage.KO -> "무르기 금지 · 실전 대국 · 무료 힌트 전구 8개"
+            JungleLanguage.ES -> "Sin deshacer · Juega solo · 8 bombillas gratis"
+            JungleLanguage.FR -> "Sans annuler · Jouez seul · 8 ampoules gratuites"
+            JungleLanguage.DE -> "Kein Zurück · Allein spielen · 8 Gratis-Tipps"
+        }
+
+    val battleModeTag: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "段位闯关"
+            JungleLanguage.ZH_HANT -> "段位闖關"
+            JungleLanguage.EN -> "Ranked"
+            JungleLanguage.JA -> "真剣勝負"
+            JungleLanguage.KO -> "랭크전"
+            JungleLanguage.ES -> "Rango"
+            JungleLanguage.FR -> "Classé"
+            JungleLanguage.DE -> "Rangliste"
+        }
+
+    val learningModeTitle: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "🎓 学习模式"
+            JungleLanguage.ZH_HANT -> "🎓 學習模式"
+            JungleLanguage.EN -> "🎓 Learning Mode"
+            JungleLanguage.JA -> "🎓 学習モード"
+            JungleLanguage.KO -> "🎓 학습 모드"
+            JungleLanguage.ES -> "🎓 Modo Aprendizaje"
+            JungleLanguage.FR -> "🎓 Mode Apprentissage"
+            JungleLanguage.DE -> "🎓 Lernmodus"
+        }
+
+    val learningModeDesc: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "保留完整辅助 · 实时推演 / 帮我走 / 危步提示"
+            JungleLanguage.ZH_HANT -> "保留完整輔助 · 即時推演 / 幫我走 / 危步提示"
+            JungleLanguage.EN -> "Full Assist · Live Forecast / Best Move / Danger Alerts"
+            JungleLanguage.JA -> "フルサポート・先読み / 最善手 / 危険警告"
+            JungleLanguage.KO -> "전체 보조 · 수읽기 / 추천 수 / 위험 경고"
+            JungleLanguage.ES -> "Asistencia total · Cálculo / Mejor jugada / Alertas"
+            JungleLanguage.FR -> "Aide complète · Calcul / Meilleur coup / Alertes"
+            JungleLanguage.DE -> "Volle Hilfe · Vorschau / Bester Zug / Warnungen"
+        }
+
+    val learningModeTag: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "经典版"
+            JungleLanguage.ZH_HANT -> "經典版"
+            JungleLanguage.EN -> "Classic"
+            JungleLanguage.JA -> "クラシック"
+            JungleLanguage.KO -> "클래식"
+            JungleLanguage.ES -> "Clásico"
+            JungleLanguage.FR -> "Classique"
+            JungleLanguage.DE -> "Klassik"
+        }
+
+    val levelProgressHeader: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "当前出战等级"
+            JungleLanguage.ZH_HANT -> "當前出戰等級"
+            JungleLanguage.EN -> "Selected Level"
+            JungleLanguage.JA -> "現在の挑戦レベル"
+            JungleLanguage.KO -> "현재 도전 레벨"
+            JungleLanguage.ES -> "Nivel seleccionado"
+            JungleLanguage.FR -> "Niveau sélectionné"
+            JungleLanguage.DE -> "Gewählte Stufe"
+        }
+
+    val levelSelectTitle: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "全部 38 个段位关卡"
+            JungleLanguage.ZH_HANT -> "全部 38 個段位關卡"
+            JungleLanguage.EN -> "All 38 Battle Levels"
+            JungleLanguage.JA -> "全 38 ステージ一覧"
+            JungleLanguage.KO -> "전체 38단계 레벨"
+            JungleLanguage.ES -> "Los 38 Niveles"
+            JungleLanguage.FR -> "Les 38 Niveaux"
+            JungleLanguage.DE -> "Alle 38 Stufen"
+        }
+
+    fun levelClearedCountText(cleared: Int): String {
+        val clamped = cleared.coerceIn(0, 38)
+        return when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "已通关 $clamped / 38 关"
+            JungleLanguage.ZH_HANT -> "已通關 $clamped / 38 關"
+            JungleLanguage.EN -> "Cleared $clamped / 38"
+            JungleLanguage.JA -> "クリア済み $clamped / 38"
+            JungleLanguage.KO -> "클리어 $clamped / 38"
+            JungleLanguage.ES -> "Completados $clamped / 38"
+            JungleLanguage.FR -> "Terminés $clamped / 38"
+            JungleLanguage.DE -> "Geschafft $clamped / 38"
+        }
+    }
+
+    val levelLockedMsg: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "通关上一关后解锁"
+            JungleLanguage.ZH_HANT -> "通關上一關後解鎖"
+            JungleLanguage.EN -> "Win previous level to unlock"
+            JungleLanguage.JA -> "前のレベルをクリアで解放"
+            JungleLanguage.KO -> "이전 레벨 승리 시 잠금 해제"
+            JungleLanguage.ES -> "Gana el nivel anterior para desbloquear"
+            JungleLanguage.FR -> "Gagnez le niveau précédent pour débloquer"
+            JungleLanguage.DE -> "Vorherige Stufe gewinnen zum Freischalten"
+        }
+
+    val currentBadge: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "出战"
+            JungleLanguage.ZH_HANT -> "出戰"
+            JungleLanguage.EN -> "Active"
+            JungleLanguage.JA -> "挑戦中"
+            JungleLanguage.KO -> "도전"
+            JungleLanguage.ES -> "Activo"
+            JungleLanguage.FR -> "Actif"
+            JungleLanguage.DE -> "Aktiv"
+        }
+
+    fun freeHintBulbsBanner(count: Int): String = when (currentLanguage) {
+        JungleLanguage.ZH_HANS -> "免费灯泡: $count/8"
+        JungleLanguage.ZH_HANT -> "免費燈泡: $count/8"
+        JungleLanguage.EN -> "Free Bulbs: $count/8"
+        JungleLanguage.JA -> "無料電球: $count/8"
+        JungleLanguage.KO -> "무료 전구: $count/8"
+        JungleLanguage.ES -> "Bombillas: $count/8"
+        JungleLanguage.FR -> "Ampoules: $count/8"
+        JungleLanguage.DE -> "Tipps: $count/8"
+    }
+
+    fun battleHintBulbBtn(count: Int): String = when (currentLanguage) {
+        JungleLanguage.ZH_HANS -> "💡 帮我走 ($count/8)"
+        JungleLanguage.ZH_HANT -> "💡 幫我走 ($count/8)"
+        JungleLanguage.EN -> "💡 Hint ($count/8)"
+        JungleLanguage.JA -> "💡 ヒント ($count/8)"
+        JungleLanguage.KO -> "💡 힌트 ($count/8)"
+        JungleLanguage.ES -> "💡 Pista ($count/8)"
+        JungleLanguage.FR -> "💡 Indice ($count/8)"
+        JungleLanguage.DE -> "💡 Tipp ($count/8)"
+    }
+
+    val battleHintActiveBtn: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "✨ 帮我走这一步"
+            JungleLanguage.ZH_HANT -> "✨ 幫我走這一步"
+            JungleLanguage.EN -> "✨ Execute Hint"
+            JungleLanguage.JA -> "✨ この手を指す"
+            JungleLanguage.KO -> "✨ 추천 수 두기"
+            JungleLanguage.ES -> "✨ Jugar pista"
+            JungleLanguage.FR -> "✨ Jouer l'indice"
+            JungleLanguage.DE -> "✨ Tipp ausführen"
+        }
+
+    val battleNoUndoBadge: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "🚫 无悔棋"
+            JungleLanguage.ZH_HANT -> "🚫 無悔棋"
+            JungleLanguage.EN -> "🚫 No Undo"
+            JungleLanguage.JA -> "🚫 待ったなし"
+            JungleLanguage.KO -> "🚫 무르기 불가"
+            JungleLanguage.ES -> "🚫 Sin deshacer"
+            JungleLanguage.FR -> "🚫 Sans annuler"
+            JungleLanguage.DE -> "🚫 Kein Zurück"
+        }
+
+    val battleIndependentPrompt: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "对战模式已关闭自动提示与悔棋，请靠自己落子！可用免费灯泡 (共8个) 求助单步。"
+            JungleLanguage.ZH_HANT -> "對戰模式已關閉自動提示與悔棋，請靠自己落子！可用免費燈泡 (共8個) 求助單步。"
+            JungleLanguage.EN -> "Battle Mode disables undo and auto-hints. Think for yourself, or spend 1 of 8 free Hint Bulbs for a single turn."
+            JungleLanguage.JA -> "バトルモードでは待った・自動ヒント無効。自力で指すか、無料電球(計8個)を1つ使って1手ヒントを得られます。"
+            JungleLanguage.KO -> "대전 모드에서는 무르기와 자동 힌트가 꺼집니다. 직접 두거나 무료 전구(총 8개)로 한 수 도움을 받으세요."
+            JungleLanguage.ES -> "Modo Batalla sin deshacer ni pistas automáticas. Juega por tu cuenta o usa 1 de las 8 bombillas gratis."
+            JungleLanguage.FR -> "Mode Combat sans annulation ni aide auto. Jouez seul ou utilisez 1 des 8 ampoules gratuites."
+            JungleLanguage.DE -> "Kampfmodus ohne Zurücknehmen & Auto-Tipps. Spiele allein oder nutze 1 der 8 Gratis-Tipps."
+        }
+
+    fun battleHintRevealedBanner(moveText: String): String = when (currentLanguage) {
+        JungleLanguage.ZH_HANS -> "💡 本回合灯泡已解锁建议：$moveText（可点「帮我走这一步」）"
+        JungleLanguage.ZH_HANT -> "💡 本回合燈泡已解鎖建議：$moveText（可點「幫我走這一步」）"
+        JungleLanguage.EN -> "💡 Hint unlocked for this turn: $moveText (tap Execute Hint or play it yourself)"
+        JungleLanguage.JA -> "💡 このターンのヒント：$moveText（「この手を指す」で実行可能）"
+        JungleLanguage.KO -> "💡 이번 턴 힌트 활성화: $moveText ('추천 수 두기' 또는 직접 이동)"
+        JungleLanguage.ES -> "💡 Pista desbloqueada: $moveText (toca Jugar pista o muévela tú)"
+        JungleLanguage.FR -> "💡 Indice débloqué : $moveText (touchez Jouer l'indice ou jouez)"
+        JungleLanguage.DE -> "💡 Tipp für diesen Zug: $moveText (auf Tipp ausführen tippen)"
+    }
+
+    val noHintBulbsRemainingMsg: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "免费灯泡已全部用完 (0/8)，请全神贯注靠自己赢下对局！"
+            JungleLanguage.ZH_HANT -> "免費燈泡已全部用完 (0/8)，請全神貫注靠自己贏下對局！"
+            JungleLanguage.EN -> "All 8 free hint bulbs used (0/8). Rely on your own skill now!"
+            JungleLanguage.JA -> "無料電球を使い切りました (0/8)。ここからは自力で勝負しましょう！"
+            JungleLanguage.KO -> "무료 전구 8개를 모두 사용했습니다 (0/8). 이제 실력으로 승부하세요!"
+            JungleLanguage.ES -> "Usaste las 8 bombillas gratis (0/8). ¡Ahora confía en tu estrategia!"
+            JungleLanguage.FR -> "Les 8 ampoules gratuites sont épuisées (0/8). À vous de jouer !"
+            JungleLanguage.DE -> "Alle 8 Gratis-Tipps verbraucht (0/8). Jetzt zählt dein eigenes Können!"
+        }
+
+    val backToPlayHubLabel: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "大厅"
+            JungleLanguage.ZH_HANT -> "大廳"
+            JungleLanguage.EN -> "Hub"
+            JungleLanguage.JA -> "ホーム"
+            JungleLanguage.KO -> "로비"
+            JungleLanguage.ES -> "Inicio"
+            JungleLanguage.FR -> "Accueil"
+            JungleLanguage.DE -> "Menü"
+        }
+
+    fun battleAiLabel(level: Int): String = "Lv.$level ${levelTitle(level)}"
+
+    val battlePvpLabel: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "双人对战 · 无悔棋"
+            JungleLanguage.ZH_HANT -> "雙人對戰 · 無悔棋"
+            JungleLanguage.EN -> "2P Battle · No Undo"
+            JungleLanguage.JA -> "2人対戦 · 待った禁止"
+            JungleLanguage.KO -> "2인 대전 · 무르기 금지"
+            JungleLanguage.ES -> "2J Batalla · Sin deshacer"
+            JungleLanguage.FR -> "2J Combat · Sans annuler"
+            JungleLanguage.DE -> "2S Kampf · Kein Zurück"
+        }
+
+    fun nextLevelBtn(nextLevel: Int): String {
+        val clamped = nextLevel.coerceIn(1, 38)
+        return when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "挑战 Lv.$clamped"
+            JungleLanguage.ZH_HANT -> "挑戰 Lv.$clamped"
+            JungleLanguage.EN -> "Next: Lv.$clamped"
+            JungleLanguage.JA -> "次へ Lv.$clamped"
+            JungleLanguage.KO -> "다음 Lv.$clamped"
+            JungleLanguage.ES -> "Siguiente Lv.$clamped"
+            JungleLanguage.FR -> "Suivant Lv.$clamped"
+            JungleLanguage.DE -> "Nächste Lv.$clamped"
+        }
+    }
+
+    fun levelUnlockedToast(newLevel: Int): String {
+        val title = levelTitle(newLevel)
+        return when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "🎉 段位晋升！已解锁 Lv.$newLevel「$title」"
+            JungleLanguage.ZH_HANT -> "🎉 段位晉升！已解鎖 Lv.$newLevel「$title」"
+            JungleLanguage.EN -> "🎉 Rank Up! Unlocked Lv.$newLevel $title"
+            JungleLanguage.JA -> "🎉 昇格！Lv.$newLevel「$title」解放"
+            JungleLanguage.KO -> "🎉 승급! Lv.$newLevel「$title」해금"
+            JungleLanguage.ES -> "🎉 ¡Subiste de rango! Lv.$newLevel $title"
+            JungleLanguage.FR -> "🎉 Rang supérieur ! Lv.$newLevel $title"
+            JungleLanguage.DE -> "🎉 Aufstieg! Lv.$newLevel $title freigeschaltet"
+        }
+    }
+
+    val all38ClearedToast: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "🏆 至高荣耀！你已通关全部 38 个等级成为终极兽王！"
+            JungleLanguage.ZH_HANT -> "🏆 至高榮耀！你已通關全部 38 個等級成為終極獸王！"
+            JungleLanguage.EN -> "🏆 Supreme Glory! You conquered all 38 Jungle Chess levels!"
+            JungleLanguage.JA -> "🏆 最高栄誉！全38レベルを制覇し究極の獣王となりました！"
+            JungleLanguage.KO -> "🏆 최고 영예! 전체 38단계를 정복한 궁극의 야수왕입니다!"
+            JungleLanguage.ES -> "🏆 ¡Gloria Suprema! ¡Superaste los 38 niveles del Ajedrez Animal!"
+            JungleLanguage.FR -> "🏆 Gloire Suprême ! Vous avez vaincu les 38 niveaux !"
+            JungleLanguage.DE -> "🏆 Höchster Ruhm! Alle 38 Stufen bezwungen!"
+        }
+
+    val ruleBattleModeDesc: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "⚔️ 对战与 38 关：包含 Lv.1～Lv.38 渐进段位。对战模式禁止悔棋并隐藏自动提示，需独立对弈；全账号共享 8 个免费提示灯泡，点击即可获得单步最佳建议。"
+            JungleLanguage.ZH_HANT -> "⚔️ 對戰與 38 關：包含 Lv.1～Lv.38 漸進段位。對戰模式禁止悔棋並隱藏自動提示，需獨立對弈；全帳號共享 8 個免費提示燈泡，點擊即可獲得單步最佳建議。"
+            JungleLanguage.EN -> "⚔️ Battle & 38 Levels: Climb Lv.1–Lv.38! Battle Mode disables Undo and auto-hints for pure play; includes 8 free Hint Bulbs total for emergency 1-turn guidance."
+            JungleLanguage.JA -> "⚔️ バトル＆38段階：Lv.1〜38に挑む真剣勝負モードでは待った・自動ヒントが無効。合計8個の無料ヒント電球を要所で活用できます。"
+            JungleLanguage.KO -> "⚔️ 대전 & 38레벨: Lv.1~38까지 도전하세요! 대전 모드에서는 무르기와 자동 힌트가 비활성화되며 총 8개의 무료 힌트 전구가 제공됩니다."
+            JungleLanguage.ES -> "⚔️ Batalla y 38 Niveles: Sube del Nv.1 al 38 sin deshacer ni auto-pistas. Incluye 8 bombillas gratis en total para ayudas puntuales."
+            JungleLanguage.FR -> "⚔️ Combat & 38 Niveaux : Grimpez du Nv.1 au 38 sans annuler ni aide auto. Comprend 8 ampoules gratuites au total."
+            JungleLanguage.DE -> "⚔️ Kampf & 38 Stufen: Steige von St.1 bis 38 ohne Zurück & Auto-Hilfe. Enthält insgesamt 8 kostenlose Tipp-Lampen."
+        }
+
+    fun levelTitle(level: Int): String {
+        val clamped = level.coerceIn(1, 38)
+        val zhHans = listOf(
+            "初探丛林", "灵鼠探路", "灵猫初醒", "幽狼试爪", "孤狼巡夜",
+            "疾风猎犬", "赤焰战犬", "暗影猎豹", "奔雷猎豹", "青铜兽卫",
+            "斑斓猛虎", "啸林虎将", "赤鬃雄狮", "狮王近卫", "丛林策士",
+            "白银统领", "重甲战象", "踏岳巨象", "迷雾渡河", "陷阱大师",
+            "黄金前锋", "百兽教头", "秘境猎手", "疾雷奔袭", "铁血统帅",
+            "绝境守望", "翡翠棋圣", "御前谋臣", "紫金虎尊", "苍穹狮皇",
+            "神象督军", "深算鬼才", "钻石宗师", "无双棋豪", "九霄战尊",
+            "皇室御守", "半神棋魂", "终极兽王"
+        )
+        val zhHant = listOf(
+            "初探叢林", "靈鼠探路", "靈貓初醒", "幽狼試爪", "孤狼巡夜",
+            "疾風獵犬", "赤焰戰犬", "暗影獵豹", "奔雷獵豹", "青銅獸衛",
+            "斑斕猛虎", "嘯林虎將", "赤鬃雄獅", "獅王近衛", "叢林策士",
+            "白銀統領", "重甲戰象", "踏岳巨象", "迷霧渡河", "陷阱大師",
+            "黃金前鋒", "百獸教頭", "秘境獵手", "疾雷奔襲", "鐵血統帥",
+            "絕境守望", "翡翠棋聖", "御前謀臣", "紫金虎尊", "蒼穹獅皇",
+            "神象督軍", "深算鬼才", "鑽石宗師", "無雙棋豪", "九霄戰尊",
+            "皇室御守", "半神棋魂", "終極獸王"
+        )
+        val en = listOf(
+            "Jungle Novice", "Scout Rat", "Agile Cat", "Wolf Cub", "Prowling Wolf",
+            "Swift Dog", "Blaze Hound", "Shadow Leopard", "Thunder Leopard", "Bronze Guardian",
+            "Striped Tiger", "Roaring Tiger", "Flame Lion", "Lion Warden", "Jungle Tactician",
+            "Silver Commander", "Armored Elephant", "Mountain Elephant", "River Strategist", "Trap Master",
+            "Gold Vanguard", "Beast Instructor", "Relic Hunter", "Storm Striker", "Iron Marshal",
+            "Citadel Sentinel", "Emerald Sage", "Royal Advisor", "Imperial Tiger", "Sky Lion Lord",
+            "Mammoth Warlord", "Deep Mastermind", "Diamond Grandmaster", "Peerless Master", "Celestial Champion",
+            "Sovereign Keeper", "Demi-God Mind", "Ultimate Beast King"
+        )
+        val ja = listOf(
+            "密林見習い", "斥候ネズミ", "敏捷なネコ", "若きオオカミ", "夜巡り狼",
+            "疾風イヌ", "炎の番犬", "影ヒョウ", "迅雷ヒョウ", "青銅守護",
+            "斑トラ", "咆哮トラ将", "紅蓮ライオン", "獅子の近衛", "密林の策士",
+            "白銀司令", "重装ゾウ", "巨岳ゾウ", "渡河の知将", "罠の達人",
+            "黄金先鋒", "百獣師範", "秘境ハンター", "雷撃奇襲", "鉄血元帥",
+            "絶境の番人", "翡翠棋聖", "王宮参謀", "紫金虎尊", "蒼穹獅皇",
+            "神象督軍", "深謀鬼才", "ダイヤ宗師", "無双名人", "九霄覇者",
+            "王城守護神", "半神の棋魂", "究極獣王"
+        )
+        val ko = listOf(
+            "정글 입문자", "정찰 쥐", "날렵한 고양이", "새끼 늑대", "밤의 늑대",
+            "질풍 사냥개", "불꽃 투견", "그림자 표범", "번개 표범", "청동 수호자",
+            "줄무늬 호랑이", "포효 호장", "붉은 갈기 사자", "사자 근위병", "정글 책사",
+            "실버 사령관", "중갑 코끼리", "거산 코끼리", "도하 전략가", "함정 장인",
+            "골드 선봉장", "백수 교관", "유적 사냥꾼", "폭풍 기습자", "철혈 원수",
+            "절벽 파수꾼", "에메랄드 기성", "왕실 참모", "자금 호존", "창공 사자황",
+            "신상 도독", "심산 귀재", "다이아 종사", "무쌍 고수", "구천 패자",
+            "황실 수호신", "반신 기혼", "궁극의 야수왕"
+        )
+        val es = listOf(
+            "Novato", "Rata Exploradora", "Gato Ágil", "Lobo Joven", "Lobo Nocturno",
+            "Perro Veloz", "Sabueso Ígneo", "Leopardo Sombra", "Leopardo Trueno", "Guardián Bronce",
+            "Tigre Rayado", "Tigre Rugiente", "León Carmesí", "Escolta León", "Táctico Selva",
+            "Comandante Plata", "Elefante Blindado", "Elefante Colosal", "Estratega Río", "Maestro Trampas",
+            "Vanguardia Oro", "Instructor Bestias", "Cazador Reliquias", "Asalto Tormenta", "Mariscal Hierro",
+            "Centinela Real", "Sabio Esmeralda", "Consejero Real", "Tigre Imperial", "Señor León",
+            "Caudillo Mamut", "Genio Profundo", "Gran Maestro", "Maestro Sin Par", "Campeón Celeste",
+            "Guardián Soberano", "Mente Semidiós", "Rey Bestia Final"
+        )
+        val fr = listOf(
+            "Novice Jungle", "Rat Éclaireur", "Chat Agile", "Louveteau", "Loup Rôdeur",
+            "Chien Vif", "Limier Ardent", "Léopard Ombre", "Léopard Foudre", "Gardien Bronze",
+            "Tigre Rayé", "Tigre Rugissant", "Lion Pourpre", "Garde Lion", "Tacticien Jungle",
+            "Commandant Argent", "Éléphant Blindé", "Éléphant Monts", "Maître Rivière", "Maître Pièges",
+            "Avant-Garde Or", "Instructeur", "Chasseur Reliques", "Frappe Orage", "Maréchal Fer",
+            "Sentinelle Citadelle", "Sage Émeraude", "Conseiller Royal", "Tigre Impérial", "Roi Lion Ciel",
+            "Seigneur Mammouth", "Génie Profond", "Grand Maître", "Maître Hors Pair", "Champion Céleste",
+            "Gardien Souverain", "Esprit Demi-Dieu", "Roi Bête Ultime"
+        )
+        val de = listOf(
+            "Neuling", "Späher-Ratte", "Flinke Katze", "Wolfsjunges", "Nachtwolf",
+            "Flinker Hund", "Glut-Jagdhund", "Schatten-Leopard", "Donner-Leopard", "Bronze-Wächter",
+            "Streifen-Tiger", "Brüll-Tiger", "Flammen-Löwe", "Löwen-Wache", "Dschungel-Taktiker",
+            "Silber-Kommandeur", "Panzer-Elefant", "Berg-Elefant", "Fluss-Stratege", "Fallen-Meister",
+            "Gold-Vorhut", "Bestien-Lehrer", "Relikt-Jäger", "Sturm-Angreifer", "Eisen-Marschall",
+            "Zitadellen-Wächter", "Smaragd-Weiser", "Kron-Berater", "Kaiser-Tiger", "Himmels-Löwe",
+            "Mammut-Kriegsherr", "Tiefes Genie", "Diamant-Großmeister", "Meister Ohne Gleichen", "Himmels-Champion",
+            "Kron-Hüter", "Halbgott-Geist", "Ultimativer König"
+        )
+        val idx = clamped - 1
+        return when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> zhHans[idx]
+            JungleLanguage.ZH_HANT -> zhHant[idx]
+            JungleLanguage.EN -> en[idx]
+            JungleLanguage.JA -> ja[idx]
+            JungleLanguage.KO -> ko[idx]
+            JungleLanguage.ES -> es[idx]
+            JungleLanguage.FR -> fr[idx]
+            JungleLanguage.DE -> de[idx]
+        }
+    }
+
+    fun levelOrderSubtitle(baseRating: Int): String = when (currentLanguage) {
+        JungleLanguage.ZH_HANS -> "我方基准战力 $baseRating · 由弱到强递增"
+        JungleLanguage.ZH_HANT -> "我方基準戰力 $baseRating · 由弱到強遞增"
+        JungleLanguage.EN -> "Base Power $baseRating · Weak → Strong"
+        JungleLanguage.JA -> "基準戦力 $baseRating · 弱→強順"
+        JungleLanguage.KO -> "기준 전투력 $baseRating · 약→강 순"
+        JungleLanguage.ES -> "Poder base $baseRating · Débil → Fuerte"
+        JungleLanguage.FR -> "Force base $baseRating · Faible → Fort"
+        JungleLanguage.DE -> "Basisstärke $baseRating · Schwach → Stark"
+    }
+
+    fun levelPowerShortBadge(aiRating: Int, scoreGap: Int): String {
+        val gapStr = if (scoreGap >= 0) "+$scoreGap" else "$scoreGap"
+        return when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "战力$aiRating ($gapStr)"
+            JungleLanguage.ZH_HANT -> "戰力$aiRating ($gapStr)"
+            JungleLanguage.EN, JungleLanguage.ES, JungleLanguage.FR, JungleLanguage.DE -> "⚡$aiRating ($gapStr)"
+            JungleLanguage.JA -> "戦力$aiRating ($gapStr)"
+            JungleLanguage.KO -> "전투$aiRating ($gapStr)"
+        }
+    }
+
+    fun battlePowerDeltaBadge(aiRating: Int, scoreGap: Int): String {
+        val gapStr = if (scoreGap >= 0) "+$scoreGap" else "$scoreGap"
+        return when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "对手战力 $aiRating · 分差 $gapStr"
+            JungleLanguage.ZH_HANT -> "對手戰力 $aiRating · 分差 $gapStr"
+            JungleLanguage.EN -> "AI $aiRating · Gap $gapStr"
+            JungleLanguage.JA -> "相手 $aiRating · 差 $gapStr"
+            JungleLanguage.KO -> "상대 $aiRating · 격차 $gapStr"
+            JungleLanguage.ES -> "IA $aiRating · Dif $gapStr"
+            JungleLanguage.FR -> "IA $aiRating · Écart $gapStr"
+            JungleLanguage.DE -> "KI $aiRating · Diff $gapStr"
+        }
+    }
 
 }

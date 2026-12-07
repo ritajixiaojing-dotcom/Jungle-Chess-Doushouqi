@@ -117,6 +117,14 @@ enum class AIDifficulty {
     EASY, MEDIUM, HARD
 }
 
+enum class GamePlayMode {
+    BATTLE, LEARNING
+}
+
+enum class GameScreen {
+    PLAY_HUB, BATTLE, LEARNING
+}
+
 enum class StrategicDoctrine {
     LION_BLITZ,
     TIGER_LEAP,

@@ -128,12 +128,18 @@ internal class FastSearchEngine private constructor(
             difficulty: AIDifficulty,
             repetitionHashes: List<Long>,
             isPlayerHint: Boolean,
-            shouldCancel: (() -> Boolean)? = null
+            shouldCancel: (() -> Boolean)? = null,
+            levelConfig: LevelSearchConfig? = null
         ): List<FastRootResult> {
             val s = FastSearchEngine(boardMap, state, repetitionHashes, shouldCancel)
             val side = if (playerSide == PlayerColor.BLUE) 0 else 1
             s.rootSide = side
-            s.contempt = if (difficulty == AIDifficulty.HARD) 320 else 120
+            s.contempt = when {
+                isPlayerHint -> 240
+                levelConfig != null -> levelConfig.contempt
+                difficulty == AIDifficulty.HARD -> 320
+                else -> 120
+            }
             val rootHash = s.fullNodeHash(side)
             s.pathHashes[0] = rootHash
 
@@ -145,25 +151,38 @@ internal class FastSearchEngine private constructor(
             val minDepth: Int
             val budgetMs: Long
             if (isPlayerHint) {
-                targetMaxDepth = if (totalPieces <= 10) 7 else 6
+                targetMaxDepth = if (totalPieces <= 10) 9 else if (totalPieces <= 13) 8 else 7
                 minDepth = 4
-                budgetMs = 420L
+                budgetMs = 680L
+                s.maxQDepth = 5
+            } else if (levelConfig != null) {
+                targetMaxDepth = when {
+                    levelConfig.level >= 35 && totalPieces <= 10 -> 9
+                    levelConfig.level >= 32 && totalPieces <= 13 -> max(levelConfig.maxDepth, 8)
+                    else -> levelConfig.maxDepth
+                }
+                minDepth = levelConfig.minDepth
+                budgetMs = levelConfig.budgetMs
+                s.maxQDepth = levelConfig.qDepth
             } else {
                 when (difficulty) {
                     AIDifficulty.EASY -> {
-                        targetMaxDepth = 2
-                        minDepth = 2
-                        budgetMs = 150L
+                        targetMaxDepth = if (totalPieces <= 10) 4 else 3
+                        minDepth = 3
+                        budgetMs = 300L
+                        s.maxQDepth = 3
                     }
                     AIDifficulty.MEDIUM -> {
-                        targetMaxDepth = 4
+                        targetMaxDepth = if (totalPieces <= 10) 6 else 5
                         minDepth = 4
-                        budgetMs = 450L
+                        budgetMs = 600L
+                        s.maxQDepth = 4
                     }
                     AIDifficulty.HARD -> {
                         targetMaxDepth = if (totalPieces <= 10) 9 else if (totalPieces <= 14) 8 else 7
                         minDepth = 4
-                        budgetMs = 1050L
+                        budgetMs = 1250L
+                        s.maxQDepth = 5
                     }
                 }
             }
@@ -192,7 +211,8 @@ internal class FastSearchEngine private constructor(
                 val curPV1 = IntArray(rootCount)
                 val curPV2 = IntArray(rootCount)
 
-                val useAspiration = (difficulty == AIDifficulty.HARD && !isPlayerHint && depth >= 4) || (isPlayerHint && depth >= 4)
+                val fullSearchStrength = if (isPlayerHint) true else (levelConfig?.let { it.maxDepth >= 5 } ?: (difficulty != AIDifficulty.EASY))
+                val useAspiration = fullSearchStrength && depth >= 4
                 var aspDelta = 450
                 var alpha = if (useAspiration) prevBestScore - aspDelta else -INF
                 var beta = if (useAspiration) prevBestScore + aspDelta else INF
@@ -225,8 +245,10 @@ internal class FastSearchEngine private constructor(
                         val captured = s.board[toSq]
 
                         s.applySearchMove(fromSq, toSq, side)
+                        val childRepCount = s.gameHashCounts[s.fullNodeHash(1 - side)] ?: 0
                         s.pvLen[1] = 0
-                        val sc: Int = if (difficulty != AIDifficulty.HARD || i == 0) {
+                        val usePvs = if (isPlayerHint) true else (levelConfig?.let { it.maxDepth >= 4 } ?: (difficulty != AIDifficulty.EASY))
+                        val rawSc: Int = if (!usePvs || i == 0) {
                             -s.negaMax(1, depth - 1, -beta, -iterAlpha, 1 - side, allowNull = true)
                         } else {
                             var z = -s.negaMax(1, depth - 1, -iterAlpha - 1, -iterAlpha, 1 - side, allowNull = true)
@@ -241,6 +263,7 @@ internal class FastSearchEngine private constructor(
                             stepOk = false
                             break
                         }
+                        val sc = if (childRepCount >= 1 && rawSc > -500 && rawSc < MATE_THRESHOLD) rawSc - 240 else rawSc
                         curScores[i] = sc
                         curPV1[i] = if (s.pvLen[1] >= 1) s.pvTable[MAX_PLY] else 0
                         curPV2[i] = if (s.pvLen[1] >= 2) s.pvTable[MAX_PLY + 1] else 0
@@ -328,6 +351,7 @@ internal class FastSearchEngine private constructor(
     private var nodes = 0
     private var rootSide = 0
     private var contempt = 0
+    private var maxQDepth = 5
     private var deadlineNs = 0L
     private var minCompletedDepth = 4
     private var currentRootDepth = 1
@@ -796,7 +820,7 @@ internal class FastSearchEngine private constructor(
         if (board[FastSearchTables.BLUE_DEN_SQ] < 0) return if (side == 1) WIN_SCORE - ply else -WIN_SCORE + ply
 
         val standPat = evaluate(side)
-        if (qDepth >= 5 || ply >= MAX_PLY - 1) return standPat
+        if (qDepth >= maxQDepth || ply >= MAX_PLY - 1) return standPat
         var a = alpha
         if (standPat >= beta) return standPat
         if (standPat > a) a = standPat

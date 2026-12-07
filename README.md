@@ -2,11 +2,11 @@
 
 [![iOS Platform](https://img.shields.io/badge/Platform-iOS%2016%2B%20%7C%20iPadOS%20%7C%20macOS-blue?logo=apple)](https://apps.apple.com)
 [![Android Platform](https://img.shields.io/badge/Platform-Android%208.0%2B%20(API%2026--36)-green?logo=android)](https://play.google.com)
-[![iOS Status](https://img.shields.io/badge/App%20Store-v1.9.0%20In%20Review-success?logo=apple)]()
-[![Android Status](https://img.shields.io/badge/Google%20Play-Closed%20Testing%20(v1.9.0)-orange?logo=google-play)]()
+[![iOS Status](https://img.shields.io/badge/App%20Store-v2.0.0%20Uploaded-blue?logo=apple)]()
+[![Android Status](https://img.shields.io/badge/Google%20Play-v2.0.0%20Release%20Ready-orange?logo=google-play)]()
 [![License](https://img.shields.io/badge/License-MIT-purple.svg)](LICENSE)
 
-> 一款基于 **双原生架构 (iOS SwiftUI + Android Jetpack Compose)** 深度打造的现代化经典单机益智斗兽棋游戏。内置统一的 **7-Ply / 9-Ply 迭代深化 + PVS + 静态延伸博弈 AI 引擎**、实时异步深度战术推演、三大神兽战略绝技（神兽天降、妙手越级、寒冰禁锢）、三次重复和棋机制、双人同屏技能对战、全局音效开关及 8 国语言无缝体验。
+> 一款基于 **双原生架构 (iOS SwiftUI + Android Jetpack Compose)** 深度打造的现代化经典单机益智斗兽棋游戏。内置统一的 **7-Ply / 9-Ply 迭代深化 + PVS + 静态延伸博弈 AI 引擎**、灵动动物世界主界面 (`Play Hub`)、**38 段位阶梯闯关 (Lv.1–Lv.38)**、实时异步深度战术推演、三大神兽战略绝技（神兽天降、妙手越级、寒冰禁锢）、三次重复和棋机制、全局音效开关及 8 国语言无缝体验。
 
 ---
 
@@ -14,26 +14,30 @@
 
 | 平台 | 技术栈 | 当前版本 | 状态 / 渠道 | 说明 |
 | :--- | :--- | :--- | :--- | :--- |
-| 🍏 **iOS / iPadOS / macOS** | SwiftUI / Swift 6 | **v1.9.0 (Build 11)** | ⏳ **App Store 审核中** | 7-9 Ply 迭代深化 PVS 引擎、三连和棋、异步推荐、全技能可悔棋与陷阱规则完善 |
-| 🤖 **Android** | Jetpack Compose / Kotlin | **v1.9.0 (Build 14)** | 🧪 **Google Play Alpha 审核中** | FastSearchEngine 极速搜索、协同异步推演、多语言规则与视觉高亮全面升级 |
+| 🍏 **iOS / iPadOS / macOS** | SwiftUI / Swift 6 | **v2.0.0 (Build 12)** | ⏫ **已上传 App Store Connect** | 全新 Play Hub、38 段位分差匹配、对决无悔棋 + 8 次免费提示、学习模式精简优化 |
+| 🤖 **Android** | Jetpack Compose / Kotlin | **v2.0.0 (Build 15)** | 📦 **Signed AAB 已构建就绪** | 全新 Play Hub、墨绿草地与游鱼波浪池塘、河流蓝战术横幅、双引擎同步升级 |
 
 ### 🤖 Android 封闭测试 (Google Play Closed Testing) 参与方式
-Android 版本目前已正式发布至 Google Play 封闭测试（Closed Testing - Alpha Track）阶段，采用 Google Groups 自动化分发机制：
+Android 版本支持通过 Google Play 封闭测试（Closed Testing - Alpha Track）及商店通道分发，采用 Google Groups 自动化分发机制：
 1. **加入测试组**: 点击申请加入 [Jungle Chess Testers Google Group](https://groups.google.com/g/jungle-chess-testers) （群组邮箱：`jungle-chess-testers@googlegroups.com`）
 2. **网页端接受测试邀请**: 访问 [Google Play Web Testing 计划](https://play.google.com/apps/testing/com.ritastudio.junglechess) 点击“Become a tester”
 3. **移动端下载体验**: 通过 [Google Play Store 详情页](https://play.google.com/store/apps/details?id=com.ritastudio.junglechess) 下载安装并自动接收版本热更新
 
-### 🆕 v1.9.0 升级亮点 (Release Highlights)
-* **🚀 新一代大师级 AI 搜索引擎 (`FastSearchEngine`)**:
-  * 采用 **63 格扁平数组 + 增量 Zobrist + 无锁置换表**，实现 **7-Ply 中局 / 9-Ply 残局迭代深化搜索**（`~12-22 ms/步`）；
-  * 集成 **PVS 主变例搜索、Aspiration Windows 愿望窗口、Null-Move Pruning 空步裁剪、LMR 晚步缩减、Killer/History 启发与 5-Ply 静态延伸**；
-  * 彻底移除早期浅层规则覆盖陷阱（消除假陷阱退缩悬崖、河岸蹲坑、水中鼠误恐慌及合理兑子惩罚），引入 **Root Contempt** 积极求胜策略；
-  * 双端自主完成 **10 轮全流程对弈与规则单元测试**：Hard 对 Easy 双端均 **6/6 全胜**，iOS 29 项实机引擎断言 **100% 通过**，Android 32 项单元测试 **100% 通过**。
-* **🔧 规则与核心 Engine Bug 修复**:
-  * 完善 **敌方陷阱双向削弱规则**（踏入及由敌方陷阱向外普通捕食受限，保留妙手越级反制）；
-  * 修复 **妙手越级 / 寒冰禁锢无法悔棋**、**神兽回防踩毙冻结棋子未清冻态**、**AI 回防提示横幅被立刻清空** 及 **冰封困毙跳过回合漏扣越级回合数** 等问题；
-  * 新增 **三次重复局面 & 120 步无进展和棋判定**，区分占穴、全歼、困毙与和棋结算界面；
-  * 修复双端推荐走法高亮冲突、危险落点徽标优先级、非人类回合后台异步建议锁以及 8 语言大小写区域匹配。
+### 🆕 v2.0.0 升级亮点 (Release Highlights)
+* **🌿 全新灵动动物世界主界面 (`Play Hub`)**:
+  * 进入应用即呈现单一沉浸式动物世界首页，左上角常驻当前段位徽章，点击 **雄狮** 即可直接进入 **人机对决**，正下方保留墨绿风格 **学习模式** 入口，右上角提示弹窗按钮改为 **「我知道了，回到首页」**；
+  * 棋盘池塘新增流动水波与游鱼动效，陆地棋格与空白区采用首页同款墨绿配色搭配微风轻拂草叶，战术提示卡全面采用首页河流蓝渐变色。
+* **🏆 38 段位阶梯体系 (`Lv.1–Lv.38`, 从弱到强递增)**:
+  * 内置 `JungleLevelSystem` 统一段位模型，对手战力由 `500` 阶梯递进至 `3600`（玩家基准 `1200`，展示 `-700` 至 `+2400` 实力分差），配合前期新手容错曲线，确保逐级晋升体验顺滑。
+* **⚔️ 人机对决 & 学习模式全面重构**:
+  * **人机对决模式**: 移除“悔棋”功能与“无悔棋”提示角标，提供 **8 枚免费「帮我走」智慧灯泡**，挑战纯粹竞技博弈；
+  * **学习模式**: 默认选中 **轻松入门 (Casual)** 难度，隐藏悔棋按钮并强化后台 AI 与军师推演（`680ms` 异步推演、重复局面规避与智能技能释放时机），保留完整步态引导。
+* **✅ 双端全量验证**: Android 单元测试 `36/36` 通过、真机 Compose UI/引擎测试通过；iOS 引擎测试 `213 passed, 0 failed`、`Release Archive` 已上传 App Store Connect。
+
+### 📜 v1.9.0 核心引擎底座 (`FastSearchEngine`)
+* 采用 **63 格扁平数组 + 增量 Zobrist + 无锁置换表**，实现 **7-Ply 中局 / 9-Ply 残局迭代深化搜索**；
+* 集成 **PVS 主变例搜索、Aspiration Windows、Null-Move Pruning、LMR、Killer/History 启发与 5-Ply 静态延伸**；
+* 完善敌方陷阱双向削弱规则、三次重复 & 120 步无进展判和机制。
 
 ---
 

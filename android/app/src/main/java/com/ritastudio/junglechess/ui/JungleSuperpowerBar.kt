@@ -145,32 +145,65 @@ fun JungleSuperpowerBar(
             }
         }
 
-        // Row 2: Undo, Restart, Rules
+        // Row 2: Battle Mode -> 💡 Hint Bulb (8 Free) + Restart + Rules (NO Undo)
+        //        Learning Mode -> Restart + Rules (NO Undo button)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Undo
-            OutlinedButton(
-                onClick = { engine.undo() },
-                enabled = engine.history.isNotEmpty() && engine.winner == null && !engine.isDraw && !engine.isThinking,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(34.dp),
-                shape = RoundedCornerShape(10.dp),
-                contentPadding = PaddingValues(2.dp)
-            ) {
-                Text(lang.undoBtn, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            if (engine.isBattleMode) {
+                val hintUnlockedReady = engine.battleHintUnlockedThisTurn && engine.optimalAdvice != null
+                val hintComputing = engine.battleHintUnlockedThisTurn && engine.optimalAdvice == null
+                Button(
+                    onClick = {
+                        if (hintUnlockedReady) {
+                            engine.executeBestAdvice()
+                        } else if (!hintComputing) {
+                            engine.useBattleHintBulb()
+                        }
+                    },
+                    enabled = !controlsLocked && !hintComputing,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = when {
+                            hintUnlockedReady -> Color(0xFF2E7D32)
+                            hintComputing -> Color(0xFFFB8C00)
+                            engine.freeHintBulbsRemaining > 0 -> Color(0xFFF57C00)
+                            else -> Color(0xFFBDBDBD)
+                        },
+                        disabledContainerColor = Color(0xFFE0E0E0)
+                    ),
+                    modifier = Modifier
+                        .weight(1.3f)
+                        .height(34.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = when {
+                            hintUnlockedReady -> lang.battleHintActiveBtn
+                            hintComputing -> "⏳ ${lang.deducingBestMove}"
+                            else -> lang.battleHintBulbBtn(engine.freeHintBulbsRemaining)
+                        },
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (!controlsLocked && !hintComputing) Color.White else Color.Gray,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             // Restart
             OutlinedButton(
                 onClick = { engine.resetGame() },
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(if (engine.isBattleMode) 0.9f else 1f)
                     .height(34.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD32F2F)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = Color.White.copy(alpha = 0.94f),
+                    contentColor = Color(0xFFD32F2F)
+                ),
                 shape = RoundedCornerShape(10.dp),
                 contentPadding = PaddingValues(2.dp)
             ) {

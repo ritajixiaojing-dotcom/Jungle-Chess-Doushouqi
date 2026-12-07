@@ -333,6 +333,7 @@ nonisolated private final class FastSearchEngine {
     private var nodes: Int = 0
     private var rootSide: Int = 0
     private var contempt: Int = 0
+    private var maxQDepth: Int = 5
     private var deadline: Double = 0
     private var minCompletedDepth: Int = 4
     private var currentRootDepth: Int = 1
@@ -833,7 +834,7 @@ nonisolated private final class FastSearchEngine {
         if board[FastSearchTables.blueDenSq] < 0 { return (side == 1 ? Self.winScore - ply : -Self.winScore + ply) }
 
         let standPat = evaluate(sideToMove: side)
-        if qDepth >= 5 || ply >= Self.maxPly - 1 { return standPat }
+        if qDepth >= maxQDepth || ply >= Self.maxPly - 1 { return standPat }
         var a = alpha
         if standPat >= beta { return standPat }
         if standPat > a { a = standPat }
@@ -1062,12 +1063,19 @@ nonisolated private final class FastSearchEngine {
         state: SimState,
         difficulty: AIDifficulty,
         repetitionHashes: [UInt64],
-        isPlayerHint: Bool
+        isPlayerHint: Bool,
+        levelConfig: LevelSearchConfig? = nil
     ) -> [FastRootResult] {
         let s = FastSearchEngine(boardDict: boardDict, state: state, repHashes: repetitionHashes)
         let side = (playerSide == .blue ? 0 : 1)
         s.rootSide = side
-        s.contempt = (difficulty == .hard) ? 320 : 120
+        if isPlayerHint {
+            s.contempt = 240
+        } else if let cfg = levelConfig {
+            s.contempt = cfg.contempt
+        } else {
+            s.contempt = (difficulty == .hard) ? 320 : 120
+        }
         let rootHash = s.fullNodeHash(side: side)
         s.pathHashes[0] = rootHash
 
@@ -1079,23 +1087,38 @@ nonisolated private final class FastSearchEngine {
         let minDepth: Int
         let budgetSec: Double
         if isPlayerHint {
-            targetMaxDepth = totalPieces <= 10 ? 7 : 6
+            targetMaxDepth = totalPieces <= 10 ? 9 : (totalPieces <= 13 ? 8 : 7)
             minDepth = 4
-            budgetSec = 0.42
+            budgetSec = 0.68
+            s.maxQDepth = 5
+        } else if let cfg = levelConfig {
+            if cfg.level >= 35 && totalPieces <= 10 {
+                targetMaxDepth = 9
+            } else if cfg.level >= 32 && totalPieces <= 13 {
+                targetMaxDepth = max(cfg.maxDepth, 8)
+            } else {
+                targetMaxDepth = cfg.maxDepth
+            }
+            minDepth = cfg.minDepth
+            budgetSec = Double(cfg.budgetMs) / 1000.0
+            s.maxQDepth = cfg.qDepth
         } else {
             switch difficulty {
             case .easy:
-                targetMaxDepth = 2
-                minDepth = 2
-                budgetSec = 0.15
+                targetMaxDepth = totalPieces <= 10 ? 4 : 3
+                minDepth = 3
+                budgetSec = 0.30
+                s.maxQDepth = 3
             case .normal:
-                targetMaxDepth = 4
+                targetMaxDepth = totalPieces <= 10 ? 6 : 5
                 minDepth = 4
-                budgetSec = 0.45
+                budgetSec = 0.60
+                s.maxQDepth = 4
             case .hard:
                 targetMaxDepth = (totalPieces <= 10 ? 9 : (totalPieces <= 14 ? 8 : 7))
                 minDepth = 4
-                budgetSec = 1.05
+                budgetSec = 1.25
+                s.maxQDepth = 5
             }
         }
         s.minCompletedDepth = minDepth
@@ -1125,8 +1148,9 @@ nonisolated private final class FastSearchEngine {
             var curPV1 = [Int32](repeating: 0, count: rootCount)
             var curPV2 = [Int32](repeating: 0, count: rootCount)
 
-            // 对 Hard 使用 Aspiration Window，简单/中等与最终根评估精准全窗搜索
-            let useAspiration = (difficulty == .hard && !isPlayerHint && depth >= 4) || (isPlayerHint && depth >= 4)
+            // 对高阶搜索与提示使用 Aspiration Window，其余使用全窗搜索
+            let fullStrength = isPlayerHint || ((levelConfig?.maxDepth ?? (difficulty != .easy ? 7 : 0)) >= 5)
+            let useAspiration = fullStrength && depth >= 4
             var aspDelta = 450
             var alpha = useAspiration ? (prevBestScore - aspDelta) : -Self.inf
             var beta = useAspiration ? (prevBestScore + aspDelta) : Self.inf
@@ -1151,18 +1175,20 @@ nonisolated private final class FastSearchEngine {
                     }
 
                     let saved = s.makeSearchMove(m: m, side: side)
+                    let childRepCount = s.gameHashCounts[s.fullNodeHash(side: 1 - side)] ?? 0
                     s.pvLen[1] = 0
-                    let sc: Int
-                    if difficulty != .hard || i == 0 {
-                        // 对于 Easy/Normal 全宽展开每步以便准确定价；对于 Hard 首步全窗 PVS
-                        sc = -s.negaMax(ply: 1, depth: depth - 1, alpha: -beta, beta: -iterAlpha, side: 1 - side, allowNull: true)
+                    let usePvs = isPlayerHint || ((levelConfig?.maxDepth ?? (difficulty != .easy ? 7 : 0)) >= 4)
+                    let rawSc: Int
+                    if !usePvs || i == 0 {
+                        // 低等级全宽展开以便准确定价；高等级首步全窗 PVS
+                        rawSc = -s.negaMax(ply: 1, depth: depth - 1, alpha: -beta, beta: -iterAlpha, side: 1 - side, allowNull: true)
                     } else {
-                        // Hard 后续着法采用零窗 PVS
+                        // 后续着法采用零窗 PVS
                         var z = -s.negaMax(ply: 1, depth: depth - 1, alpha: -iterAlpha - 1, beta: -iterAlpha, side: 1 - side, allowNull: true)
                         if !s.aborted && z > iterAlpha && z < beta {
                             z = -s.negaMax(ply: 1, depth: depth - 1, alpha: -beta, beta: -iterAlpha, side: 1 - side, allowNull: true)
                         }
-                        sc = z
+                        rawSc = z
                     }
                     s.unmakeSearchMove(m: m, captured: saved.0, savedFrozenSq: saved.1, savedFrozenTurns: saved.2, savedBlueFrenzy: saved.3, savedRedFrenzy: saved.4, savedHash: saved.5)
 
@@ -1170,6 +1196,7 @@ nonisolated private final class FastSearchEngine {
                         stepOk = false
                         break
                     }
+                    let sc = (childRepCount >= 1 && rawSc > -500 && rawSc < Self.mateThreshold) ? (rawSc - 240) : rawSc
                     curScores[i] = sc
                     curPV1[i] = (s.pvLen[1] >= 1) ? s.pvTable[Self.maxPly] : 0
                     curPV2[i] = (s.pvLen[1] >= 2) ? s.pvTable[Self.maxPly + 1] : 0
@@ -1279,7 +1306,7 @@ class JungleGameEngine: ObservableObject {
     
     @Published var inspectPiece: Piece? = nil
     @Published var isVsAI: Bool = true
-    @Published var aiDifficulty: AIDifficulty = .hard
+    @Published var aiDifficulty: AIDifficulty = .easy
     @Published var isThinking: Bool = false
     @Published var isSoundMuted: Bool = UserDefaults.standard.bool(forKey: "jungle_chess_sound_muted_v1") {
         didSet {
@@ -1293,7 +1320,26 @@ class JungleGameEngine: ObservableObject {
     private var nonProgressPlies: Int = 0
     private var adviceTask: Task<Void, Never>? = nil
     private var aiTask: Task<Void, Never>? = nil
-    
+
+    // MARK: - v2.0 Play Hub · 38 关 · 对战/学习双模式状态
+    private let progressStore: JungleProgressStore
+
+    @Published var activeScreen: GameScreen = .playHub
+    @Published var playMode: GamePlayMode = .learning
+    @Published var currentBattleLevel: Int = 1
+    @Published var maxUnlockedLevel: Int = 1
+    @Published var clearedLevelCount: Int = 0
+    @Published var freeHintBulbsRemaining: Int = JungleLevelSystem.initialFreeHintBulbs
+    @Published var battleWins: Int = 0
+    @Published var battleHintUnlockedThisTurn: Bool = false
+    @Published var battleHintBlockedNotice: Bool = false
+    @Published var battleLevelUpMessage: String? = nil
+
+    var isBattleMode: Bool { playMode == .battle }
+    var currentLevelConfig: LevelSearchConfig? {
+        (isBattleMode && isVsAI) ? JungleLevelSystem.config(for: currentBattleLevel) : nil
+    }
+
     private var currentSimState: SimState {
         SimState(
             frozenPos: frozenPiecePos,
@@ -1303,12 +1349,152 @@ class JungleGameEngine: ObservableObject {
         )
     }
 
-    init() {
+    init(progressStore: JungleProgressStore? = nil) {
+        let store = progressStore ?? JungleProgressStore()
+        self.progressStore = store
+        self.maxUnlockedLevel = store.maxUnlockedLevel
+        self.currentBattleLevel = store.selectedLevel
+        self.clearedLevelCount = store.clearedLevelCount
+        self.freeHintBulbsRemaining = store.freeHintBulbs
+        self.battleWins = store.battleWins
+        if CommandLine.arguments.contains("-mockOpponentMove") || CommandLine.arguments.contains("-mockMidGame") {
+            self.activeScreen = .learning
+        }
         resetGame()
         if CommandLine.arguments.contains("-mockOpponentMove") {
             setupMockOpponentMove()
         } else if CommandLine.arguments.contains("-mockMidGame") {
             setupMockMidGame()
+        }
+    }
+
+    func selectBattleLevel(_ level: Int) {
+        let allowed = max(JungleLevelSystem.minLevel, min(maxUnlockedLevel, level))
+        currentBattleLevel = allowed
+        progressStore.selectedLevel = allowed
+    }
+
+    func enterBattleMode(level: Int? = nil, vsAI: Bool = true) {
+        let target = level ?? currentBattleLevel
+        let allowed = max(JungleLevelSystem.minLevel, min(maxUnlockedLevel, target))
+        currentBattleLevel = allowed
+        progressStore.selectedLevel = allowed
+        playMode = .battle
+        isVsAI = vsAI
+        aiDifficulty = .hard
+        activeScreen = .battle
+        resetGame()
+    }
+
+    func enterLearningMode() {
+        playMode = .learning
+        isVsAI = true
+        aiDifficulty = .easy
+        activeScreen = .learning
+        resetGame()
+    }
+
+    func returnToPlayHub() {
+        gameEpoch &+= 1
+        adviceTask?.cancel()
+        adviceTask = nil
+        aiTask?.cancel()
+        aiTask = nil
+        gameEpoch &+= 1
+        isThinking = false
+        currentBattleLevel = progressStore.selectedLevel
+        battleHintUnlockedThisTurn = false
+        battleHintBlockedNotice = false
+        optimalAdvice = nil
+        activeScreen = .playHub
+    }
+
+    func startNextBattleLevel() {
+        if currentBattleLevel < JungleLevelSystem.maxLevel {
+            let next = min(maxUnlockedLevel, currentBattleLevel + 1)
+            enterBattleMode(level: next, vsAI: true)
+        } else {
+            resetGame()
+        }
+    }
+
+    func resetBattleProgressForTesting() {
+        progressStore.resetAllForTesting()
+        maxUnlockedLevel = progressStore.maxUnlockedLevel
+        currentBattleLevel = progressStore.selectedLevel
+        clearedLevelCount = progressStore.clearedLevelCount
+        freeHintBulbsRemaining = progressStore.freeHintBulbs
+        battleWins = progressStore.battleWins
+        battleHintUnlockedThisTurn = false
+        battleHintBlockedNotice = false
+        battleLevelUpMessage = nil
+    }
+
+    func useBattleHintBulb(synchronous: Bool = false) {
+        guard isBattleMode && winner == nil && !isDraw && !isThinking else { return }
+        if isVsAI && currentTurn != .blue { return }
+
+        // 同一回合内不重复扣除灯泡
+        if battleHintUnlockedThisTurn {
+            if optimalAdvice == nil {
+                computePlayerOptimalMove()
+            }
+            autoSelectRecommendedPiece()
+            return
+        }
+
+        guard freeHintBulbsRemaining > 0 else {
+            selectedPos = nil
+            validMoves = []
+            dangerousMoves = []
+            battleHintBlockedNotice = true
+            return
+        }
+
+        let nextBulbs = freeHintBulbsRemaining - 1
+        freeHintBulbsRemaining = nextBulbs
+        progressStore.freeHintBulbs = nextBulbs
+        battleHintUnlockedThisTurn = true
+        battleHintBlockedNotice = false
+        playSound(type: .select)
+
+        if synchronous {
+            computePlayerOptimalMove()
+            autoSelectRecommendedPiece()
+        } else {
+            computePlayerOptimalMoveAsync()
+        }
+    }
+
+    private func handleWinDetected(victor: Player, reason: WinReason) {
+        winner = victor
+        winReason = reason
+        winAdvantagePercent = (victor == .blue) ? 100 : 0
+        isThinking = false
+        battleHintUnlockedThisTurn = false
+        optimalAdvice = nil
+        playSound(type: .win)
+
+        if isBattleMode && isVsAI && victor == .blue {
+            recordBattleVictory()
+        }
+    }
+
+    private func recordBattleVictory() {
+        battleWins += 1
+        progressStore.battleWins = battleWins
+        if currentBattleLevel > clearedLevelCount {
+            clearedLevelCount = currentBattleLevel
+            progressStore.clearedLevelCount = clearedLevelCount
+        }
+        if currentBattleLevel >= maxUnlockedLevel && maxUnlockedLevel < JungleLevelSystem.maxLevel {
+            let unlocked = maxUnlockedLevel + 1
+            maxUnlockedLevel = unlocked
+            progressStore.maxUnlockedLevel = unlocked
+            progressStore.selectedLevel = unlocked
+            battleLevelUpMessage = JungleLanguageManager.shared.levelUnlockedToast(unlocked)
+        } else if currentBattleLevel == JungleLevelSystem.maxLevel {
+            battleLevelUpMessage = JungleLanguageManager.shared.all38ClearedToast
         }
     }
     
@@ -1380,6 +1566,7 @@ class JungleGameEngine: ObservableObject {
     }
     
     func resetGame() {
+        gameEpoch &+= 1
         adviceTask?.cancel()
         adviceTask = nil
         aiTask?.cancel()
@@ -1399,6 +1586,9 @@ class JungleGameEngine: ObservableObject {
         isDraw = false
         winReason = nil
         optimalAdvice = nil
+        battleHintUnlockedThisTurn = false
+        battleHintBlockedNotice = false
+        battleLevelUpMessage = nil
         winAdvantagePercent = 50
         currentTurn = .blue
         
@@ -1491,7 +1681,7 @@ class JungleGameEngine: ObservableObject {
         }
         if let sel = selectedPos {
             validMoves = calculateValidMoves(from: sel)
-            dangerousMoves = calculateDangerousMoves(from: sel, moves: validMoves)
+            dangerousMoves = !isBattleMode ? calculateDangerousMoves(from: sel, moves: validMoves) : []
         }
         playSound(type: .win)
         updateRoundEvaluation()
@@ -1562,11 +1752,7 @@ class JungleGameEngine: ObservableObject {
                 selectedPos = nil
                 validMoves = []
                 dangerousMoves = []
-                optimalAdvice = nil
-                winner = targetPlayer
-                winReason = .allCaptured
-                winAdvantagePercent = (targetPlayer == .blue) ? 100 : 0
-                playSound(type: .win)
+                handleWinDetected(victor: targetPlayer, reason: .allCaptured)
                 return
             }
         }
@@ -1578,7 +1764,7 @@ class JungleGameEngine: ObservableObject {
             dangerousMoves = []
         } else if let sel = selectedPos {
             validMoves = calculateValidMoves(from: sel)
-            dangerousMoves = calculateDangerousMoves(from: sel, moves: validMoves)
+            dangerousMoves = !isBattleMode ? calculateDangerousMoves(from: sel, moves: validMoves) : []
         }
 
         if targetPlayer == .blue {
@@ -1644,7 +1830,7 @@ class JungleGameEngine: ObservableObject {
         frozenTurns = 1
         if let sel = selectedPos {
             validMoves = calculateValidMoves(from: sel)
-            dangerousMoves = calculateDangerousMoves(from: sel, moves: validMoves)
+            dangerousMoves = !isBattleMode ? calculateDangerousMoves(from: sel, moves: validMoves) : []
         }
         playSound(type: .win)
         updateRoundEvaluation()
@@ -1666,10 +1852,11 @@ class JungleGameEngine: ObservableObject {
                 playSound(type: .select)
                 return
             }
+            battleHintBlockedNotice = false
             selectedPos = pos
             inspectPiece = piece
             validMoves = calculateValidMoves(from: pos)
-            dangerousMoves = calculateDangerousMoves(from: pos, moves: validMoves)
+            dangerousMoves = !isBattleMode ? calculateDangerousMoves(from: pos, moves: validMoves) : []
             playSound(type: .select)
             return
         }
@@ -1731,11 +1918,16 @@ class JungleGameEngine: ObservableObject {
             playSound(type: .move)
         }
         
+        gameEpoch &+= 1
+        adviceTask?.cancel()
+        adviceTask = nil
         selectedPos = nil
         validMoves = []
         dangerousMoves = []
         threatenedPieces = []
         optimalAdvice = nil
+        battleHintUnlockedThisTurn = false
+        battleHintBlockedNotice = false
 
         let nextState = Self.advanceSimState(
             state: currentSimState,
@@ -1754,14 +1946,13 @@ class JungleGameEngine: ObservableObject {
         }
         
         if checkWin(afterMoveTo: to, by: movingPiece.owner) {
-            winner = movingPiece.owner
+            let winR: WinReason
             if case .den(let owner) = Self.getTileType(at: to), owner != movingPiece.owner {
-                winReason = .denEntry
+                winR = .denEntry
             } else {
-                winReason = .allCaptured
+                winR = .allCaptured
             }
-            winAdvantagePercent = (movingPiece.owner == .blue) ? 100 : 0
-            playSound(type: .win)
+            handleWinDetected(victor: movingPiece.owner, reason: winR)
             return
         }
         
@@ -1779,10 +1970,7 @@ class JungleGameEngine: ObservableObject {
                 skillBannerText = JungleLanguageManager.shared.freezeThawedSkipBanner(skippedPlayer: skippedName)
                 currentTurn = skippedPlayer.opponent
             } else {
-                winner = currentTurn.opponent
-                winReason = .stalemate
-                winAdvantagePercent = (winner == .blue) ? 100 : 0
-                playSound(type: .win)
+                handleWinDetected(victor: currentTurn.opponent, reason: .stalemate)
                 return
             }
         }
@@ -1840,6 +2028,7 @@ class JungleGameEngine: ObservableObject {
             let historySnap = self.history
             let doctrineSnap = self.currentDoctrine
             let difficultySnap = self.aiDifficulty
+            let levelConfigSnap = self.currentLevelConfig
             let repSnap = self.positionHashHistory
 
             let rawCandidates: [RawMoveCandidate] = await Task.detached(priority: .userInitiated) {
@@ -1851,7 +2040,8 @@ class JungleGameEngine: ObservableObject {
                     doctrine: doctrineSnap,
                     difficulty: difficultySnap,
                     repetitionHashes: repSnap,
-                    isPlayerHint: false
+                    isPlayerHint: false,
+                    levelConfig: levelConfigSnap
                 )
             }.value
 
@@ -1878,7 +2068,10 @@ class JungleGameEngine: ObservableObject {
     }
     
     func undo() {
+        // 对战模式彻底禁用悔棋
+        guard !isBattleMode else { return }
         guard !history.isEmpty, winner == nil, !isDraw else { return }
+        gameEpoch &+= 1
         adviceTask?.cancel()
         adviceTask = nil
         aiTask?.cancel()
@@ -1939,9 +2132,10 @@ class JungleGameEngine: ObservableObject {
     func executeBestAdvice() {
         guard winner == nil && !isDraw && !isThinking else { return }
         guard currentTurn == .blue || !isVsAI else { return }
+        if isBattleMode && !battleHintUnlockedThisTurn { return }
         if let advice = optimalAdvice {
             makeMove(from: advice.from, to: advice.to)
-        } else {
+        } else if !isBattleMode {
             computePlayerOptimalMove()
             if let advice = optimalAdvice {
                 makeMove(from: advice.from, to: advice.to)
@@ -1956,7 +2150,7 @@ class JungleGameEngine: ObservableObject {
             selectedPos = advice.from
             inspectPiece = advice.piece
             validMoves = calculateValidMoves(from: advice.from)
-            dangerousMoves = calculateDangerousMoves(from: advice.from, moves: validMoves)
+            dangerousMoves = !isBattleMode ? calculateDangerousMoves(from: advice.from, moves: validMoves) : []
         }
     }
     
@@ -2016,6 +2210,16 @@ class JungleGameEngine: ObservableObject {
             winAdvantagePercent = max(5, min(99, percent))
         }
         
+        if isBattleMode {
+            if !battleHintUnlockedThisTurn {
+                adviceTask?.cancel()
+                adviceTask = nil
+                optimalAdvice = nil
+            }
+            threatenedPieces = []
+            return
+        }
+
         if isVsAI && currentTurn == .red {
             adviceTask?.cancel()
             adviceTask = nil
@@ -2026,6 +2230,10 @@ class JungleGameEngine: ObservableObject {
     }
     
     private func scanThreatenedPieces(for player: Player) {
+        if isBattleMode {
+            self.threatenedPieces = []
+            return
+        }
         var threatened = Set<Position>()
         let opponent = player.opponent
         let state = currentSimState
@@ -2382,7 +2590,8 @@ class JungleGameEngine: ObservableObject {
         doctrine: StrategicDoctrine,
         difficulty: AIDifficulty,
         repetitionHashes: [UInt64] = [],
-        isPlayerHint: Bool = false
+        isPlayerHint: Bool = false,
+        levelConfig: LevelSearchConfig? = nil
     ) -> [RawMoveCandidate] {
         let rawResults = FastSearchEngine.searchRoot(
             boardDict: boardState,
@@ -2390,7 +2599,8 @@ class JungleGameEngine: ObservableObject {
             state: state,
             difficulty: difficulty,
             repetitionHashes: repetitionHashes,
-            isPlayerHint: isPlayerHint
+            isPlayerHint: isPlayerHint,
+            levelConfig: levelConfig
         )
         let myDen = (playerSide == .blue) ? Position(row: 8, col: 3) : Position(row: 0, col: 3)
         let enemyDen = (playerSide == .blue) ? Position(row: 0, col: 3) : Position(row: 8, col: 3)
@@ -2628,7 +2838,7 @@ class JungleGameEngine: ObservableObject {
         )
     }
 
-    func searchOptimalMoveCandidates(for playerSide: Player) -> [(from: Position, to: Position, piece: Piece, score: Int, advice: OptimalMoveAdvice)] {
+    func searchOptimalMoveCandidates(for playerSide: Player, levelConfig: LevelSearchConfig? = nil) -> [(from: Position, to: Position, piece: Piece, score: Int, advice: OptimalMoveAdvice)] {
         let raws = Self.searchRawCandidates(
             boardState: board,
             playerSide: playerSide,
@@ -2637,13 +2847,15 @@ class JungleGameEngine: ObservableObject {
             doctrine: currentDoctrine,
             difficulty: aiDifficulty,
             repetitionHashes: positionHashHistory,
-            isPlayerHint: false
+            isPlayerHint: false,
+            levelConfig: levelConfig
         )
         return raws.map { ($0.from, $0.to, $0.piece, $0.score, buildAdvice(for: $0, playerSide: playerSide)) }
     }
     
     // 🎯 玩家最优解决策（后台异步计算，仅在人工回合计算推荐；支持同步调用供立即走子/单测使用）
     func computePlayerOptimalMove() {
+        gameEpoch &+= 1
         adviceTask?.cancel()
         adviceTask = nil
         if winner != nil || isDraw || (isVsAI && currentTurn == .red) {
@@ -2669,6 +2881,7 @@ class JungleGameEngine: ObservableObject {
     }
 
     func computePlayerOptimalMoveAsync() {
+        gameEpoch &+= 1
         adviceTask?.cancel()
         adviceTask = nil
         if winner != nil || isDraw || (isVsAI && currentTurn == .red) {
@@ -2703,10 +2916,17 @@ class JungleGameEngine: ObservableObject {
                       self.winner == nil,
                       !self.isDraw,
                       self.currentTurn == playerSide else { return }
+                if self.isBattleMode && !self.battleHintUnlockedThisTurn { return }
                 if let best = raws.first {
                     self.optimalAdvice = self.buildAdvice(for: best, playerSide: playerSide)
+                    if self.isBattleMode && self.battleHintUnlockedThisTurn {
+                        self.autoSelectRecommendedPiece()
+                    }
                 } else {
                     self.optimalAdvice = nil
+                    if self.isBattleMode {
+                        self.battleHintUnlockedThisTurn = false
+                    }
                 }
             }
         }
@@ -2715,6 +2935,10 @@ class JungleGameEngine: ObservableObject {
     // MARK: - 🤖 红方电脑走棋与技能决策
     func evaluateAndTriggerAISkills() {
         guard currentTurn == .red && winner == nil && !isDraw else { return }
+        if let lvlCfg = currentLevelConfig {
+            if !lvlCfg.allowSkillUsage { return }
+            if lvlCfg.aiSkillChance < 100 && Int.random(in: 0..<100) >= lvlCfg.aiSkillChance { return }
+        }
         let blueDen = Position(row: 8, col: 3)
         let redDen = Position(row: 0, col: 3)
         let simState = currentSimState
@@ -2756,12 +2980,20 @@ class JungleGameEngine: ObservableObject {
             }
         }
         
-        // 3. ❄️ 控场冰封：当蓝方逼近红方兽穴，或蓝方开启越级狂暴威胁主力时
+        // 3. ❄️ 控场冰封：当蓝方逼近红方兽穴，或蓝方越级狂暴实际威胁红方高价值棋子/兽穴时
         if redFreezeSkillCount > 0 && frozenPiecePos == nil {
             let playerNearRedDen = board.first { pos, piece in
                 piece.owner == .blue && (abs(pos.row - 0) + abs(pos.col - 3) <= 2)
             }
-            if playerNearRedDen != nil || blueFrenzyRemainingTurns > 0 {
+            let urgentFrenzyThreat = blueFrenzyRemainingTurns > 0 && board.contains { pos, piece in
+                guard piece.owner == .blue && pos != frozenPiecePos else { return false }
+                return Self.calculateValidMovesOnBoard(boardState: board, from: pos, state: simState).contains { target in
+                    if target == redDen { return true }
+                    if let victim = board[target], victim.owner == .red, victim.type.rawValue >= 5 { return true }
+                    return false
+                }
+            }
+            if playerNearRedDen != nil || urgentFrenzyThreat {
                 activateFreezeSkill(for: .red)
                 return
             }
@@ -2796,25 +3028,44 @@ class JungleGameEngine: ObservableObject {
 
     private func commitAIChoice(rawCandidates: [RawMoveCandidate], preserveSkillBanner: Bool = false) {
         guard let first = rawCandidates.first else {
-            self.winner = .blue
-            self.winReason = .stalemate
-            self.winAdvantagePercent = 100
-            playSound(type: .win)
+            handleWinDetected(victor: .blue, reason: .stalemate)
             return
         }
         let chosen: RawMoveCandidate = {
+            if let lvlCfg = currentLevelConfig {
+                if first.score >= 850_000 { return first }
+                if lvlCfg.blunderPercent > 0 && rawCandidates.count > 1 && Int.random(in: 0..<100) < lvlCfg.blunderPercent {
+                    let band = rawCandidates.filter { $0.score >= first.score - lvlCfg.scoreWindow }
+                    let softer = (lvlCfg.level <= 5 && band.count > 1) ? Array(band.dropFirst()) : band
+                    return softer.randomElement() ?? first
+                }
+                if lvlCfg.scoreWindow > 0 {
+                    let tightWindow = min(lvlCfg.scoreWindow / 2, 700)
+                    let band = rawCandidates.filter { $0.score >= first.score - tightWindow }
+                    return band.randomElement() ?? first
+                }
+                if lvlCfg.level >= 35 && moveCount < 6 && board.count >= 14 && abs(first.score) < 5000 {
+                    let topTie = rawCandidates.prefix(2).filter { $0.score >= first.score - 8 }
+                    return topTie.randomElement() ?? first
+                }
+                return first
+            }
+            // 学习模式：严禁放水乱走，确保三档都聪明扎实
             switch aiDifficulty {
             case .hard:
-                if moveCount < 6 && board.count >= 14 && abs(first.score) < 5000 {
-                    let topTie = rawCandidates.prefix(2).filter { $0.score >= first.score - 12 }
+                if moveCount < 4 && board.count >= 14 && abs(first.score) < 5000 {
+                    let topTie = rawCandidates.prefix(2).filter { $0.score >= first.score - 6 }
                     return topTie.randomElement() ?? first
                 }
                 return first
             case .normal:
-                let topGroup = rawCandidates.prefix(2).filter { $0.score >= first.score - 35 }
-                return topGroup.randomElement() ?? first
+                if moveCount < 8 && abs(first.score) < 5000 {
+                    let topGroup = rawCandidates.prefix(2).filter { $0.score >= first.score - 12 }
+                    return topGroup.randomElement() ?? first
+                }
+                return first
             case .easy:
-                let topGroup = rawCandidates.filter { $0.score >= first.score - 180 }
+                let topGroup = rawCandidates.prefix(2).filter { $0.score >= first.score - 35 }
                 return topGroup.randomElement() ?? first
             }
         }()
@@ -2835,7 +3086,8 @@ class JungleGameEngine: ObservableObject {
             doctrine: currentDoctrine,
             difficulty: aiDifficulty,
             repetitionHashes: positionHashHistory,
-            isPlayerHint: false
+            isPlayerHint: false,
+            levelConfig: currentLevelConfig
         )
         self.isThinking = false
         commitAIChoice(rawCandidates: rawCandidates, preserveSkillBanner: skillUsed)
@@ -2950,7 +3202,8 @@ class JungleGameEngine: ObservableObject {
         guard let movingPiece = board[from] else { return nil }
         guard movingPiece.owner == .blue || !isVsAI else { return nil }
         guard validMoves.contains(pos) else { return nil }
-        
+        if isBattleMode && !battleHintUnlockedThisTurn { return nil }
+
         if optimalAdvice?.from == from && optimalAdvice?.to == pos {
             return optimalAdvice?.badgeText
         }
@@ -3064,45 +3317,60 @@ struct ContentView: View {
             let boardH = cellSize * 9.2
             
             ZStack {
-                LinearGradient(colors: [Color(red: 0.94, green: 0.98, blue: 0.93), Color(red: 0.88, green: 0.94, blue: 0.86)],
+                LinearGradient(colors: [Color(red: 0.04, green: 0.15, blue: 0.11), Color(red: 0.06, green: 0.22, blue: 0.16)],
                                startPoint: .top, endPoint: .bottom)
                     .ignoresSafeArea()
-                
-                VStack(spacing: 4) {
-                    headerView
-                        .frame(height: 38)
-                    difficultySelectorBar
-                        .frame(height: 30)
-                    skillBannerView
-                        .frame(height: 20)
-                    
-                    // 棋盘上方的长方形走棋攻略提示框（完全固定尺寸 90pt，充裕展示不吞字，彻底消除页面抖动与跳跃）
-                    fixedPromptCardView
-                        .frame(height: 90)
-                    
-                    Spacer(minLength: 2)
-                    
-                    // 棋盘主体（根据屏幕尺寸一次性固定绝对像素尺寸，居中渲染，绝不因走子或状态变化而缩放）
-                    BoardView(engine: engine, cellSize: cellSize)
-                        .frame(width: boardW, height: boardH)
-                    
-                    Spacer(minLength: 2)
-                    
-                    superpowerBar
-                        .frame(height: 36)
-                    bottomControls
-                        .frame(height: 44)
-                }
-                .padding(.vertical, 4)
-                
-                if engine.winner != nil || engine.isDraw {
-                    VictoryOverlay(
-                        winner: engine.winner,
-                        isDraw: engine.isDraw,
-                        isVsAI: engine.isVsAI,
-                        winReason: engine.winReason
-                    ) {
-                        engine.resetGame()
+
+                if engine.activeScreen == .playHub {
+                    JunglePlayHubView(engine: engine) {
+                        showRules = true
+                    }
+                } else {
+                    VStack(spacing: 4) {
+                        headerView
+                            .frame(height: 38)
+                        if engine.isBattleMode {
+                            battleStatusBar
+                                .frame(height: 30)
+                        } else {
+                            difficultySelectorBar
+                                .frame(height: 30)
+                        }
+                        skillBannerView
+                            .frame(height: 20)
+
+                        // 棋盘上方的长方形走棋攻略提示框（完全固定尺寸 90pt，充裕展示不吞字，彻底消除页面抖动与跳跃）
+                        fixedPromptCardView
+                            .frame(height: 90)
+
+                        Spacer(minLength: 2)
+
+                        // 棋盘主体（根据屏幕尺寸一次性固定绝对像素尺寸，居中渲染，绝不因走子或状态变化而缩放）
+                        BoardView(engine: engine, cellSize: cellSize)
+                            .frame(width: boardW, height: boardH)
+
+                        Spacer(minLength: 2)
+
+                        superpowerBar
+                            .frame(height: 36)
+                        bottomControls
+                            .frame(height: 44)
+                    }
+                    .padding(.vertical, 4)
+
+                    if engine.winner != nil || engine.isDraw {
+                        VictoryOverlay(
+                            winner: engine.winner,
+                            isDraw: engine.isDraw,
+                            isVsAI: engine.isVsAI,
+                            winReason: engine.winReason,
+                            isBattleMode: engine.isBattleMode,
+                            battleLevel: engine.currentBattleLevel,
+                            levelUpMessage: engine.battleLevelUpMessage,
+                            onNextLevel: { engine.startNextBattleLevel() },
+                            onReturnHub: { engine.returnToPlayHub() },
+                            onRestart: { engine.resetGame() }
+                        )
                     }
                 }
             }
@@ -3114,10 +3382,23 @@ struct ContentView: View {
     
     private var headerView: some View {
         HStack(spacing: 6) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(lang.appTitle)
-                    .font(.system(size: 18, weight: .black, design: .rounded))
+            Button(action: {
+                engine.returnToPlayHub()
+            }) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 12, weight: .bold))
                     .foregroundColor(Color(red: 0.15, green: 0.38, blue: 0.15))
+                    .frame(width: 28, height: 28)
+                    .background(Color.white)
+                    .clipShape(Circle())
+                    .shadow(color: .black.opacity(0.06), radius: 2)
+            }
+            .accessibilityLabel(lang.backToPlayHubLabel)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text((engine.isBattleMode && engine.isVsAI) ? "Lv.\(engine.currentBattleLevel) \(lang.levelTitle(engine.currentBattleLevel))" : lang.appTitle)
+                    .font(.system(size: 15.5, weight: .black, design: .rounded))
+                    .foregroundColor(Color(red: 0.91, green: 0.96, blue: 0.91))
                     .lineLimit(1)
                     .minimumScaleFactor(0.65)
                     .layoutPriority(1)
@@ -3126,17 +3407,17 @@ struct ContentView: View {
                     if engine.isVsAI {
                         Text("🔵 \(lang.playerName(.blue)): \(engine.winAdvantagePercent)% · \(lang.moveCountLabel(engine.moveCount))")
                             .font(.system(size: 10.5, weight: .bold))
-                            .foregroundColor(.blue)
+                            .foregroundColor(Color(red: 0.39, green: 0.71, blue: 0.96))
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                         
                         Text("• 🔴 \(lang.aiSkillsTitle): 🛡️\(engine.redShieldSkillCount) ✨\(engine.redFrenzySkillCount) ❄️\(engine.redFreezeSkillCount)")
                             .font(.system(size: 9.5, weight: .bold))
-                            .foregroundColor(.red)
+                            .foregroundColor(Color(red: 1.0, green: 0.47, blue: 0.47))
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                     } else {
-                        let activeColor: Color = engine.currentTurn == .blue ? .blue : .red
+                        let activeColor: Color = engine.currentTurn == .blue ? Color(red: 0.39, green: 0.71, blue: 0.96) : Color(red: 1.0, green: 0.47, blue: 0.47)
                         let activeDot = engine.currentTurn == .blue ? "🔵" : "🔴"
                         let bluePct = engine.winAdvantagePercent
                         let redPct = 100 - bluePct
@@ -3167,7 +3448,9 @@ struct ContentView: View {
             Menu {
                 Button(action: {
                     lang.setFollowSystem()
-                    engine.computePlayerOptimalMove()
+                    if !engine.isBattleMode || engine.battleHintUnlockedThisTurn {
+                        engine.computePlayerOptimalMove()
+                    }
                 }) {
                     HStack {
                         Text(lang.systemDefaultText)
@@ -3182,7 +3465,9 @@ struct ContentView: View {
                 ForEach(JungleLanguage.allCases) { item in
                     Button(action: {
                         lang.setLanguage(item)
-                        engine.computePlayerOptimalMove()
+                        if !engine.isBattleMode || engine.battleHintUnlockedThisTurn {
+                            engine.computePlayerOptimalMove()
+                        }
                     }) {
                         HStack {
                             Text(item.displayName)
@@ -3224,6 +3509,31 @@ struct ContentView: View {
         .padding(.horizontal, 14)
     }
     
+    private var battleStatusBar: some View {
+        HStack(spacing: 6) {
+            Text(engine.isVsAI ? "⚔️ \(lang.battleAiLabel(engine.currentBattleLevel))" : "⚔️ \(lang.battlePvpLabel)")
+                .font(.system(size: 11, weight: .black))
+                .foregroundColor(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 5)
+                .padding(.horizontal, 8)
+                .background(Color(red: 0.11, green: 0.37, blue: 0.13))
+                .cornerRadius(8)
+
+            Text("💡 \(engine.freeHintBulbsRemaining)/8")
+                .font(.system(size: 10.5, weight: .black))
+                .foregroundColor(engine.freeHintBulbsRemaining > 0 ? .orange : .gray)
+                .lineLimit(1)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(engine.freeHintBulbsRemaining > 0 ? Color.white.opacity(0.92) : Color.gray.opacity(0.25))
+                .cornerRadius(8)
+        }
+        .padding(.horizontal, 14)
+    }
+
     private var difficultySelectorBar: some View {
         HStack(spacing: 6) {
             ForEach(AIDifficulty.allCases) { diff in
@@ -3270,7 +3580,19 @@ struct ContentView: View {
     }
     
     private var fixedPromptCardView: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        let visibleAdvice = (!engine.isBattleMode || engine.battleHintUnlockedThisTurn) ? engine.optimalAdvice : nil
+        let isRiverBlue = true
+        let riverGradient = LinearGradient(
+            colors: [
+                Color(red: 0.0, green: 0.41, blue: 0.36),
+                Color(red: 0.0, green: 0.51, blue: 0.56),
+                Color(red: 0.0, green: 0.67, blue: 0.76),
+                Color(red: 0.0, green: 0.51, blue: 0.56)
+            ],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+        return VStack(alignment: .leading, spacing: 2) {
             if let selected = engine.selectedPos, let piece = engine.board[selected] {
                 // 1. 玩家主动选中棋子状态：展示选中棋子吃子规则与指引
                 HStack(spacing: 6) {
@@ -3278,7 +3600,7 @@ struct ContentView: View {
                         .font(.system(size: 15))
                     Text(lang.formatAnimalTitle(piece.type, isFull: true))
                         .font(.system(size: 13, weight: .black))
-                        .foregroundColor(piece.owner.color)
+                        .foregroundColor(isRiverBlue ? .white : piece.owner.color)
                     
                     Spacer()
                     
@@ -3294,7 +3616,7 @@ struct ContentView: View {
                 
                 Text(lang.animalEatRule(piece.type))
                     .font(.system(size: 11, weight: .bold))
-                    .foregroundColor(.primary)
+                    .foregroundColor(isRiverBlue ? Color(red: 0.88, green: 0.97, blue: 0.98) : .primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                     .frame(height: 18)
@@ -3304,12 +3626,17 @@ struct ContentView: View {
                         .font(.system(size: 11))
                     Text(lang.selectedPieceInstruction)
                         .font(.system(size: 9.5, weight: .medium))
-                        .foregroundColor(Color(red: 0.1, green: 0.45, blue: 0.15))
+                        .foregroundColor(isRiverBlue ? .white : Color(red: 0.1, green: 0.45, blue: 0.15))
                         .lineLimit(2)
                         .minimumScaleFactor(0.75)
                 }
+                .padding(.horizontal, isRiverBlue ? 6 : 0)
+                .padding(.vertical, isRiverBlue ? 2 : 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(height: 36)
-            } else if let advice = engine.optimalAdvice {
+                .background(isRiverBlue ? Color(red: 0.0, green: 0.21, blue: 0.25).opacity(0.45) : Color.clear)
+                .cornerRadius(5)
+            } else if let advice = visibleAdvice {
                 // 2. 走棋攻略模式：展示3步推演与大师策略
                 HStack(spacing: 6) {
                     Text(advice.isEmergency ? "🚨" : (advice.isWin ? "🏆" : (advice.isTrade ? "⚡️" : "👑")))
@@ -3317,7 +3644,7 @@ struct ContentView: View {
                     
                     Text(advice.headline)
                         .font(.system(size: 13, weight: .black))
-                        .foregroundColor(advice.isEmergency ? .red : (advice.isWin ? .orange : (advice.isTrade ? Color.purple : Color(red: 0.1, green: 0.55, blue: 0.15))))
+                        .foregroundColor(isRiverBlue ? .white : (advice.isEmergency ? .red : (advice.isWin ? .orange : (advice.isTrade ? Color.purple : Color(red: 0.1, green: 0.55, blue: 0.15)))))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     
@@ -3328,10 +3655,10 @@ struct ContentView: View {
                     }) {
                         Text(lang.highlightBtn)
                             .font(.system(size: 10, weight: .bold))
-                            .foregroundColor(.blue)
+                            .foregroundColor(isRiverBlue ? Color(red: 0.17, green: 0.10, blue: 0.01) : .blue)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(Color.blue.opacity(0.1))
+                            .background(isRiverBlue ? Color(red: 1.0, green: 0.79, blue: 0.16) : Color.blue.opacity(0.1))
                             .cornerRadius(4)
                     }
                 }
@@ -3339,7 +3666,7 @@ struct ContentView: View {
                 
                 Text(advice.detailReason)
                     .font(.system(size: 11, weight: .bold))
-                    .foregroundColor(.primary)
+                    .foregroundColor(isRiverBlue ? Color(red: 0.88, green: 0.97, blue: 0.98) : .primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                     .frame(height: 18)
@@ -3347,37 +3674,100 @@ struct ContentView: View {
                 HStack(alignment: .top, spacing: 4) {
                     Text(lang.depth3DeductionTitle)
                         .font(.system(size: 10, weight: .black))
-                        .foregroundColor(.purple)
+                        .foregroundColor(isRiverBlue ? Color(red: 1.0, green: 0.88, blue: 0.51) : .purple)
                     Text(advice.forecast3Steps.isEmpty ? lang.depth3DefaultMotto : advice.forecast3Steps)
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(Color(red: 0.3, green: 0.2, blue: 0.5))
+                        .foregroundColor(isRiverBlue ? .white : Color(red: 0.3, green: 0.2, blue: 0.5))
                         .lineLimit(2)
                         .minimumScaleFactor(0.75)
                 }
+                .padding(.horizontal, isRiverBlue ? 6 : 0)
+                .padding(.vertical, isRiverBlue ? 2 : 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(height: 36)
+                .background(isRiverBlue ? Color(red: 0.0, green: 0.21, blue: 0.25).opacity(0.45) : Color.clear)
+                .cornerRadius(5)
+            } else if engine.isBattleMode {
+                // 3. 对战模式默认态：首页河流色号蓝卡片 + 对手战力分差
+                let cfg = JungleLevelSystem.config(for: engine.currentBattleLevel)
+                let gap = cfg.scoreGap
+                HStack(spacing: 6) {
+                    Text(engine.isThinking ? "🤖" : (engine.battleHintUnlockedThisTurn ? "💡" : "⚔️"))
+                        .font(.system(size: 15))
+                    Text(engine.isThinking ? lang.aiThinkingText : (engine.battleHintUnlockedThisTurn ? lang.deducingBestMove : lang.battleModeTitle))
+                        .font(.system(size: 12.5, weight: .black))
+                        .foregroundColor(engine.isThinking ? Color(red: 1.0, green: 0.88, blue: 0.51) : .white)
+                        .lineLimit(1)
+                    Spacer()
+                    Text(lang.freeHintBulbsBanner(engine.freeHintBulbsRemaining))
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundColor(engine.freeHintBulbsRemaining > 0 ? Color(red: 1.0, green: 0.84, blue: 0.31) : Color.gray.opacity(0.85))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(engine.freeHintBulbsRemaining > 0 ? Color(red: 0.0, green: 0.30, blue: 0.25).opacity(0.85) : Color.black.opacity(0.35))
+                        .cornerRadius(4)
+                }
+                .frame(height: 22)
+
+                HStack(spacing: 6) {
+                    Text(engine.isVsAI ? lang.battleAiLabel(engine.currentBattleLevel) : lang.battlePvpLabel)
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(Color(red: 0.88, green: 0.97, blue: 0.98))
+                        .lineLimit(1)
+                    Spacer()
+                    if engine.isVsAI {
+                        Text(lang.battlePowerDeltaBadge(aiRating: cfg.aiRating, scoreGap: gap))
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1.5)
+                            .background(
+                                gap < 0 ? Color(red: 0.11, green: 0.37, blue: 0.13).opacity(0.85) :
+                                (gap <= 600 ? Color(red: 0.90, green: 0.32, blue: 0.0).opacity(0.85) : Color(red: 0.72, green: 0.11, blue: 0.11).opacity(0.85))
+                            )
+                            .cornerRadius(4)
+                    }
+                }
+                .frame(height: 18)
+
+                HStack(spacing: 4) {
+                    Text(engine.battleHintBlockedNotice ? "⚠️" : "🛡️")
+                        .font(.system(size: 11))
+                    Text(engine.battleHintBlockedNotice ? lang.noHintBulbsRemainingMsg : lang.battleIndependentPrompt)
+                        .font(.system(size: 9.5, weight: .medium))
+                        .foregroundColor(engine.battleHintBlockedNotice ? Color(red: 1.0, green: 0.88, blue: 0.51) : .white)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.75)
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 36)
+                .background(engine.battleHintBlockedNotice ? Color(red: 0.31, green: 0.20, blue: 0.18).opacity(0.75) : Color(red: 0.0, green: 0.21, blue: 0.25).opacity(0.45))
+                .cornerRadius(5)
             } else {
-                // 3. AI思考/等待中：占位文案，确保高度尺寸完全一致
+                // 4. 学习模式AI思考/等待中：同样采用首页河流色号蓝与高对比文字
                 HStack(spacing: 6) {
                     Text(engine.isThinking ? "🤖" : "💡")
                         .font(.system(size: 15))
                     Text(engine.isThinking ? lang.aiThinkingText : lang.deducingBestMove)
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundColor(.secondary)
+                        .font(.system(size: 12, weight: .black))
+                        .foregroundColor(engine.isThinking ? Color(red: 1.0, green: 0.88, blue: 0.51) : .white)
                         .lineLimit(1)
                     Spacer()
                     Text(lang.aiRealtimeBadge)
                         .font(.system(size: 9, weight: .bold))
-                        .foregroundColor(Color(red: 0.1, green: 0.5, blue: 0.2))
+                        .foregroundColor(Color(red: 0.65, green: 0.84, blue: 0.65))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(Color.green.opacity(0.12))
+                        .background(Color(red: 0.0, green: 0.30, blue: 0.25).opacity(0.85))
                         .cornerRadius(4)
                 }
                 .frame(height: 22)
                 
                 Text(lang.waitingMoveHint)
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundColor(.secondary.opacity(0.8))
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundColor(Color(red: 0.88, green: 0.97, blue: 0.98))
                     .lineLimit(1)
                     .frame(height: 18)
                 
@@ -3386,31 +3776,34 @@ struct ContentView: View {
                         .font(.system(size: 11))
                     Text(lang.tacticalDeepSearchHint)
                         .font(.system(size: 9.5, weight: .medium))
-                        .foregroundColor(Color(red: 0.1, green: 0.45, blue: 0.15))
+                        .foregroundColor(.white)
                         .lineLimit(2)
                         .minimumScaleFactor(0.75)
                 }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(height: 36)
+                .background(Color(red: 0.0, green: 0.21, blue: 0.25).opacity(0.45))
+                .cornerRadius(5)
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .frame(height: 90)
+        .frame(height: 92)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            engine.optimalAdvice?.isEmergency == true ? Color.red.opacity(0.12) :
-            (engine.optimalAdvice?.isTrade == true ? Color.purple.opacity(0.12) : Color.white.opacity(0.95))
-        )
+        .background(riverGradient)
         .cornerRadius(10)
         .overlay(
             RoundedRectangle(cornerRadius: 10)
                 .stroke(
-                    engine.optimalAdvice?.isEmergency == true ? Color.red :
-                    (engine.optimalAdvice?.isTrade == true ? Color.purple : Color.green.opacity(0.6)),
+                    engine.battleHintBlockedNotice
+                    ? Color(red: 1.0, green: 0.79, blue: 0.16)
+                    : Color(red: 0.30, green: 0.82, blue: 0.88).opacity(0.72),
                     lineWidth: 1.5
                 )
         )
-        .shadow(color: .black.opacity(0.04), radius: 2)
+        .shadow(color: .black.opacity(0.08), radius: 3)
         .padding(.horizontal, 14)
         .clipped()
     }
@@ -3468,46 +3861,65 @@ struct ContentView: View {
     }
     
     private var bottomControls: some View {
-        HStack(spacing: 6) {
-            Button(action: { engine.executeBestAdvice() }) {
-                HStack(spacing: 4) {
-                    Image(systemName: engine.optimalAdvice?.isEmergency == true ? "shield.fill" : (engine.optimalAdvice?.isWin == true ? "trophy.fill" : "sparkles"))
-                    Text(lang.moveForMeBtn)
-                        .multilineTextAlignment(.center)
-                        .font(.system(size: 12, weight: .black))
-                        .lineLimit(2)
+        let turnLocked = engine.winner != nil || engine.isDraw || engine.isThinking || (engine.isVsAI && engine.currentTurn != .blue)
+        return HStack(spacing: 6) {
+            if engine.isBattleMode {
+                let hintReady = engine.battleHintUnlockedThisTurn && engine.optimalAdvice != nil
+                let hintComputing = engine.battleHintUnlockedThisTurn && engine.optimalAdvice == nil
+                Button(action: {
+                    if hintReady {
+                        engine.executeBestAdvice()
+                    } else if !hintComputing {
+                        engine.useBattleHintBulb()
+                    }
+                }) {
+                    Text(hintReady ? lang.battleHintActiveBtn : (hintComputing ? "⏳ \(lang.deducingBestMove)" : lang.battleHintBulbBtn(engine.freeHintBulbsRemaining)))
+                        .font(.system(size: 12.5, weight: .black))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(
+                            hintReady
+                            ? LinearGradient(colors: [Color.green, Color(red: 0.1, green: 0.6, blue: 0.3)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                            : (engine.freeHintBulbsRemaining > 0 || hintComputing
+                               ? LinearGradient(colors: [Color.orange, Color(red: 0.9, green: 0.45, blue: 0.0)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                               : LinearGradient(colors: [Color.gray.opacity(0.55), Color.gray.opacity(0.45)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        )
+                        .foregroundColor(.white)
+                        .cornerRadius(12)
+                        .shadow(color: .orange.opacity(0.25), radius: 3, y: 1)
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-                .background(
-                    engine.optimalAdvice?.isEmergency == true ?
-                    LinearGradient(colors: [Color.red, Color.orange], startPoint: .topLeading, endPoint: .bottomTrailing) :
-                    (engine.optimalAdvice?.isTrade == true ?
-                     LinearGradient(colors: [Color.purple, Color.indigo], startPoint: .topLeading, endPoint: .bottomTrailing) :
-                     LinearGradient(colors: [Color.green, Color(red: 0.1, green: 0.6, blue: 0.3)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                )
-                .foregroundColor(.white)
-                .cornerRadius(12)
-                .shadow(color: .green.opacity(0.35), radius: 4, y: 2)
-            }
-            .disabled(engine.winner != nil || engine.isDraw || engine.isThinking || (engine.isVsAI && engine.currentTurn != .blue))
-            
-            Button(action: { engine.undo() }) {
-                Label(lang.undoBtn, systemImage: "arrow.uturn.backward.circle.fill")
-                    .font(.system(size: 13, weight: .bold))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 10)
-                    .background(Color.white)
-                    .foregroundColor(engine.history.isEmpty || engine.winner != nil || engine.isDraw || engine.isThinking ? .secondary : .blue)
+                .disabled(turnLocked || hintComputing)
+            } else {
+                Button(action: { engine.executeBestAdvice() }) {
+                    HStack(spacing: 4) {
+                        Image(systemName: engine.optimalAdvice?.isEmergency == true ? "shield.fill" : (engine.optimalAdvice?.isWin == true ? "trophy.fill" : "sparkles"))
+                        Text(lang.moveForMeBtn)
+                            .multilineTextAlignment(.center)
+                            .font(.system(size: 12, weight: .black))
+                            .lineLimit(2)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(
+                        engine.optimalAdvice?.isEmergency == true ?
+                        LinearGradient(colors: [Color.red, Color.orange], startPoint: .topLeading, endPoint: .bottomTrailing) :
+                        (engine.optimalAdvice?.isTrade == true ?
+                         LinearGradient(colors: [Color.purple, Color.indigo], startPoint: .topLeading, endPoint: .bottomTrailing) :
+                         LinearGradient(colors: [Color.green, Color(red: 0.1, green: 0.6, blue: 0.3)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    )
+                    .foregroundColor(.white)
                     .cornerRadius(12)
-                    .shadow(color: .black.opacity(0.06), radius: 2)
+                    .shadow(color: .green.opacity(0.35), radius: 4, y: 2)
+                }
+                .disabled(turnLocked)
             }
-            .disabled(engine.history.isEmpty || engine.winner != nil || engine.isDraw || engine.isThinking)
             
             Button(action: { engine.resetGame() }) {
                 Label(lang.restartBtn, systemImage: "arrow.clockwise.circle.fill")
                     .font(.system(size: 13, weight: .bold))
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, 10)
                     .padding(.vertical, 10)
                     .background(Color.white)
                     .foregroundColor(.red)
@@ -3539,82 +3951,106 @@ struct BoardView: View {
     var body: some View {
         let boardW = cellSize * 7.0
         let boardH = cellSize * 9.0
-        
-        ZStack(alignment: .topLeading) {
-            // 1. 底层棋盘网格
-            VStack(spacing: 0) {
-                ForEach(0..<9, id: \.self) { r in
-                    HStack(spacing: 0) {
-                        ForEach(0..<7, id: \.self) { c in
-                            let pos = Position(row: r, col: c)
-                            let tileType = engine.getTileType(at: pos)
-                            
-                            let isRecommendedDest = engine.optimalAdvice?.to == pos && (engine.selectedPos == nil || engine.selectedPos == engine.optimalAdvice?.from)
-                            let actionBadge: String? = {
-                                if let selected = engine.selectedPos {
-                                    return engine.getActionBadge(for: pos, from: selected)
-                                } else if isRecommendedDest {
-                                    return engine.optimalAdvice?.badgeText
-                                }
-                                return nil
-                            }()
-                            
-                            let lastOpMove = engine.lastOpponentMove
-                            let isOpponentSource = (lastOpMove?.from == pos) && (lastOpMove?.movedPiece.owner != engine.currentTurn) && (engine.board[pos] == nil)
-                            
-                            TileView(tileType: tileType,
-                                     isValidTarget: engine.validMoves.contains(pos),
-                                     isDangerous: engine.dangerousMoves.contains(pos),
-                                     actionBadgeText: actionBadge,
-                                     isGlobalOptimalTarget: isRecommendedDest,
-                                     isEmergencyTarget: engine.optimalAdvice?.isEmergency == true && isRecommendedDest,
-                                     isSelected: engine.selectedPos == pos,
-                                     isOpponentSource: isOpponentSource)
-                                .frame(width: cellSize, height: cellSize)
-                                .onTapGesture {
-                                    engine.handleTileTap(at: pos)
-                                }
+
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+            let naturePhase = (timeline.date.timeIntervalSinceReferenceDate * 1.1)
+                .truncatingRemainder(dividingBy: 2.0 * Double.pi)
+
+            ZStack(alignment: .topLeading) {
+                // 0. 连续动态双池塘背景（波浪滚动 + 锦鲤/游鱼穿梭游动）
+                ZStack(alignment: .topLeading) {
+                    Color(red: 0.04, green: 0.15, blue: 0.11)
+                    IOSLivingPondView(phase: naturePhase, offsetSeed: 0.0)
+                        .frame(width: cellSize * 2.0 - 3, height: cellSize * 3.0 - 3)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .offset(x: cellSize * 1.0 + 1.5, y: cellSize * 3.0 + 1.5)
+                    IOSLivingPondView(phase: naturePhase, offsetSeed: 2.4)
+                        .frame(width: cellSize * 2.0 - 3, height: cellSize * 3.0 - 3)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .offset(x: cellSize * 4.0 + 1.5, y: cellSize * 3.0 + 1.5)
+                }
+                .frame(width: boardW, height: boardH)
+                .cornerRadius(12)
+
+                // 1. 底层棋盘网格（陆地配墨绿色+小草随风飘动；河道格保持透明让鱼群清晰游过）
+                VStack(spacing: 0) {
+                    ForEach(0..<9, id: \.self) { r in
+                        HStack(spacing: 0) {
+                            ForEach(0..<7, id: \.self) { c in
+                                let pos = Position(row: r, col: c)
+                                let tileType = engine.getTileType(at: pos)
+                                
+                                let visibleAdvice = (!engine.isBattleMode || engine.battleHintUnlockedThisTurn) ? engine.optimalAdvice : nil
+                                let isRecommendedDest = visibleAdvice?.to == pos && (engine.selectedPos == nil || engine.selectedPos == visibleAdvice?.from)
+                                let actionBadge: String? = {
+                                    if let selected = engine.selectedPos {
+                                        return engine.getActionBadge(for: pos, from: selected)
+                                    } else if isRecommendedDest {
+                                        return visibleAdvice?.badgeText
+                                    }
+                                    return nil
+                                }()
+                                
+                                let lastOpMove = engine.lastOpponentMove
+                                let isOpponentSource = (lastOpMove?.from == pos) && (lastOpMove?.movedPiece.owner != engine.currentTurn) && (engine.board[pos] == nil)
+                                
+                                TileView(tileType: tileType,
+                                         row: r,
+                                         col: c,
+                                         naturePhase: naturePhase,
+                                         isValidTarget: engine.validMoves.contains(pos),
+                                         isDangerous: engine.dangerousMoves.contains(pos),
+                                         actionBadgeText: actionBadge,
+                                         isGlobalOptimalTarget: isRecommendedDest,
+                                         isEmergencyTarget: visibleAdvice?.isEmergency == true && isRecommendedDest,
+                                         isSelected: engine.selectedPos == pos,
+                                         isOpponentSource: isOpponentSource)
+                                    .frame(width: cellSize, height: cellSize)
+                                    .onTapGesture {
+                                        engine.handleTileTap(at: pos)
+                                    }
+                            }
                         }
                     }
                 }
+                .frame(width: boardW, height: boardH)
+                .cornerRadius(12)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(Color.green.opacity(0.45), lineWidth: 2)
+                )
+                
+                // 2. 棋子层（使用稳定 Piece ID 渲染，移动时实现丝滑飞跃/滑动过渡且无尺寸缩放）
+                let orderedPieces = engine.board
+                    .map { (pos: $0.key, piece: $0.value) }
+                    .sorted { $0.piece.id.uuidString < $1.piece.id.uuidString }
+                ForEach(orderedPieces, id: \.piece.id) { item in
+                    let pos = item.pos
+                    let piece = item.piece
+                    let visibleBoardAdvice = (!engine.isBattleMode || engine.battleHintUnlockedThisTurn) ? engine.optimalAdvice : nil
+                    let isPlayerPiece = (piece.owner == .blue || !engine.isVsAI)
+                    let isOptimalSourcePiece = isPlayerPiece && (engine.currentTurn == piece.owner) && (visibleBoardAdvice?.from == pos)
+                    let isOpponentTarget = (engine.lastOpponentMove?.to == pos) && (piece.owner == engine.lastOpponentMove?.movedPiece.owner) && (piece.owner != engine.currentTurn)
+                    
+                    PieceBadgeView(piece: piece,
+                                   isSelected: engine.selectedPos == pos,
+                                   isOptimalSourcePiece: isOptimalSourcePiece,
+                                   isEmergencyPiece: isOptimalSourcePiece && (visibleBoardAdvice?.isEmergency == true),
+                                   isOpponentTarget: isOpponentTarget,
+                                   isPulsing: isPulsing,
+                                   isFrozen: (pos == engine.frozenPiecePos))
+                        .frame(width: cellSize * 0.88, height: cellSize * 0.88)
+                        .offset(x: CGFloat(pos.col) * cellSize + cellSize * 0.06,
+                                y: CGFloat(pos.row) * cellSize + cellSize * 0.06)
+                        .zIndex(engine.selectedPos == pos ? 10 : (isOpponentTarget ? 5 : 1))
+                        .animation(.spring(response: 0.32, dampingFraction: 0.8), value: pos)
+                        .onTapGesture {
+                            engine.handleTileTap(at: pos)
+                        }
+                }
             }
             .frame(width: boardW, height: boardH)
-            .background(Color(red: 0.92, green: 0.88, blue: 0.78))
-            .cornerRadius(12)
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(Color(red: 0.45, green: 0.32, blue: 0.18), lineWidth: 3)
-            )
-            
-            // 2. 棋子层（使用稳定 Piece ID 渲染，移动时实现丝滑飞跃/滑动过渡且无尺寸缩放）
-            let orderedPieces = engine.board
-                .map { (pos: $0.key, piece: $0.value) }
-                .sorted { $0.piece.id.uuidString < $1.piece.id.uuidString }
-            ForEach(orderedPieces, id: \.piece.id) { item in
-                let pos = item.pos
-                let piece = item.piece
-                let isPlayerPiece = (piece.owner == .blue || !engine.isVsAI)
-                let isOptimalSourcePiece = isPlayerPiece && (engine.currentTurn == piece.owner) && (engine.optimalAdvice?.from == pos)
-                let isOpponentTarget = (engine.lastOpponentMove?.to == pos) && (piece.owner == engine.lastOpponentMove?.movedPiece.owner) && (piece.owner != engine.currentTurn)
-                
-                PieceBadgeView(piece: piece,
-                               isSelected: engine.selectedPos == pos,
-                               isOptimalSourcePiece: isOptimalSourcePiece,
-                               isEmergencyPiece: isOptimalSourcePiece && (engine.optimalAdvice?.isEmergency == true),
-                               isOpponentTarget: isOpponentTarget,
-                               isPulsing: isPulsing,
-                               isFrozen: (pos == engine.frozenPiecePos))
-                    .frame(width: cellSize * 0.88, height: cellSize * 0.88)
-                    .offset(x: CGFloat(pos.col) * cellSize + cellSize * 0.06,
-                            y: CGFloat(pos.row) * cellSize + cellSize * 0.06)
-                    .zIndex(engine.selectedPos == pos ? 10 : (isOpponentTarget ? 5 : 1))
-                    .animation(.spring(response: 0.32, dampingFraction: 0.8), value: pos)
-                    .onTapGesture {
-                        engine.handleTileTap(at: pos)
-                    }
-            }
         }
-        .frame(width: boardW, height: boardH)
         .onAppear {
             withAnimation(Animation.easeInOut(duration: 0.75).repeatForever(autoreverses: true)) {
                 isPulsing = true
@@ -3623,9 +4059,118 @@ struct BoardView: View {
     }
 }
 
+private struct IOSLivingPondView: View {
+    let phase: Double
+    let offsetSeed: Double
+
+    var body: some View {
+        Canvas { context, size in
+            let w = size.width
+            let h = size.height
+
+            context.fill(
+                Path(CGRect(origin: .zero, size: size)),
+                with: .linearGradient(
+                    Gradient(colors: [
+                        Color(red: 0.0, green: 0.30, blue: 0.28),
+                        Color(red: 0.0, green: 0.43, blue: 0.46),
+                        Color(red: 0.0, green: 0.53, blue: 0.57),
+                        Color(red: 0.0, green: 0.36, blue: 0.36)
+                    ]),
+                    startPoint: .zero,
+                    endPoint: CGPoint(x: 0, y: h)
+                )
+            )
+
+            let p = phase + offsetSeed
+            for band in 0...5 {
+                var wavePath = Path()
+                let baseY = h * (0.12 + Double(band) * 0.16)
+                let amp = 3.2
+                let scrollOffset = p * 2.0 + Double(band) * 1.1
+                wavePath.move(to: CGPoint(x: 0, y: baseY + sin(scrollOffset) * amp))
+                let steps = 12
+                for s in 1...steps {
+                    let x = w * (Double(s) / Double(steps))
+                    let y = baseY + sin(scrollOffset + Double(s) * 0.85) * amp
+                    wavePath.addLine(to: CGPoint(x: x, y: y))
+                }
+                context.stroke(
+                    wavePath,
+                    with: .color(Color(red: 0.70, green: 0.92, blue: 0.95).opacity(band % 2 == 0 ? 0.28 : 0.16)),
+                    lineWidth: band % 2 == 0 ? 2.0 : 1.4
+                )
+            }
+
+            let fishSpecs: [(laneY: Double, speed: Double, dir: Double, color: Color, shift: Double)] = [
+                (0.24, 1.0, 1.0, Color.orange, 0.2),
+                (0.54, 0.85, -1.0, Color(red: 0.50, green: 0.87, blue: 0.92), 2.1),
+                (0.80, 1.15, 1.0, Color(red: 1.0, green: 0.54, blue: 0.40), 4.0)
+            ]
+
+            for f in fishSpecs {
+                let raw = ((phase + offsetSeed * 0.5 + f.shift) * f.speed) / (2.0 * Double.pi)
+                let progress = raw - floor(raw)
+                let travelFrac = (f.dir > 0) ? (-0.18 + progress * 1.36) : (1.18 - progress * 1.36)
+                let fx = w * travelFrac
+                let fy = h * f.laneY + sin(phase * 2.2 + f.shift) * 4.5
+                let tailWag = sin(phase * 6.5 + f.shift) * 3.0
+                let fishLen = w * 0.14
+                let fishHalfH = fishLen * 0.34
+                let facing = f.dir
+
+                var fishPath = Path()
+                fishPath.move(to: CGPoint(x: fx + facing * fishLen * 0.5, y: fy))
+                fishPath.addQuadCurve(to: CGPoint(x: fx - facing * fishLen * 0.45, y: fy), control: CGPoint(x: fx, y: fy - fishHalfH))
+                fishPath.addLine(to: CGPoint(x: fx - facing * fishLen * 0.78, y: fy - fishHalfH * 0.9 + tailWag))
+                fishPath.addLine(to: CGPoint(x: fx - facing * fishLen * 0.65, y: fy))
+                fishPath.addLine(to: CGPoint(x: fx - facing * fishLen * 0.78, y: fy + fishHalfH * 0.9 + tailWag))
+                fishPath.addLine(to: CGPoint(x: fx - facing * fishLen * 0.45, y: fy))
+                fishPath.addQuadCurve(to: CGPoint(x: fx + facing * fishLen * 0.5, y: fy), control: CGPoint(x: fx, y: fy + fishHalfH))
+                fishPath.closeSubpath()
+
+                context.fill(fishPath, with: .color(f.color.opacity(0.92)))
+                let eyeCenter = CGPoint(x: fx + facing * fishLen * 0.28, y: fy - fishHalfH * 0.2)
+                context.fill(Path(ellipseIn: CGRect(x: eyeCenter.x - 1.5, y: eyeCenter.y - 1.5, width: 3, height: 3)), with: .color(Color.black))
+            }
+        }
+    }
+}
+
+private struct IOSSwayingGrassView: View {
+    let phase: Double
+    let seed: Double
+
+    var body: some View {
+        Canvas { context, size in
+            let w = size.width
+            let h = size.height
+            let sway = sin(phase + seed) * 3.0
+            let swayAlt = sin(phase * 1.2 + seed + 1.4) * 2.5
+
+            var leftTuft = Path()
+            leftTuft.move(to: CGPoint(x: w * 0.14, y: h * 0.88))
+            leftTuft.addQuadCurve(to: CGPoint(x: w * 0.08 + sway, y: h * 0.70), control: CGPoint(x: w * 0.12 + sway, y: h * 0.76))
+            leftTuft.move(to: CGPoint(x: w * 0.18, y: h * 0.90))
+            leftTuft.addQuadCurve(to: CGPoint(x: w * 0.24 + sway, y: h * 0.68), control: CGPoint(x: w * 0.20 + sway, y: h * 0.75))
+            context.stroke(leftTuft, with: .color(Color.green.opacity(0.45)), lineWidth: 1.5)
+
+            var rightTuft = Path()
+            rightTuft.move(to: CGPoint(x: w * 0.78, y: h * 0.26))
+            rightTuft.addQuadCurve(to: CGPoint(x: w * 0.72 + swayAlt, y: h * 0.12), control: CGPoint(x: w * 0.76 + swayAlt, y: h * 0.17))
+            rightTuft.move(to: CGPoint(x: w * 0.83, y: h * 0.27))
+            rightTuft.addQuadCurve(to: CGPoint(x: w * 0.88 + swayAlt, y: h * 0.13), control: CGPoint(x: w * 0.85 + swayAlt, y: h * 0.18))
+            context.stroke(rightTuft, with: .color(Color(red: 0.51, green: 0.78, blue: 0.52).opacity(0.35)), lineWidth: 1.3)
+        }
+    }
+}
+
 // 单个格子
 struct TileView: View {
     let tileType: TileType
+    var row: Int = 0
+    var col: Int = 0
+    var naturePhase: Double = 0.0
     let isValidTarget: Bool
     let isDangerous: Bool
     let actionBadgeText: String?
@@ -3638,17 +4183,24 @@ struct TileView: View {
         ZStack {
             Rectangle()
                 .fill(tileBackgroundColor)
-                .border(Color(red: 0.75, green: 0.65, blue: 0.5).opacity(0.4), width: 0.5)
+                .border(
+                    tileTypeIsRiver ? Color(red: 0.30, green: 0.82, blue: 0.88).opacity(0.20) : Color(red: 0.51, green: 0.78, blue: 0.52).opacity(0.20),
+                    width: 0.6
+                )
+
+            if case .land = tileType {
+                IOSSwayingGrassView(phase: naturePhase, seed: Double(row) * 0.9 + Double(col) * 0.7)
+            }
             
             switch tileType {
             case .river:
-                Text("🌊").font(.system(size: 15)).opacity(0.7)
+                EmptyView()
             case .trap(let owner):
                 VStack(spacing: -2) {
                     Text("⚠️").font(.system(size: 10))
                     Text(owner == .red ? JungleLanguageManager.shared.redTrapLabel : JungleLanguageManager.shared.blueTrapLabel)
                         .font(.system(size: 7, weight: .bold))
-                        .foregroundColor(owner.color.opacity(0.8))
+                        .foregroundColor(owner == .red ? Color(red: 1.0, green: 0.54, blue: 0.50) : Color(red: 0.51, green: 0.69, blue: 1.0))
                         .minimumScaleFactor(0.7)
                         .lineLimit(1)
                 }
@@ -3657,7 +4209,7 @@ struct TileView: View {
                     Text("🏰").font(.system(size: 12))
                     Text(owner == .red ? JungleLanguageManager.shared.redDenLabel : JungleLanguageManager.shared.blueDenLabel)
                         .font(.system(size: 7, weight: .bold))
-                        .foregroundColor(owner.color)
+                        .foregroundColor(owner == .red ? Color(red: 1.0, green: 0.54, blue: 0.50) : Color(red: 0.51, green: 0.69, blue: 1.0))
                         .minimumScaleFactor(0.7)
                         .lineLimit(1)
                 }
@@ -3742,15 +4294,20 @@ struct TileView: View {
         }
     }
     
+    private var tileTypeIsRiver: Bool {
+        if case .river = tileType { return true }
+        return false
+    }
+
     var tileBackgroundColor: Color {
         if isOpponentSource {
-            return Color(red: 1.0, green: 0.94, blue: 0.94)
+            return Color(red: 0.24, green: 0.12, blue: 0.14)
         }
         switch tileType {
-        case .river: return Color(red: 0.65, green: 0.85, blue: 0.95)
-        case .trap: return Color(red: 0.98, green: 0.92, blue: 0.8)
-        case .den: return Color(red: 0.95, green: 0.85, blue: 0.85)
-        case .land: return Color(red: 0.93, green: 0.89, blue: 0.80)
+        case .river: return Color.clear
+        case .trap(let owner): return owner == .red ? Color(red: 0.20, green: 0.11, blue: 0.14) : Color(red: 0.07, green: 0.18, blue: 0.25)
+        case .den(let owner): return owner == .red ? Color(red: 0.29, green: 0.10, blue: 0.13) : Color(red: 0.07, green: 0.21, blue: 0.33)
+        case .land: return Color(red: 0.07, green: 0.23, blue: 0.17)
         }
     }
 }
@@ -3774,7 +4331,7 @@ struct PieceBadgeView: View {
                     .stroke(Color.green.opacity(isPulsing ? 0.95 : 0.35), lineWidth: 3.5)
             } else if isOpponentTarget && !isFrozen {
                 Circle()
-                    .stroke((piece.owner == .red ? Color(red: 1.0, green: 0.1, blue: 0.25) : piece.owner.color).opacity(isPulsing ? 0.95 : 0.35), lineWidth: 3.5)
+                    .stroke((piece.owner == .red ? Color(red: 1.0, green: 0.32, blue: 0.32) : piece.owner.color).opacity(isPulsing ? 0.95 : 0.35), lineWidth: 3.5)
             }
             
             // 2. 选中金圈高亮（静态清晰外圈，不缩放，防抖防跳）
@@ -3784,13 +4341,14 @@ struct PieceBadgeView: View {
                     .shadow(color: .orange.opacity(0.8), radius: 3)
             }
             
-            // 3. 棋子圆盘底色
+            // 3. 棋子圆盘底色（首页同款墨绿色调圆形徽章，配柔光阵营边缘）
             Circle()
-                .fill(isFrozen ? Color(red: 0.88, green: 0.96, blue: 1.0) :
-                      (isEmergencyPiece ? Color(red: 1.0, green: 0.85, blue: 0.85) :
-                      (isOpponentTarget ? (piece.owner == .red ? Color(red: 1.0, green: 0.93, blue: 0.93) : Color(red: 0.93, green: 0.95, blue: 1.0)) :
-                      (isOptimalSourcePiece ? Color(red: 0.9, green: 0.98, blue: 0.9) : Color.white))))
-                .shadow(color: isOpponentTarget ? (piece.owner == .red ? Color.red.opacity(0.4) : Color.blue.opacity(0.4)) : (isOptimalSourcePiece ? Color.green.opacity(0.35) : Color.black.opacity(0.2)),
+                .fill(isFrozen ? Color(red: 0.09, green: 0.29, blue: 0.37) :
+                      (isEmergencyPiece ? Color(red: 0.33, green: 0.10, blue: 0.12) :
+                      (isOpponentTarget ? (piece.owner == .red ? Color(red: 0.29, green: 0.09, blue: 0.13) : Color(red: 0.07, green: 0.22, blue: 0.34)) :
+                      (isOptimalSourcePiece ? Color(red: 0.11, green: 0.37, blue: 0.18) :
+                       (piece.owner == .red ? Color(red: 0.16, green: 0.12, blue: 0.14) : Color(red: 0.07, green: 0.21, blue: 0.27))))))
+                .shadow(color: isOpponentTarget ? (piece.owner == .red ? Color.red.opacity(0.4) : Color.blue.opacity(0.4)) : (isOptimalSourcePiece ? Color.green.opacity(0.35) : Color.black.opacity(0.35)),
                         radius: isSelected ? 4 : 2,
                         x: 0,
                         y: isSelected ? 2 : 1)
@@ -3798,18 +4356,18 @@ struct PieceBadgeView: View {
             // 4. 棋子边缘描边
             Circle()
                 .stroke(isFrozen ? Color.cyan :
-                        (isSelected ? Color.orange :
+                        (isSelected ? Color.yellow :
                         (isEmergencyPiece ? Color.red :
-                        (isOpponentTarget ? (piece.owner == .red ? Color(red: 1.0, green: 0.1, blue: 0.25) : piece.owner.color) :
-                        (isOptimalSourcePiece ? Color.green : piece.owner.color)))),
-                        lineWidth: isFrozen ? 3.5 : (isSelected ? 3.5 : (isEmergencyPiece ? 3.5 : 3)))
+                        (isOpponentTarget ? (piece.owner == .red ? Color(red: 1.0, green: 0.32, blue: 0.32) : Color(red: 0.26, green: 0.65, blue: 0.96)) :
+                        (isOptimalSourcePiece ? Color(red: 0.0, green: 0.90, blue: 0.46) : (piece.owner == .red ? Color(red: 1.0, green: 0.32, blue: 0.32) : Color(red: 0.26, green: 0.65, blue: 0.96)))))),
+                        lineWidth: isFrozen ? 3.5 : (isSelected ? 3.5 : (isEmergencyPiece ? 3.5 : 2.2)))
             
-            // 5. 动物图标与名称（相对应语言居中，清晰饱满）
+            // 5. 动物图标与名称（相对应语言居中，深底高对比度清晰饱满）
             VStack(spacing: -1) {
                 Text(piece.type.emoji).font(.system(size: 18))
                 Text(lang.animalPieceName(piece.type))
                     .font(.system(size: 10.5, weight: .black))
-                    .foregroundColor(isOpponentTarget ? (piece.owner == .red ? Color(red: 0.9, green: 0.1, blue: 0.2) : piece.owner.color) : (isOptimalSourcePiece ? Color(red: 0.05, green: 0.55, blue: 0.15) : piece.owner.color))
+                    .foregroundColor(isOptimalSourcePiece ? Color(red: 0.41, green: 0.94, blue: 0.68) : (piece.owner == .red ? Color(red: 1.0, green: 0.80, blue: 0.82) : Color(red: 0.73, green: 0.87, blue: 0.98)))
                     .frame(maxWidth: 36)
                     .minimumScaleFactor(0.55)
                     .lineLimit(1)
@@ -3892,6 +4450,11 @@ struct VictoryOverlay: View {
     let isDraw: Bool
     let isVsAI: Bool
     let winReason: WinReason?
+    var isBattleMode: Bool = false
+    var battleLevel: Int = 1
+    var levelUpMessage: String? = nil
+    var onNextLevel: (() -> Void)? = nil
+    var onReturnHub: (() -> Void)? = nil
     let onRestart: () -> Void
     
     var body: some View {
@@ -3920,7 +4483,7 @@ struct VictoryOverlay: View {
         ZStack {
             Color.black.opacity(0.5).ignoresSafeArea()
             
-            VStack(spacing: 14) {
+            VStack(spacing: 12) {
                 Text(isDraw ? "🤝" : (isPositive ? "🏆" : "💔"))
                     .font(.system(size: 46))
                 
@@ -3939,24 +4502,58 @@ struct VictoryOverlay: View {
                     .font(.system(size: 13, weight: .medium))
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
+
+                if let msg = levelUpMessage {
+                    Text(msg)
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundColor(.orange)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity)
+                        .background(Color.orange.opacity(0.12))
+                        .cornerRadius(10)
+                }
+
+                if isBattleMode && isPositive && isVsAI && battleLevel < JungleLevelSystem.maxLevel, let nextAction = onNextLevel {
+                    Button(action: nextAction) {
+                        Text(lang.nextLevelBtn(battleLevel + 1))
+                            .font(.system(size: 16, weight: .black))
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(Color(red: 0.18, green: 0.49, blue: 0.20))
+                            .cornerRadius(22)
+                            .shadow(radius: 4)
+                    }
+                }
                 
                 Button(action: onRestart) {
                     Text(lang.playAgainBtn)
-                        .font(.system(size: 17, weight: .bold))
+                        .font(.system(size: 16, weight: .bold))
                         .foregroundColor(.white)
-                        .padding(.horizontal, 32)
+                        .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                         .background(accentColor)
                         .cornerRadius(22)
                         .shadow(radius: 6)
                 }
-                .padding(.top, 4)
+                .padding(.top, 2)
+
+                if let hubAction = onReturnHub {
+                    Button(action: hubAction) {
+                        Text(lang.backToPlayHubLabel)
+                            .font(.system(size: 13.5, weight: .bold))
+                            .foregroundColor(.secondary)
+                    }
+                    .padding(.top, 2)
+                }
             }
-            .padding(26)
+            .padding(24)
             .background(Color.white)
             .cornerRadius(24)
             .shadow(radius: 12)
-            .padding(.horizontal, 32)
+            .padding(.horizontal, 30)
         }
     }
 }
@@ -4002,14 +4599,15 @@ struct RuleGuideView: View {
                         Text("• \(lang.ruleSkillShieldDesc)")
                         Text("• \(lang.ruleSkillFrenzyDesc)")
                         Text("• \(lang.ruleSkillFreezeDesc)")
+                        Text("• \(lang.ruleBattleModeDesc)")
                     }
                     Divider()
                     VStack(spacing: 4) {
                         Text(lang.appTitle)
                             .font(.system(size: 13, weight: .bold))
                             .foregroundColor(.primary)
-                        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.9.0"
-                        let buildNumber = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "11"
+                        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.0"
+                        let buildNumber = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "12"
                         Text("v\(appVersion) (Build \(buildNumber))")
                             .font(.system(size: 11, weight: .medium, design: .monospaced))
                             .foregroundColor(.secondary)

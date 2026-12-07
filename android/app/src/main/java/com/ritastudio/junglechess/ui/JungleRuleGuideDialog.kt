@@ -171,6 +171,11 @@ fun JungleRuleGuideDialog(
                         fontSize = 11.sp,
                         color = Color.DarkGray
                     )
+                    Text(
+                        text = "• ${lang.ruleBattleModeDesc}",
+                        fontSize = 11.sp,
+                        color = Color.DarkGray
+                    )
 
                     HorizontalDivider()
 
@@ -178,11 +183,11 @@ fun JungleRuleGuideDialog(
                     val context = LocalContext.current
                     val versionLabel = try {
                         val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-                        val verName = pInfo.versionName ?: "1.9.0"
+                        val verName = pInfo.versionName ?: "2.0.0"
                         val verCode = androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(pInfo)
                         "v$verName (Build $verCode)"
                     } catch (e: Exception) {
-                        "v1.9.0 (Build 14)"
+                        "v2.0.0 (Build 15)"
                     }
                     Column(
                         modifier = Modifier

@@ -880,13 +880,14 @@ class JungleLanguageManager: ObservableObject {
     
     var closeBtn: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "我知道了，开始对弈"
-        case .en: return "Got it, Let's Play"
-        case .ja: return "了解、対局を開始"
-        case .ko: return "확인, 대국 시작"
-        case .es: return "Entendido, ¡A jugar!"
-        case .fr: return "Compris, Jouer"
-        case .de: return "Verstanden, Los geht's"
+        case .zhHans: return "我知道了，回到首页"
+        case .zhHant: return "我知道了，回到首頁"
+        case .en: return "Got it, Home"
+        case .ja: return "了解・ホームへ戻る"
+        case .ko: return "확인 · 홈으로"
+        case .es: return "Entendido, Inicio"
+        case .fr: return "Compris, Accueil"
+        case .de: return "Verstanden, Menü"
         }
     }
     
@@ -2370,6 +2371,485 @@ class JungleLanguageManager: ObservableObject {
         case .es: return "🤝 Bloqueo y Tablas: Sin jugadas legales (sin hielo) pierdes; triple repetición o 120 jugadas sin captura es empate."
         case .fr: return "🤝 Pat et Nulle : Sans coup légal (hors gel), défaite ; triple répétition ou 120 coups sans prise font nulle."
         case .de: return "🤝 Zugzwang & Remis: Keine legalen Züge (ohne Frost) bedeuten Niederlage; 3x Wiederholung oder 120 Züge ohne Schlag = Remis."
+        }
+    }
+
+    // MARK: - v2.0 Play Hub, 38-Level Progression & Battle Mode
+
+    var playHubSubtitle: String {
+        switch currentLanguage {
+        case .zhHans: return "38 阶丛林段位挑战 · 竞技对战 & 智能研习"
+        case .zhHant: return "38 階叢林段位挑戰 · 競技對戰 & 智能研習"
+        case .en: return "38-Level Jungle Challenge · Ranked Battle & Study"
+        case .ja: return "全38段階ランク挑戦・真剣勝負 & 学習モード"
+        case .ko: return "38단계 정글 랭크 도전 · 대전 & 학습 모드"
+        case .es: return "Desafío de 38 Niveles · Batalla y Aprendizaje"
+        case .fr: return "Défi 38 Niveaux · Combat Classé & Apprentissage"
+        case .de: return "38-Stufen-Herausforderung · Kampf & Lernmodus"
+        }
+    }
+
+    var playNowBtn: String {
+        switch currentLanguage {
+        case .zhHans, .zhHant: return "PLAY"
+        case .en: return "PLAY"
+        case .ja: return "PLAY"
+        case .ko: return "PLAY"
+        case .es: return "JUGAR"
+        case .fr: return "JOUER"
+        case .de: return "SPIELEN"
+        }
+    }
+
+    var battleModeTitle: String {
+        switch currentLanguage {
+        case .zhHans: return "⚔️ 对战模式"
+        case .zhHant: return "⚔️ 對戰模式"
+        case .en: return "⚔️ Battle Mode"
+        case .ja: return "⚔️ バトルモード"
+        case .ko: return "⚔️ 대전 모드"
+        case .es: return "⚔️ Modo Batalla"
+        case .fr: return "⚔️ Mode Combat"
+        case .de: return "⚔️ Kampfmodus"
+        }
+    }
+
+    var battleModeDesc: String {
+        switch currentLanguage {
+        case .zhHans: return "禁止悔棋 · 自己独立下 · 共 8 个免费提示灯泡"
+        case .zhHant: return "禁止悔棋 · 自己獨立下 · 共 8 個免費提示燈泡"
+        case .en: return "No Undo · Play On Your Own · 8 Free Hint Bulbs"
+        case .ja: return "待った禁止・自力対局・無料ヒント電球 8個"
+        case .ko: return "무르기 금지 · 실전 대국 · 무료 힌트 전구 8개"
+        case .es: return "Sin deshacer · Juega solo · 8 bombillas gratis"
+        case .fr: return "Sans annuler · Jouez seul · 8 ampoules gratuites"
+        case .de: return "Kein Zurück · Allein spielen · 8 Gratis-Tipps"
+        }
+    }
+
+    var battleModeTag: String {
+        switch currentLanguage {
+        case .zhHans: return "段位闯关"
+        case .zhHant: return "段位闖關"
+        case .en: return "Ranked"
+        case .ja: return "真剣勝負"
+        case .ko: return "랭크전"
+        case .es: return "Rango"
+        case .fr: return "Classé"
+        case .de: return "Rangliste"
+        }
+    }
+
+    var learningModeTitle: String {
+        switch currentLanguage {
+        case .zhHans: return "🎓 学习模式"
+        case .zhHant: return "🎓 學習模式"
+        case .en: return "🎓 Learning Mode"
+        case .ja: return "🎓 学習モード"
+        case .ko: return "🎓 학습 모드"
+        case .es: return "🎓 Modo Aprendizaje"
+        case .fr: return "🎓 Mode Apprentissage"
+        case .de: return "🎓 Lernmodus"
+        }
+    }
+
+    var learningModeDesc: String {
+        switch currentLanguage {
+        case .zhHans: return "保留完整辅助 · 实时推演 / 帮我走 / 危步提示"
+        case .zhHant: return "保留完整輔助 · 即時推演 / 幫我走 / 危步提示"
+        case .en: return "Full Assist · Live Forecast / Best Move / Danger Alerts"
+        case .ja: return "フルサポート・先読み / 最善手 / 危険警告"
+        case .ko: return "전체 보조 · 수읽기 / 추천 수 / 위험 경고"
+        case .es: return "Asistencia total · Cálculo / Mejor jugada / Alertas"
+        case .fr: return "Aide complète · Calcul / Meilleur coup / Alertes"
+        case .de: return "Volle Hilfe · Vorschau / Bester Zug / Warnungen"
+        }
+    }
+
+    var learningModeTag: String {
+        switch currentLanguage {
+        case .zhHans: return "经典版"
+        case .zhHant: return "經典版"
+        case .en: return "Classic"
+        case .ja: return "クラシック"
+        case .ko: return "클래식"
+        case .es: return "Clásico"
+        case .fr: return "Classique"
+        case .de: return "Klassik"
+        }
+    }
+
+    var levelProgressHeader: String {
+        switch currentLanguage {
+        case .zhHans: return "当前出战等级"
+        case .zhHant: return "當前出戰等級"
+        case .en: return "Selected Level"
+        case .ja: return "現在の挑戦レベル"
+        case .ko: return "현재 도전 레벨"
+        case .es: return "Nivel seleccionado"
+        case .fr: return "Niveau sélectionné"
+        case .de: return "Gewählte Stufe"
+        }
+    }
+
+    var levelSelectTitle: String {
+        switch currentLanguage {
+        case .zhHans: return "全部 38 个段位关卡"
+        case .zhHant: return "全部 38 個段位關卡"
+        case .en: return "All 38 Battle Levels"
+        case .ja: return "全 38 ステージ一覧"
+        case .ko: return "전체 38단계 레벨"
+        case .es: return "Los 38 Niveles"
+        case .fr: return "Les 38 Niveaux"
+        case .de: return "Alle 38 Stufen"
+        }
+    }
+
+    func levelClearedCountText(_ cleared: Int) -> String {
+        let clamped = max(0, min(38, cleared))
+        switch currentLanguage {
+        case .zhHans: return "已通关 \(clamped) / 38 关"
+        case .zhHant: return "已通關 \(clamped) / 38 關"
+        case .en: return "Cleared \(clamped) / 38"
+        case .ja: return "クリア済み \(clamped) / 38"
+        case .ko: return "클리어 \(clamped) / 38"
+        case .es: return "Completados \(clamped) / 38"
+        case .fr: return "Terminés \(clamped) / 38"
+        case .de: return "Geschafft \(clamped) / 38"
+        }
+    }
+
+    var levelLockedMsg: String {
+        switch currentLanguage {
+        case .zhHans: return "通关上一关后解锁"
+        case .zhHant: return "通關上一關後解鎖"
+        case .en: return "Win previous level to unlock"
+        case .ja: return "前のレベルをクリアで解放"
+        case .ko: return "이전 레벨 승리 시 잠금 해제"
+        case .es: return "Gana el nivel anterior para desbloquear"
+        case .fr: return "Gagnez le niveau précédent pour débloquer"
+        case .de: return "Vorherige Stufe gewinnen zum Freischalten"
+        }
+    }
+
+    var currentBadge: String {
+        switch currentLanguage {
+        case .zhHans: return "出战"
+        case .zhHant: return "出戰"
+        case .en: return "Active"
+        case .ja: return "挑戦中"
+        case .ko: return "도전"
+        case .es: return "Activo"
+        case .fr: return "Actif"
+        case .de: return "Aktiv"
+        }
+    }
+
+    func freeHintBulbsBanner(_ count: Int) -> String {
+        switch currentLanguage {
+        case .zhHans: return "免费灯泡: \(count)/8"
+        case .zhHant: return "免費燈泡: \(count)/8"
+        case .en: return "Free Bulbs: \(count)/8"
+        case .ja: return "無料電球: \(count)/8"
+        case .ko: return "무료 전구: \(count)/8"
+        case .es: return "Bombillas: \(count)/8"
+        case .fr: return "Ampoules: \(count)/8"
+        case .de: return "Tipps: \(count)/8"
+        }
+    }
+
+    func battleHintBulbBtn(_ count: Int) -> String {
+        switch currentLanguage {
+        case .zhHans: return "💡 帮我走 (\(count)/8)"
+        case .zhHant: return "💡 幫我走 (\(count)/8)"
+        case .en: return "💡 Hint (\(count)/8)"
+        case .ja: return "💡 ヒント (\(count)/8)"
+        case .ko: return "💡 힌트 (\(count)/8)"
+        case .es: return "💡 Pista (\(count)/8)"
+        case .fr: return "💡 Indice (\(count)/8)"
+        case .de: return "💡 Tipp (\(count)/8)"
+        }
+    }
+
+    var battleHintActiveBtn: String {
+        switch currentLanguage {
+        case .zhHans: return "✨ 帮我走这一步"
+        case .zhHant: return "✨ 幫我走這一步"
+        case .en: return "✨ Execute Hint"
+        case .ja: return "✨ この手を指す"
+        case .ko: return "✨ 추천 수 두기"
+        case .es: return "✨ Jugar pista"
+        case .fr: return "✨ Jouer l'indice"
+        case .de: return "✨ Tipp ausführen"
+        }
+    }
+
+    var battleNoUndoBadge: String {
+        switch currentLanguage {
+        case .zhHans: return "🚫 无悔棋"
+        case .zhHant: return "🚫 無悔棋"
+        case .en: return "🚫 No Undo"
+        case .ja: return "🚫 待ったなし"
+        case .ko: return "🚫 무르기 불가"
+        case .es: return "🚫 Sin deshacer"
+        case .fr: return "🚫 Sans annuler"
+        case .de: return "🚫 Kein Zurück"
+        }
+    }
+
+    var battleIndependentPrompt: String {
+        switch currentLanguage {
+        case .zhHans: return "对战模式已关闭自动提示与悔棋，请靠自己落子！可用免费灯泡 (共8个) 求助单步。"
+        case .zhHant: return "對戰模式已關閉自動提示與悔棋，請靠自己落子！可用免費燈泡 (共8個) 求助單步。"
+        case .en: return "Battle Mode disables undo and auto-hints. Think for yourself, or spend 1 of 8 free Hint Bulbs for a single turn."
+        case .ja: return "バトルモードでは待った・自動ヒント無効。自力で指すか、無料電球(計8個)を1つ使って1手ヒントを得られます。"
+        case .ko: return "대전 모드에서는 무르기와 자동 힌트가 꺼집니다. 직접 두거나 무료 전구(총 8개)로 한 수 도움을 받으세요."
+        case .es: return "Modo Batalla sin deshacer ni pistas automáticas. Juega por tu cuenta o usa 1 de las 8 bombillas gratis."
+        case .fr: return "Mode Combat sans annulation ni aide auto. Jouez seul ou utilisez 1 des 8 ampoules gratuites."
+        case .de: return "Kampfmodus ohne Zurücknehmen & Auto-Tipps. Spiele allein oder nutze 1 der 8 Gratis-Tipps."
+        }
+    }
+
+    func battleHintRevealedBanner(_ moveText: String) -> String {
+        switch currentLanguage {
+        case .zhHans: return "💡 本回合灯泡已解锁建议：\(moveText)（可点「帮我走这一步」）"
+        case .zhHant: return "💡 本回合燈泡已解鎖建議：\(moveText)（可點「幫我走這一步」）"
+        case .en: return "💡 Hint unlocked for this turn: \(moveText) (tap Execute Hint or play it yourself)"
+        case .ja: return "💡 このターンのヒント：\(moveText)（「この手を指す」で実行可能）"
+        case .ko: return "💡 이번 턴 힌트 활성화: \(moveText) ('추천 수 두기' 또는 직접 이동)"
+        case .es: return "💡 Pista desbloqueada: \(moveText) (toca Jugar pista o muévela tú)"
+        case .fr: return "💡 Indice débloqué : \(moveText) (touchez Jouer l'indice ou jouez)"
+        case .de: return "💡 Tipp für diesen Zug: \(moveText) (auf Tipp ausführen tippen)"
+        }
+    }
+
+    var noHintBulbsRemainingMsg: String {
+        switch currentLanguage {
+        case .zhHans: return "免费灯泡已全部用完 (0/8)，请全神贯注靠自己赢下对局！"
+        case .zhHant: return "免費燈泡已全部用完 (0/8)，請全神貫注靠自己贏下對局！"
+        case .en: return "All 8 free hint bulbs used (0/8). Rely on your own skill now!"
+        case .ja: return "無料電球を使い切りました (0/8)。ここからは自力で勝負しましょう！"
+        case .ko: return "무료 전구 8개를 모두 사용했습니다 (0/8). 이제 실력으로 승부하세요!"
+        case .es: return "Usaste las 8 bombillas gratis (0/8). ¡Ahora confía en tu estrategia!"
+        case .fr: return "Les 8 ampoules gratuites sont épuisées (0/8). À vous de jouer !"
+        case .de: return "Alle 8 Gratis-Tipps verbraucht (0/8). Jetzt zählt dein eigenes Können!"
+        }
+    }
+
+    var backToPlayHubLabel: String {
+        switch currentLanguage {
+        case .zhHans: return "大厅"
+        case .zhHant: return "大廳"
+        case .en: return "Hub"
+        case .ja: return "ホーム"
+        case .ko: return "로비"
+        case .es: return "Inicio"
+        case .fr: return "Accueil"
+        case .de: return "Menü"
+        }
+    }
+
+    func battleAiLabel(_ level: Int) -> String {
+        return "Lv.\(level) \(levelTitle(level))"
+    }
+
+    var battlePvpLabel: String {
+        switch currentLanguage {
+        case .zhHans: return "双人对战 · 无悔棋"
+        case .zhHant: return "雙人對戰 · 無悔棋"
+        case .en: return "2P Battle · No Undo"
+        case .ja: return "2人対戦 · 待った禁止"
+        case .ko: return "2인 대전 · 무르기 금지"
+        case .es: return "2J Batalla · Sin deshacer"
+        case .fr: return "2J Combat · Sans annuler"
+        case .de: return "2S Kampf · Kein Zurück"
+        }
+    }
+
+    func nextLevelBtn(_ nextLevel: Int) -> String {
+        let clamped = min(38, max(1, nextLevel))
+        switch currentLanguage {
+        case .zhHans: return "挑战 Lv.\(clamped)"
+        case .zhHant: return "挑戰 Lv.\(clamped)"
+        case .en: return "Next: Lv.\(clamped)"
+        case .ja: return "次へ Lv.\(clamped)"
+        case .ko: return "다음 Lv.\(clamped)"
+        case .es: return "Siguiente Lv.\(clamped)"
+        case .fr: return "Suivant Lv.\(clamped)"
+        case .de: return "Nächste Lv.\(clamped)"
+        }
+    }
+
+    func levelUnlockedToast(_ newLevel: Int) -> String {
+        let title = levelTitle(newLevel)
+        switch currentLanguage {
+        case .zhHans: return "🎉 段位晋升！已解锁 Lv.\(newLevel)「\(title)」"
+        case .zhHant: return "🎉 段位晉升！已解鎖 Lv.\(newLevel)「\(title)」"
+        case .en: return "🎉 Rank Up! Unlocked Lv.\(newLevel) \(title)"
+        case .ja: return "🎉 昇格！Lv.\(newLevel)「\(title)」解放"
+        case .ko: return "🎉 승급! Lv.\(newLevel)「\(title)」해금"
+        case .es: return "🎉 ¡Subiste de rango! Lv.\(newLevel) \(title)"
+        case .fr: return "🎉 Rang supérieur ! Lv.\(newLevel) \(title)"
+        case .de: return "🎉 Aufstieg! Lv.\(newLevel) \(title) freigeschaltet"
+        }
+    }
+
+    var all38ClearedToast: String {
+        switch currentLanguage {
+        case .zhHans: return "🏆 至高荣耀！你已通关全部 38 个等级成为终极兽王！"
+        case .zhHant: return "🏆 至高榮耀！你已通關全部 38 個等級成為終極獸王！"
+        case .en: return "🏆 Supreme Glory! You conquered all 38 Jungle Chess levels!"
+        case .ja: return "🏆 最高栄誉！全38レベルを制覇し究極の獣王となりました！"
+        case .ko: return "🏆 최고 영예! 전체 38단계를 정복한 궁극의 야수왕입니다!"
+        case .es: return "🏆 ¡Gloria Suprema! ¡Superaste los 38 niveles del Ajedrez Animal!"
+        case .fr: return "🏆 Gloire Suprême ! Vous avez vaincu les 38 niveaux !"
+        case .de: return "🏆 Höchster Ruhm! Alle 38 Stufen bezwungen!"
+        }
+    }
+
+    var ruleBattleModeDesc: String {
+        switch currentLanguage {
+        case .zhHans: return "⚔️ 对战与 38 关：包含 Lv.1～Lv.38 渐进段位。对战模式禁止悔棋并隐藏自动提示，需独立对弈；全账号共享 8 个免费提示灯泡，点击即可获得单步最佳建议。"
+        case .zhHant: return "⚔️ 對戰與 38 關：包含 Lv.1～Lv.38 漸進段位。對戰模式禁止悔棋並隱藏自動提示，需獨立對弈；全帳號共享 8 個免費提示燈泡，點擊即可獲得單步最佳建議。"
+        case .en: return "⚔️ Battle & 38 Levels: Climb Lv.1–Lv.38! Battle Mode disables Undo and auto-hints for pure play; includes 8 free Hint Bulbs total for emergency 1-turn guidance."
+        case .ja: return "⚔️ バトル＆38段階：Lv.1〜38に挑む真剣勝負モードでは待った・自動ヒントが無効。合計8個の無料ヒント電球を要所で活用できます。"
+        case .ko: return "⚔️ 대전 & 38레벨: Lv.1~38까지 도전하세요! 대전 모드에서는 무르기와 자동 힌트가 비활성화되며 총 8개의 무료 힌트 전구가 제공됩니다."
+        case .es: return "⚔️ Batalla y 38 Niveles: Sube del Nv.1 al 38 sin deshacer ni auto-pistas. Incluye 8 bombillas gratis en total para ayudas puntuales."
+        case .fr: return "⚔️ Combat & 38 Niveaux : Grimpez du Nv.1 au 38 sans annuler ni aide auto. Comprend 8 ampoules gratuites au total."
+        case .de: return "⚔️ Kampf & 38 Stufen: Steige von St.1 bis 38 ohne Zurück & Auto-Hilfe. Enthält insgesamt 8 kostenlose Tipp-Lampen."
+        }
+    }
+
+    func levelTitle(_ level: Int) -> String {
+        let clamped = max(1, min(38, level))
+        let zhHans = [
+            "初探丛林", "灵鼠探路", "灵猫初醒", "幽狼试爪", "孤狼巡夜",
+            "疾风猎犬", "赤焰战犬", "暗影猎豹", "奔雷猎豹", "青铜兽卫",
+            "斑斓猛虎", "啸林虎将", "赤鬃雄狮", "狮王近卫", "丛林策士",
+            "白银统领", "重甲战象", "踏岳巨象", "迷雾渡河", "陷阱大师",
+            "黄金前锋", "百兽教头", "秘境猎手", "疾雷奔袭", "铁血统帅",
+            "绝境守望", "翡翠棋圣", "御前谋臣", "紫金虎尊", "苍穹狮皇",
+            "神象督军", "深算鬼才", "钻石宗师", "无双棋豪", "九霄战尊",
+            "皇室御守", "半神棋魂", "终极兽王"
+        ]
+        let zhHant = [
+            "初探叢林", "靈鼠探路", "靈貓初醒", "幽狼試爪", "孤狼巡夜",
+            "疾風獵犬", "赤焰戰犬", "暗影獵豹", "奔雷獵豹", "青銅獸衛",
+            "斑斕猛虎", "嘯林虎將", "赤鬃雄獅", "獅王近衛", "叢林策士",
+            "白銀統領", "重甲戰象", "踏岳巨象", "迷霧渡河", "陷阱大師",
+            "黃金前鋒", "百獸教頭", "秘境獵手", "疾雷奔襲", "鐵血統帥",
+            "絕境守望", "翡翠棋聖", "御前謀臣", "紫金虎尊", "蒼穹獅皇",
+            "神象督軍", "深算鬼才", "鑽石宗師", "無雙棋豪", "九霄戰尊",
+            "皇室御守", "半神棋魂", "終極獸王"
+        ]
+        let en = [
+            "Jungle Novice", "Scout Rat", "Agile Cat", "Wolf Cub", "Prowling Wolf",
+            "Swift Dog", "Blaze Hound", "Shadow Leopard", "Thunder Leopard", "Bronze Guardian",
+            "Striped Tiger", "Roaring Tiger", "Flame Lion", "Lion Warden", "Jungle Tactician",
+            "Silver Commander", "Armored Elephant", "Mountain Elephant", "River Strategist", "Trap Master",
+            "Gold Vanguard", "Beast Instructor", "Relic Hunter", "Storm Striker", "Iron Marshal",
+            "Citadel Sentinel", "Emerald Sage", "Royal Advisor", "Imperial Tiger", "Sky Lion Lord",
+            "Mammoth Warlord", "Deep Mastermind", "Diamond Grandmaster", "Peerless Master", "Celestial Champion",
+            "Sovereign Keeper", "Demi-God Mind", "Ultimate Beast King"
+        ]
+        let ja = [
+            "密林見習い", "斥候ネズミ", "敏捷なネコ", "若きオオカミ", "夜巡り狼",
+            "疾風イヌ", "炎の番犬", "影ヒョウ", "迅雷ヒョウ", "青銅守護",
+            "斑トラ", "咆哮トラ将", "紅蓮ライオン", "獅子の近衛", "密林の策士",
+            "白銀司令", "重装ゾウ", "巨岳ゾウ", "渡河の知将", "罠の達人",
+            "黄金先鋒", "百獣師範", "秘境ハンター", "雷撃奇襲", "鉄血元帥",
+            "絶境の番人", "翡翠棋聖", "王宮参謀", "紫金虎尊", "蒼穹獅皇",
+            "神象督軍", "深謀鬼才", "ダイヤ宗師", "無双名人", "九霄覇者",
+            "王城守護神", "半神の棋魂", "究極獣王"
+        ]
+        let ko = [
+            "정글 입문자", "정찰 쥐", "날렵한 고양이", "새끼 늑대", "밤의 늑대",
+            "질풍 사냥개", "불꽃 투견", "그림자 표범", "번개 표범", "청동 수호자",
+            "줄무늬 호랑이", "포효 호장", "붉은 갈기 사자", "사자 근위병", "정글 책사",
+            "실버 사령관", "중갑 코끼리", "거산 코끼리", "도하 전략가", "함정 장인",
+            "골드 선봉장", "백수 교관", "유적 사냥꾼", "폭풍 기습자", "철혈 원수",
+            "절벽 파수꾼", "에메랄드 기성", "왕실 참모", "자금 호존", "창공 사자황",
+            "신상 도독", "심산 귀재", "다이아 종사", "무쌍 고수", "구천 패자",
+            "황실 수호신", "반신 기혼", "궁극의 야수왕"
+        ]
+        let es = [
+            "Novato", "Rata Exploradora", "Gato Ágil", "Lobo Joven", "Lobo Nocturno",
+            "Perro Veloz", "Sabueso Ígneo", "Leopardo Sombra", "Leopardo Trueno", "Guardián Bronce",
+            "Tigre Rayado", "Tigre Rugiente", "León Carmesí", "Escolta León", "Táctico Selva",
+            "Comandante Plata", "Elefante Blindado", "Elefante Colosal", "Estratega Río", "Maestro Trampas",
+            "Vanguardia Oro", "Instructor Bestias", "Cazador Reliquias", "Asalto Tormenta", "Mariscal Hierro",
+            "Centinela Real", "Sabio Esmeralda", "Consejero Real", "Tigre Imperial", "Señor León",
+            "Caudillo Mamut", "Genio Profundo", "Gran Maestro", "Maestro Sin Par", "Campeón Celeste",
+            "Guardián Soberano", "Mente Semidiós", "Rey Bestia Final"
+        ]
+        let fr = [
+            "Novice Jungle", "Rat Éclaireur", "Chat Agile", "Louveteau", "Loup Rôdeur",
+            "Chien Vif", "Limier Ardent", "Léopard Ombre", "Léopard Foudre", "Gardien Bronze",
+            "Tigre Rayé", "Tigre Rugissant", "Lion Pourpre", "Garde Lion", "Tacticien Jungle",
+            "Commandant Argent", "Éléphant Blindé", "Éléphant Monts", "Maître Rivière", "Maître Pièges",
+            "Avant-Garde Or", "Instructeur", "Chasseur Reliques", "Frappe Orage", "Maréchal Fer",
+            "Sentinelle Citadelle", "Sage Émeraude", "Conseiller Royal", "Tigre Impérial", "Roi Lion Ciel",
+            "Seigneur Mammouth", "Génie Profond", "Grand Maître", "Maître Hors Pair", "Champion Céleste",
+            "Gardien Souverain", "Esprit Demi-Dieu", "Roi Bête Ultime"
+        ]
+        let de = [
+            "Neuling", "Späher-Ratte", "Flinke Katze", "Wolfsjunges", "Nachtwolf",
+            "Flinker Hund", "Glut-Jagdhund", "Schatten-Leopard", "Donner-Leopard", "Bronze-Wächter",
+            "Streifen-Tiger", "Brüll-Tiger", "Flammen-Löwe", "Löwen-Wache", "Dschungel-Taktiker",
+            "Silber-Kommandeur", "Panzer-Elefant", "Berg-Elefant", "Fluss-Stratege", "Fallen-Meister",
+            "Gold-Vorhut", "Bestien-Lehrer", "Relikt-Jäger", "Sturm-Angreifer", "Eisen-Marschall",
+            "Zitadellen-Wächter", "Smaragd-Weiser", "Kron-Berater", "Kaiser-Tiger", "Himmels-Löwe",
+            "Mammut-Kriegsherr", "Tiefes Genie", "Diamant-Großmeister", "Meister Ohne Gleichen", "Himmels-Champion",
+            "Kron-Hüter", "Halbgott-Geist", "Ultimativer König"
+        ]
+        let idx = clamped - 1
+        switch currentLanguage {
+        case .zhHans: return zhHans[idx]
+        case .zhHant: return zhHant[idx]
+        case .en: return en[idx]
+        case .ja: return ja[idx]
+        case .ko: return ko[idx]
+        case .es: return es[idx]
+        case .fr: return fr[idx]
+        case .de: return de[idx]
+        }
+    }
+
+    func levelOrderSubtitle(_ baseRating: Int) -> String {
+        switch currentLanguage {
+        case .zhHans: return "我方基准战力 \(baseRating) · 由弱到强递增"
+        case .zhHant: return "我方基準戰力 \(baseRating) · 由弱到強遞增"
+        case .en: return "Base Power \(baseRating) · Weak → Strong"
+        case .ja: return "基準戦力 \(baseRating) · 弱→強順"
+        case .ko: return "기준 전투력 \(baseRating) · 약→강 순"
+        case .es: return "Poder base \(baseRating) · Débil → Fuerte"
+        case .fr: return "Force base \(baseRating) · Faible → Fort"
+        case .de: return "Basisstärke \(baseRating) · Schwach → Stark"
+        }
+    }
+
+    func levelPowerShortBadge(aiRating: Int, scoreGap: Int) -> String {
+        let gapStr = scoreGap >= 0 ? "+\(scoreGap)" : "\(scoreGap)"
+        switch currentLanguage {
+        case .zhHans: return "战力\(aiRating) (\(gapStr))"
+        case .zhHant: return "戰力\(aiRating) (\(gapStr))"
+        case .en, .es, .fr, .de: return "⚡\(aiRating) (\(gapStr))"
+        case .ja: return "戦力\(aiRating) (\(gapStr))"
+        case .ko: return "전투\(aiRating) (\(gapStr))"
+        }
+    }
+
+    func battlePowerDeltaBadge(aiRating: Int, scoreGap: Int) -> String {
+        let gapStr = scoreGap >= 0 ? "+\(scoreGap)" : "\(scoreGap)"
+        switch currentLanguage {
+        case .zhHans: return "对手战力 \(aiRating) · 分差 \(gapStr)"
+        case .zhHant: return "對手戰力 \(aiRating) · 分差 \(gapStr)"
+        case .en: return "AI \(aiRating) · Gap \(gapStr)"
+        case .ja: return "相手 \(aiRating) · 差 \(gapStr)"
+        case .ko: return "상대 \(aiRating) · 격차 \(gapStr)"
+        case .es: return "IA \(aiRating) · Dif \(gapStr)"
+        case .fr: return "IA \(aiRating) · Écart \(gapStr)"
+        case .de: return "KI \(aiRating) · Diff \(gapStr)"
         }
     }
 }
