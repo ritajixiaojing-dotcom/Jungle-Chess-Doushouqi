@@ -6,7 +6,7 @@
 [![Android Status](https://img.shields.io/badge/Google%20Play-Closed%20Testing%20(v2.0.0%20In%20Review)-orange?logo=google-play)]()
 [![License](https://img.shields.io/badge/License-MIT-purple.svg)](LICENSE)
 
-> 一款基于 **双原生架构 (iOS SwiftUI + Android Jetpack Compose)** 深度打造的现代化经典单机益智斗兽棋游戏。内置统一的 **7-Ply / 9-Ply 迭代深化 + PVS + 静态延伸博弈 AI 引擎**、灵动动物世界主界面 (`Play Hub`)、**38 段位阶梯闯关 (Lv.1–Lv.38)**、实时异步深度战术推演、三大神兽战略绝技（神兽天降、妙手越级、寒冰禁锢）、三次重复和棋机制、全局音效开关及 8 国语言无缝体验。
+> 一款基于 **双原生架构 (iOS SwiftUI + Android Jetpack Compose)** 深度打造的现代化经典单机益智斗兽棋游戏。内置统一的 **7-Ply / 9-Ply 迭代深化 + PVS + 静态延伸博弈 AI 引擎**、灵动动物世界主界面 (`Play Hub`)、**38 段位阶梯闯关 (Lv.1–Lv.38)**、实时异步深度战术推演、三大神兽战略绝技（神兽天降、妙手越级、寒冰禁锢）、三次重复和棋机制、全局音效开关及 7 国语言无缝体验。
 
 ---
 
@@ -14,8 +14,8 @@
 
 | 平台 | 技术栈 | 当前版本 | 状态 / 渠道 | 说明 |
 | :--- | :--- | :--- | :--- | :--- |
-| 🍏 **iOS / iPadOS / macOS** | SwiftUI / Swift 6 | **v2.0.0 (Build 12)** | ⏳ **App Store 审核中 (Waiting for Review)** | 全新 Play Hub、38 段位分差匹配、对决无悔棋 + 8 次免费提示、学习模式精简优化 |
-| 🤖 **Android** | Jetpack Compose / Kotlin | **v2.0.0 (Build 15)** | 🧪 **Google Play Alpha 审核中 (In Review)** | 全新 Play Hub、墨绿草地与游鱼波浪池塘、河流蓝战术横幅、双引擎同步升级 |
+| 🍏 **iOS / iPadOS / macOS** | SwiftUI / Swift 6 | **v2.0.0 (Build 13)** | ⏳ **App Store 审核中 (Waiting for Review)** | 全新 Play Hub、38 段位分差匹配、对决无悔棋 + 8 次免费提示、学习模式精简与 7 国语言优化 |
+| 🤖 **Android** | Jetpack Compose / Kotlin | **v2.0.0 (Build 16)** | 🧪 **Google Play Alpha 审核中 (In Review)** | 全新 Play Hub、墨绿草地与游鱼波浪池塘、河流蓝战术横幅、7 国语言与双引擎同步升级 |
 
 ### 🤖 Android 封闭测试 (Google Play Closed Testing) 参与方式
 Android 版本支持通过 Google Play 封闭测试（Closed Testing - Alpha Track）及商店通道分发，采用 Google Groups 自动化分发机制：
@@ -32,7 +32,7 @@ Android 版本支持通过 Google Play 封闭测试（Closed Testing - Alpha Tra
 * **⚔️ 人机对决 & 学习模式全面重构**:
   * **人机对决模式**: 移除“悔棋”功能与“无悔棋”提示角标，提供 **8 枚免费「帮我走」智慧灯泡**，挑战纯粹竞技博弈；
   * **学习模式**: 默认选中 **轻松入门 (Casual)** 难度，隐藏悔棋按钮并强化后台 AI 与军师推演（`680ms` 异步推演、重复局面规避与智能技能释放时机），保留完整步态引导。
-* **✅ 双端全量验证**: Android 单元测试 `36/36` 通过、真机 Compose UI/引擎测试通过；iOS 引擎测试 `213 passed, 0 failed`、`Release Archive` 已上传 App Store Connect。
+* **✅ 双端全量验证**: Android 单元测试 `36/36` 通过、真机 Compose UI/引擎测试通过；iOS 引擎测试 `211 passed, 0 failed`（移除繁体中文，保留 7 种语言与简体回退）。
 
 ### 📜 v1.9.0 核心引擎底座 (`FastSearchEngine`)
 * 采用 **63 格扁平数组 + 增量 Zobrist + 无锁置换表**，实现 **7-Ply 中局 / 9-Ply 残局迭代深化搜索**；
@@ -57,7 +57,7 @@ Android 版本支持通过 Google Play 封闭测试（Closed Testing - Alpha Tra
   * 🤖 **双向技能博弈**: 玩家与 AI 均拥有各自独立技能槽，AI 会主动护穴、越级突袭与冰控反制，对弈更富智慧。
 * **👥 丰富的对战交互**:
   * 包含 **人机单人博弈 (PvE)** 与 **双人同屏对战 (PvP)**；
-  * 完整音效与震动反馈，支持 8 种语言动态即时切换（简体中文、繁体中文、English、日本語、한국어、Español、Français、Deutsch）。
+  * 完整音效与震动反馈，支持 7 种语言动态即时切换（简体中文、English、日本語、한국어、Español、Français、Deutsch）。
 * **🍃 纯净绿色**:
   * 100% 离线单机运行，零个人隐私收集，零第三方 SDK 追踪，零广告弹窗。
 
@@ -109,7 +109,7 @@ Android 版本支持通过 Google Play 封闭测试（Closed Testing - Alpha Tra
 Jungle-Chess-Doushouqi/
 ├── Jungle Chess Doushouqi/            # 🍏 iOS 源码 (SwiftUI)
 │   ├── ContentView.swift              # 棋盘 UI + FastSearchEngine + 引擎逻辑
-│   └── JungleLanguageManager.swift    # 8 国语言本地化
+│   └── JungleLanguageManager.swift    # 7 国语言本地化
 ├── Jungle Chess Doushouqi.xcodeproj   # 🍏 Xcode 工程配置文件
 │
 ├── android/                           # 🤖 Android 源码 (Jetpack Compose)

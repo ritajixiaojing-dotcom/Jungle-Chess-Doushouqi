@@ -36,8 +36,8 @@
 - 采用原生极速音频引擎，包含清脆木质落子音、吃子击破音、狮虎飞河纵跃音及胜利和弦音。
 - 配合细腻的微震动触觉反馈，手感真实自然。
 
-🌍 8 种语言多国本地化
-- 完整支持简体中文、繁体中文、英语、日语、韩语、西班牙语、法语、德语。
+🌍 7 种语言多国本地化
+- 完整支持简体中文、英语、日语、韩语、西班牙语、法语、德语。
 - 自动根据手机系统语言智能匹配，支持随时切换。
 
 🛡️ 绿色纯净单机体验
@@ -77,8 +77,8 @@ Jungle Chess (Dou Shou Qi / Animal Chess) is a classic two-player strategy board
 - Crisp wooden piece placement sounds, punchy capture audio, water splashes, and victory fanfares.
 - Smooth tactile haptic feedback on every move.
 
-🌍 8 Languages Supported
-- English, Simplified Chinese, Traditional Chinese, Japanese, Korean, Spanish, French, and German.
+🌍 7 Languages Supported
+- English, Simplified Chinese, Japanese, Korean, Spanish, French, and German.
 - Automatically matches your device language.
 
 🔒 100% Offline & Privacy-Focused

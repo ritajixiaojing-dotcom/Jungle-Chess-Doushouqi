@@ -43,7 +43,9 @@ class JunglePhone100xTest {
 
         try {
             var completedCycles = 0
-            // Complete 20+ deep device passes spanning all 38 levels + 8 languages + real async AI + SharedPreferences
+            // Complete 20+ deep device passes spanning all 38 levels + 7 languages + real async AI + SharedPreferences
+            assertEquals(7, JungleLanguage.entries.size)
+            assertFalse(JungleLanguage.entries.any { it.code.equals("zh-Hant", ignoreCase = true) })
             for (iter in 1..40) {
                 val level = ((iter - 1) % JungleLevelSystem.MAX_LEVEL) + 1
                 val selectedLang = JungleLanguage.entries[(iter - 1) % JungleLanguage.entries.size]
@@ -208,7 +210,14 @@ class JunglePhone100xTest {
             composeRule.onNodeWithText("战力3600 (+2400)").assertIsDisplayed()
             composeRule.onNodeWithText("我知道了，回到首页").assertIsDisplayed().performClick()
 
-            // 2. Test all 8 languages switch cleanly on live Play Hub UI
+            // 2. Verify Traditional Chinese is absent in Language Dropdown & all 7 languages switch cleanly on live Play Hub UI
+            composeRule.onNodeWithContentDescription("Language").performClick()
+            composeRule.waitUntil(3000) {
+                composeRule.onAllNodesWithText("🇨🇳 简体中文").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText("🇨🇳 简体中文").assertIsDisplayed()
+            composeRule.onAllNodesWithText("🇭🇰 繁體中文").assertCountEquals(0)
+            composeRule.onNodeWithText("🇨🇳 简体中文").performClick()
             for (item in JungleLanguage.entries) {
                 composeRule.runOnUiThread { lang.setLanguage(item) }
                 composeRule.waitUntil(3000) {

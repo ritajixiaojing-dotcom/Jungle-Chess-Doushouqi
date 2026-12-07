@@ -159,7 +159,13 @@ class JungleChessTest {
     }
 
     @Test
-    fun testAll8LanguagesLocalization() {
+    fun testAll7LanguagesLocalization() {
+        assertEquals("Traditional Chinese must be removed (7 languages)", 7, JungleLanguage.entries.size)
+        assertFalse(JungleLanguage.entries.any { it.code.equals("zh-Hant", ignoreCase = true) })
+        assertEquals(JungleLanguage.ZH_HANS, JungleLanguage.fromCode("zh-Hant"))
+        assertEquals(JungleLanguage.ZH_HANS, JungleLanguage.fromCode("zh-TW"))
+        assertEquals(JungleLanguage.ZH_HANS, JungleLanguage.fromCode("zh-HK"))
+
         val lang = JungleLanguageManager.shared
 
         for (l in JungleLanguage.entries) {
@@ -1042,7 +1048,8 @@ class JungleChessTest {
         assertFalse("Lv.1 beginner should not use skills", lv1.allowSkillUsage)
         assertTrue("Lv.38 boss uses full skills with 0 noise", lv38.allowSkillUsage && lv38.scoreWindow == 0 && lv38.qDepth == 5)
 
-        // Every level 1..38 has distinct localized titles across all 8 languages
+        // Every level 1..38 has distinct localized titles across all 7 languages
+        assertEquals(7, JungleLanguage.entries.size)
         for (lang in JungleLanguage.entries) {
             JungleLanguageManager.shared.setLanguage(lang)
             val titles = (1..38).map { JungleLanguageManager.shared.levelTitle(it) }

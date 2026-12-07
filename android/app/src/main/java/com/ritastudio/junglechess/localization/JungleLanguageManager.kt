@@ -63,7 +63,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "快乐斗兽棋 · Jungle Chess"
-        JungleLanguage.ZH_HANT -> "快樂鬥獸棋 · Jungle Chess"
         JungleLanguage.EN -> "Jungle Chess"
         JungleLanguage.JA -> "楽しい闘獣棋 (Jungle Chess)"
         JungleLanguage.KO -> "행복한 투수기 (Jungle Chess)"
@@ -77,7 +76,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "🌐 跟随系统 (默认)"
-        JungleLanguage.ZH_HANT -> "🌐 跟隨系統 (預設)"
         JungleLanguage.EN -> "🌐 System Default"
         JungleLanguage.JA -> "🌐 システム設定 (デフォルト)"
         JungleLanguage.KO -> "🌐 시스템 기본값"
@@ -92,7 +90,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         PlayerColor.RED ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "红方"
-            JungleLanguage.ZH_HANT -> "紅方"
             JungleLanguage.EN -> "Red"
             JungleLanguage.JA -> "赤方"
             JungleLanguage.KO -> "홍군"
@@ -103,7 +100,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         PlayerColor.BLUE ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "蓝方"
-            JungleLanguage.ZH_HANT -> "藍方"
             JungleLanguage.EN -> "Blue"
             JungleLanguage.JA -> "青方"
             JungleLanguage.KO -> "청군"
@@ -118,7 +114,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         return when (type) {
         AnimalType.RAT ->
             when (currentLanguage) {
-            JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "鼠"
+            JungleLanguage.ZH_HANS -> "鼠"
             JungleLanguage.EN -> "Rat"
             JungleLanguage.JA -> "ネズミ"
             JungleLanguage.KO -> "쥐"
@@ -129,7 +125,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         AnimalType.CAT ->
             when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "猫"
-            JungleLanguage.ZH_HANT -> "貓"
             JungleLanguage.EN -> "Cat"
             JungleLanguage.JA -> "ネコ"
             JungleLanguage.KO -> "고양이"
@@ -139,7 +134,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             }
         AnimalType.DOG ->
             when (currentLanguage) {
-            JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "狗"
+            JungleLanguage.ZH_HANS -> "狗"
             JungleLanguage.EN -> "Dog"
             JungleLanguage.JA -> "イヌ"
             JungleLanguage.KO -> "개"
@@ -149,7 +144,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             }
         AnimalType.WOLF ->
             when (currentLanguage) {
-            JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "狼"
+            JungleLanguage.ZH_HANS -> "狼"
             JungleLanguage.EN -> "Wolf"
             JungleLanguage.JA -> "オオカミ"
             JungleLanguage.KO -> "늑대"
@@ -159,7 +154,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             }
         AnimalType.LEOPARD ->
             when (currentLanguage) {
-            JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "豹"
+            JungleLanguage.ZH_HANS -> "豹"
             JungleLanguage.EN -> "Leopard"
             JungleLanguage.JA -> "ヒョウ"
             JungleLanguage.KO -> "표범"
@@ -169,7 +164,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             }
         AnimalType.TIGER ->
             when (currentLanguage) {
-            JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "虎"
+            JungleLanguage.ZH_HANS -> "虎"
             JungleLanguage.EN -> "Tiger"
             JungleLanguage.JA -> "トラ"
             JungleLanguage.KO -> "호랑이"
@@ -180,7 +175,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         AnimalType.LION ->
             when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "狮"
-            JungleLanguage.ZH_HANT -> "獅"
             JungleLanguage.EN -> "Lion"
             JungleLanguage.JA -> "ライオン"
             JungleLanguage.KO -> "사자"
@@ -190,7 +184,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             }
         AnimalType.ELEPHANT ->
             when (currentLanguage) {
-            JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "象"
+            JungleLanguage.ZH_HANS -> "象"
             JungleLanguage.EN -> "Elephant"
             JungleLanguage.JA -> "象"
             JungleLanguage.KO -> "코끼리"
@@ -205,7 +199,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         return when (type) {
         AnimalType.RAT ->
             when (currentLanguage) {
-            JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "老鼠"
+            JungleLanguage.ZH_HANS -> "老鼠"
             JungleLanguage.EN -> "Rat"
             JungleLanguage.JA -> "ネズミ"
             JungleLanguage.KO -> "쥐"
@@ -216,7 +210,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         AnimalType.CAT ->
             when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "花猫"
-            JungleLanguage.ZH_HANT -> "花貓"
             JungleLanguage.EN -> "Cat"
             JungleLanguage.JA -> "ネコ"
             JungleLanguage.KO -> "고양이"
@@ -226,7 +219,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             }
         AnimalType.DOG ->
             when (currentLanguage) {
-            JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "猎狗"
+            JungleLanguage.ZH_HANS -> "猎狗"
             JungleLanguage.EN -> "Dog"
             JungleLanguage.JA -> "イヌ"
             JungleLanguage.KO -> "개"
@@ -236,7 +229,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             }
         AnimalType.WOLF ->
             when (currentLanguage) {
-            JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "野狼"
+            JungleLanguage.ZH_HANS -> "野狼"
             JungleLanguage.EN -> "Wolf"
             JungleLanguage.JA -> "オオカミ"
             JungleLanguage.KO -> "늑대"
@@ -247,7 +240,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         AnimalType.LEOPARD ->
             when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "金钱豹"
-            JungleLanguage.ZH_HANT -> "金錢豹"
             JungleLanguage.EN -> "Leopard"
             JungleLanguage.JA -> "ヒョウ"
             JungleLanguage.KO -> "표범"
@@ -257,7 +249,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             }
         AnimalType.TIGER ->
             when (currentLanguage) {
-            JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "老虎"
+            JungleLanguage.ZH_HANS -> "老虎"
             JungleLanguage.EN -> "Tiger"
             JungleLanguage.JA -> "トラ"
             JungleLanguage.KO -> "호랑이"
@@ -268,7 +260,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         AnimalType.LION ->
             when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "狮子"
-            JungleLanguage.ZH_HANT -> "獅子"
             JungleLanguage.EN -> "Lion"
             JungleLanguage.JA -> "ライオン"
             JungleLanguage.KO -> "사자"
@@ -278,7 +269,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             }
         AnimalType.ELEPHANT ->
             when (currentLanguage) {
-            JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "大象"
+            JungleLanguage.ZH_HANS -> "大象"
             JungleLanguage.EN -> "Elephant"
             JungleLanguage.JA -> "象"
             JungleLanguage.KO -> "코끼리"
@@ -292,7 +283,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun animalPieceName(type: AnimalType): String {
         return when (type) {
             AnimalType.RAT -> when (currentLanguage) {
-                JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "鼠"
+                JungleLanguage.ZH_HANS -> "鼠"
                 JungleLanguage.EN -> "Rat"
                 JungleLanguage.JA -> "鼠"
                 JungleLanguage.KO -> "쥐"
@@ -301,7 +292,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.DE -> "Ratte"
             }
             AnimalType.CAT -> when (currentLanguage) {
-                JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "猫"
+                JungleLanguage.ZH_HANS -> "猫"
                 JungleLanguage.EN -> "Cat"
                 JungleLanguage.JA -> "猫"
                 JungleLanguage.KO -> "고양이"
@@ -310,7 +301,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.DE -> "Katze"
             }
             AnimalType.DOG -> when (currentLanguage) {
-                JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "狗"
+                JungleLanguage.ZH_HANS -> "狗"
                 JungleLanguage.EN -> "Dog"
                 JungleLanguage.JA -> "犬"
                 JungleLanguage.KO -> "개"
@@ -319,7 +310,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.DE -> "Hund"
             }
             AnimalType.WOLF -> when (currentLanguage) {
-                JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "狼"
+                JungleLanguage.ZH_HANS -> "狼"
                 JungleLanguage.EN -> "Wolf"
                 JungleLanguage.JA -> "狼"
                 JungleLanguage.KO -> "늑대"
@@ -328,7 +319,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.DE -> "Wolf"
             }
             AnimalType.LEOPARD -> when (currentLanguage) {
-                JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "豹"
+                JungleLanguage.ZH_HANS -> "豹"
                 JungleLanguage.EN -> "Leopard"
                 JungleLanguage.JA -> "豹"
                 JungleLanguage.KO -> "표범"
@@ -337,7 +328,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.DE -> "Leopard"
             }
             AnimalType.TIGER -> when (currentLanguage) {
-                JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "虎"
+                JungleLanguage.ZH_HANS -> "虎"
                 JungleLanguage.EN -> "Tiger"
                 JungleLanguage.JA -> "虎"
                 JungleLanguage.KO -> "호랑이"
@@ -347,7 +338,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             }
             AnimalType.LION -> when (currentLanguage) {
                 JungleLanguage.ZH_HANS -> "狮"
-                JungleLanguage.ZH_HANT -> "獅"
                 JungleLanguage.EN -> "Lion"
                 JungleLanguage.JA -> "獅"
                 JungleLanguage.KO -> "사자"
@@ -356,7 +346,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.DE -> "Löwe"
             }
             AnimalType.ELEPHANT -> when (currentLanguage) {
-                JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "象"
+                JungleLanguage.ZH_HANS -> "象"
                 JungleLanguage.EN -> "Elephant"
                 JungleLanguage.JA -> "象"
                 JungleLanguage.KO -> "코끼리"
@@ -374,7 +364,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun formatAnimalTitle(type: AnimalType, isFull: Boolean = false): String {
         val name = if (isFull) animalFullName(type) else animalName(type)
         return when (currentLanguage) {
-            JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "【$name】"
+            JungleLanguage.ZH_HANS -> "【$name】"
             else -> "[$name]"
         }
     }
@@ -384,7 +374,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         AnimalType.ELEPHANT ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "能吃象及以下(🐘🦁🐯🐆🐺🐶🐱，除鼠外)；同级可互吃"
-            JungleLanguage.ZH_HANT -> "能吃象及以下(🐘🦁🐯🐆🐺🐶🐱，除鼠外)；同級可互吃"
             JungleLanguage.EN -> "Captures Elephant & below (except Rat); captures equal rank"
             JungleLanguage.JA -> "象以下を捕獲可能(ネズミ以外)；同格は互いに捕獲可"
             JungleLanguage.KO -> "코끼리 이하 포획(쥐 제외)；동급 상호 포획 가능"
@@ -395,7 +384,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         AnimalType.LION ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "能吃狮及以下(🦁🐯🐆🐺🐶🐱🐭)；可飞跃小河；同级可互吃"
-            JungleLanguage.ZH_HANT -> "能吃獅及以下(🦁🐯🐆🐺🐶🐱🐭)；可飛躍小河；同級可互吃"
             JungleLanguage.EN -> "Captures Lion & below; jumps across river; captures equal rank"
             JungleLanguage.JA -> "獅子以下を捕獲；川を飛び越え可能；同格捕獲可"
             JungleLanguage.KO -> "사자 이하 포획；강을 뛰어넘음；동급 포획 가능"
@@ -406,7 +394,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         AnimalType.TIGER ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "能吃虎及以下(🐯🐆🐺🐶🐱🐭)；可飞跃小河；同级可互吃"
-            JungleLanguage.ZH_HANT -> "能吃虎及以下(🐯🐆🐺🐶🐱🐭)；可飛躍小河；同級可互吃"
             JungleLanguage.EN -> "Captures Tiger & below; jumps across river; captures equal rank"
             JungleLanguage.JA -> "虎以下を捕獲；川を飛び越え可能；同格捕獲可"
             JungleLanguage.KO -> "호랑이 이하 포획；강을 뛰어넘음；동급 포획 가능"
@@ -417,7 +404,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         AnimalType.LEOPARD ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "能吃豹及以下(🐆🐺🐶🐱🐭)；同级可互吃(先手必胜)"
-            JungleLanguage.ZH_HANT -> "能吃豹及以下(🐆🐺🐶🐱🐭)；同級可互吃(先手必勝)"
             JungleLanguage.EN -> "Captures Leopard & below; captures equal rank"
             JungleLanguage.JA -> "豹以下を捕獲；同格は先手必勝"
             JungleLanguage.KO -> "표범 이하 포획；동급 선공 유리"
@@ -428,7 +414,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         AnimalType.WOLF ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "能吃狼及以下(🐺🐶🐱🐭)；同级可互吃(先手必胜)"
-            JungleLanguage.ZH_HANT -> "能吃狼及以下(🐺🐶🐱🐭)；同級可互吃(先手必勝)"
             JungleLanguage.EN -> "Captures Wolf & below; captures equal rank"
             JungleLanguage.JA -> "狼以下を捕獲；同格は先手必勝"
             JungleLanguage.KO -> "늑대 이하 포획；동급 선공 유리"
@@ -439,7 +424,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         AnimalType.DOG ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "能吃狗及以下(🐶🐱🐭)；同级可互吃(先手必胜)"
-            JungleLanguage.ZH_HANT -> "能吃狗及以下(🐶🐱🐭)；同級可互吃(先手必勝)"
             JungleLanguage.EN -> "Captures Dog & below; captures equal rank"
             JungleLanguage.JA -> "犬以下を捕獲；同格は先手必勝"
             JungleLanguage.KO -> "개 이하 포획；동급 선공 유리"
@@ -450,7 +434,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         AnimalType.CAT ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "能吃猫及以下(🐱🐭)；同级可互吃(先手必胜)"
-            JungleLanguage.ZH_HANT -> "能吃貓及以下(🐱🐭)；同級可互吃(先手必勝)"
             JungleLanguage.EN -> "Captures Cat & Rat; captures equal rank"
             JungleLanguage.JA -> "猫と鼠を捕獲；同格は先手必勝"
             JungleLanguage.KO -> "고양이와 쥐 포획；동급 선공 유리"
@@ -461,7 +444,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         AnimalType.RAT ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "⭐克制大象(🐘)！能吃同级鼠；唯一能下水游泳"
-            JungleLanguage.ZH_HANT -> "⭐克制大象(🐘)！能吃同級鼠；唯一能下水游泳"
             JungleLanguage.EN -> "⭐ Beats Elephant (🐘)! Can swim in river"
             JungleLanguage.JA -> "⭐ 象(🐘)に勝てる！唯一川を泳げる特権"
             JungleLanguage.KO -> "⭐ 코끼리(🐘)를 이김! 유일하게 강을 헤엄침"
@@ -477,7 +459,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         AIDifficulty.EASY ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "🌱 轻松入门"
-            JungleLanguage.ZH_HANT -> "🌱 輕鬆入門"
             JungleLanguage.EN -> "🌱 Casual"
             JungleLanguage.JA -> "🌱 初級"
             JungleLanguage.KO -> "🌱 초급"
@@ -488,7 +469,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         AIDifficulty.MEDIUM ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "🌿 棋艺进阶"
-            JungleLanguage.ZH_HANT -> "🌿 棋藝進階"
             JungleLanguage.EN -> "🌿 Balanced"
             JungleLanguage.JA -> "🌿 中級"
             JungleLanguage.KO -> "🌿 중급"
@@ -499,7 +479,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         AIDifficulty.HARD ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "👑 智谋大师"
-            JungleLanguage.ZH_HANT -> "👑 智謀大師"
             JungleLanguage.EN -> "👑 Master"
             JungleLanguage.JA -> "👑 上級"
             JungleLanguage.KO -> "👑 상급"
@@ -514,7 +493,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         return if (isVsAI) {
             when (currentLanguage) {
                 JungleLanguage.ZH_HANS -> "👤 人机对决"
-                JungleLanguage.ZH_HANT -> "👤 人機對決"
                 JungleLanguage.EN -> "👤 vs AI"
                 JungleLanguage.JA -> "👤 AI対戦"
                 JungleLanguage.KO -> "👤 AI 대전"
@@ -525,7 +503,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         } else {
             when (currentLanguage) {
                 JungleLanguage.ZH_HANS -> "👥 双人同屏"
-                JungleLanguage.ZH_HANT -> "👥 雙人同屏"
                 JungleLanguage.EN -> "👥 2 Players"
                 JungleLanguage.JA -> "👥 二人対戦"
                 JungleLanguage.KO -> "👥 2인 대전"
@@ -540,7 +517,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "🚀 帮我走这步\n(破局)"
-        JungleLanguage.ZH_HANT -> "🚀 幫我走這步\n(破局)"
         JungleLanguage.EN -> "🚀 Smart Move\n(Hint)"
         JungleLanguage.JA -> "🚀 AIアシスト\n(推薦手)"
         JungleLanguage.KO -> "🚀 추천 수\n(힌트)"
@@ -553,7 +529,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val undoBtn: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "悔棋"
+        JungleLanguage.ZH_HANS -> "悔棋"
         JungleLanguage.EN -> "Undo"
         JungleLanguage.JA -> "待った"
         JungleLanguage.KO -> "무르기"
@@ -566,7 +542,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val restartBtn: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "重来"
+        JungleLanguage.ZH_HANS -> "重来"
         JungleLanguage.EN -> "Restart"
         JungleLanguage.JA -> "やり直し"
         JungleLanguage.KO -> "다시하기"
@@ -580,7 +556,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "📖 点击棋盘上任意动物，实时查看它能吃谁、怎么走。"
-        JungleLanguage.ZH_HANT -> "📖 點擊棋盤上任意動物，實時查看它能吃誰、怎麼走。"
         JungleLanguage.EN -> "📖 Tap any piece to view moves & targets."
         JungleLanguage.JA -> "📖 盤上の駒をタップすると、進路と捕獲対象を確認できます。"
         JungleLanguage.KO -> "📖 말 선택 시 이동 가능한 위치와 규칙을 확인합니다."
@@ -594,7 +569,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "红陷"
-        JungleLanguage.ZH_HANT -> "紅陷"
         JungleLanguage.EN -> "Trap"
         JungleLanguage.JA -> "赤罠"
         JungleLanguage.KO -> "함정"
@@ -608,7 +582,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "蓝陷"
-        JungleLanguage.ZH_HANT -> "藍陷"
         JungleLanguage.EN -> "Trap"
         JungleLanguage.JA -> "青罠"
         JungleLanguage.KO -> "함정"
@@ -622,7 +595,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "红穴"
-        JungleLanguage.ZH_HANT -> "紅穴"
         JungleLanguage.EN -> "Den"
         JungleLanguage.JA -> "赤城"
         JungleLanguage.KO -> "진영"
@@ -636,7 +608,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "蓝穴"
-        JungleLanguage.ZH_HANT -> "藍穴"
         JungleLanguage.EN -> "Den"
         JungleLanguage.JA -> "青城"
         JungleLanguage.KO -> "진영"
@@ -649,7 +620,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun shieldSkillText(count: Int): String {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "🛡️ 神兽天降守穴 (${count})"
-        JungleLanguage.ZH_HANT -> "🛡️ 神獸天降守穴 (${count})"
         JungleLanguage.EN -> "🛡️ Guardian Teleport (${count})"
         JungleLanguage.JA -> "🛡️ 神獣防衛ワープ (${count})"
         JungleLanguage.KO -> "🛡️ 수호신 소환 (${count})"
@@ -662,7 +632,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun frenzySkillText(count: Int): String {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "✨ 妙手越级 (${count})"
-        JungleLanguage.ZH_HANT -> "✨ 妙手越級 (${count})"
         JungleLanguage.EN -> "✨ Master Leap (${count})"
         JungleLanguage.JA -> "✨ 妙手跳躍 (${count})"
         JungleLanguage.KO -> "✨ 묘수 도약 (${count})"
@@ -675,7 +644,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun freezeSkillText(count: Int): String {
         return when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "❄️ 寒冰禁锢 (${count})"
-        JungleLanguage.ZH_HANT -> "❄️ 寒冰禁錮 (${count})"
         JungleLanguage.EN -> "❄️ Frost Freeze (${count})"
         JungleLanguage.JA -> "❄️ 氷霜結界 (${count})"
         JungleLanguage.KO -> "❄️ 빙결 결계 (${count})"
@@ -689,7 +657,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "AI 绝技"
-        JungleLanguage.ZH_HANT -> "AI 絕技"
         JungleLanguage.EN -> "AI Skills"
         JungleLanguage.JA -> "AI 技"
         JungleLanguage.KO -> "AI 스킬"
@@ -703,7 +670,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "🎉 对决胜利！"
-        JungleLanguage.ZH_HANT -> "🎉 對決勝利！"
         JungleLanguage.EN -> "🎉 Victory!"
         JungleLanguage.JA -> "🎉 勝利！"
         JungleLanguage.KO -> "🎉 승리!"
@@ -716,7 +682,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val defeatTitle: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "💔 遗憾落败"
+        JungleLanguage.ZH_HANS -> "💔 遗憾落败"
         JungleLanguage.EN -> "💔 Defeat"
         JungleLanguage.JA -> "💔 敗北"
         JungleLanguage.KO -> "💔 패배"
@@ -730,7 +696,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "再来一局"
-        JungleLanguage.ZH_HANT -> "再來一局"
         JungleLanguage.EN -> "Play Again"
         JungleLanguage.JA -> "もう一度"
         JungleLanguage.KO -> "다시 대국"
@@ -744,7 +709,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "📖 斗兽棋经典对弈规则"
-        JungleLanguage.ZH_HANT -> "📖 鬥獸棋經典對弈規則"
         JungleLanguage.EN -> "📖 Jungle Chess Rules"
         JungleLanguage.JA -> "📖 闘獣棋の遊び方とルール"
         JungleLanguage.KO -> "📖 투수기 대국 규칙"
@@ -758,7 +722,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "1. 动物食物链等级 (从大到小)"
-        JungleLanguage.ZH_HANT -> "1. 動物食物鏈等級 (從大到小)"
         JungleLanguage.EN -> "1. Animal Rank Hierarchy (Highest to Lowest)"
         JungleLanguage.JA -> "1. 動物の強さ序列 (強い順)"
         JungleLanguage.KO -> "1. 동물 서열 계급 (높은 순)"
@@ -772,7 +735,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "2. 特殊地形与特殊能力"
-        JungleLanguage.ZH_HANT -> "2. 特殊地形與特殊能力"
         JungleLanguage.EN -> "2. Special Terrain & Abilities"
         JungleLanguage.JA -> "2. 特殊地形と特殊能力"
         JungleLanguage.KO -> "2. 특수 지형 및 특수 능력"
@@ -786,7 +748,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "3. 胜负判定条件"
-        JungleLanguage.ZH_HANT -> "3. 勝負判定條件"
         JungleLanguage.EN -> "3. Win / Loss Conditions"
         JungleLanguage.JA -> "3. 勝敗の判定条件"
         JungleLanguage.KO -> "3. 승패 결정 조건"
@@ -800,7 +761,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "任一方动物进入对方兽穴（大本营）即直接获胜；或将对方全部动物吃光亦可获胜。"
-        JungleLanguage.ZH_HANT -> "任一方動物進入對方獸穴（大本營）即直接獲勝；或將對方全部動物吃光亦可獲勝。"
         JungleLanguage.EN -> "Entering the opponent's Den immediately wins the match; capturing all opposing pieces also wins."
         JungleLanguage.JA -> "相手の獣穴(城)に入城するか、相手の全コマを捕獲すると勝利となります。"
         JungleLanguage.KO -> "상대방의 진영(동굴)에 들어가거나 모든 적 말을 잡으면 승리합니다."
@@ -814,7 +774,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "🌐 切换语言"
-        JungleLanguage.ZH_HANT -> "🌐 切換語言"
         JungleLanguage.EN -> "🌐 Language"
         JungleLanguage.JA -> "🌐 言語切替"
         JungleLanguage.KO -> "🌐 언어 변경"
@@ -828,7 +787,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "我知道了，回到首页"
-        JungleLanguage.ZH_HANT -> "我知道了，回到首頁"
         JungleLanguage.EN -> "Got it, Home"
         JungleLanguage.JA -> "了解・ホームへ戻る"
         JungleLanguage.KO -> "확인 · 홈으로"
@@ -841,7 +799,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val highlightBtn: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "高亮显示"
+        JungleLanguage.ZH_HANS -> "高亮显示"
         JungleLanguage.EN -> "Highlight"
         JungleLanguage.JA -> "強調表示"
         JungleLanguage.KO -> "강조 표시"
@@ -854,7 +812,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val depth3DeductionTitle: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "🔮 3步深度推演:"
+        JungleLanguage.ZH_HANS -> "🔮 3步深度推演:"
         JungleLanguage.EN -> "🔮 3-Step Forecast:"
         JungleLanguage.JA -> "🔮 3手読み予測:"
         JungleLanguage.KO -> "🔮 3수 수읽기 예측:"
@@ -867,7 +825,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val deducingBestMove: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "正在推演全局最优路线..."
+        JungleLanguage.ZH_HANS -> "正在推演全局最优路线..."
         JungleLanguage.EN -> "Calculating optimal move..."
         JungleLanguage.JA -> "最適手を分析中..."
         JungleLanguage.KO -> "최적의 수를 계산하는 중..."
@@ -881,7 +839,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "✨【妙手越级已开启】：2回合内你的所有动物可越级吃掉对方棋子！"
-        JungleLanguage.ZH_HANT -> "✨【妙手越級已開啟】：2回合內你的所有動物可越級吃掉對方棋子！"
         JungleLanguage.EN -> "✨【Master Leap Activated】: For 2 turns, all your pieces can capture higher-ranked opponents!"
         JungleLanguage.JA -> "✨【妙手跳躍発動】：2ターンの間、味方全駒が格上の駒を捕獲可能！"
         JungleLanguage.KO -> "✨【묘수 발동】：2턴 동안 모든 아군 말이 상위 등급의 말을 잡을 수 있습니다!"
@@ -894,7 +851,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun shieldBannerText(pieceName: String): String {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "🛡️【神兽天降】：【${pieceName}】已瞬间传送回防大本营咽喉要道！"
-        JungleLanguage.ZH_HANT -> "🛡️【神獸天降】：【${pieceName}】已瞬間傳送回防大本營咽喉要道！"
         JungleLanguage.EN -> "🛡️【Guardian Teleport】: [${pieceName}] teleported to defend the home den choke point!"
         JungleLanguage.JA -> "🛡️【神獣防衛ワープ】：[${pieceName}]が自陣獣穴の要所へ瞬間移動しました！"
         JungleLanguage.KO -> "🛡️【수호신 소환】：[${pieceName}] 말이 진영 요충지로 순간이동했습니다!"
@@ -907,7 +863,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun freezeBannerText(pieceName: String): String {
         return when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "❄️【寒冰禁锢】：敌方【${pieceName}】已被完全冰封，下回合无法移动！"
-        JungleLanguage.ZH_HANT -> "❄️【寒冰禁錮】：敵方【${pieceName}】已被完全冰封，下回合無法移動！"
         JungleLanguage.EN -> "❄️【Frost Freeze】: Enemy [${pieceName}] is frozen solid and cannot move next turn!"
         JungleLanguage.JA -> "❄️【氷霜結界】：敵の[${pieceName}]を凍結しました！次ターン移動不能！"
         JungleLanguage.KO -> "❄️【빙결 결계】：적의 [${pieceName}] 말이 빙결되어 다음 턴에 이동할 수 없습니다!"
@@ -920,7 +875,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun aiShieldBannerText(pieceName: String): String {
         return when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "🤖 敌方 AI 启动【神兽天降】！【${pieceName}】回防大本营前哨！"
-        JungleLanguage.ZH_HANT -> "🤖 敵方 AI 啟動【神獸天降】！【${pieceName}】回防大本營前哨！"
         JungleLanguage.EN -> "🤖 Enemy AI triggered【Guardian Teleport】! [${pieceName}] recalled to defend den!"
         JungleLanguage.JA -> "🤖 相手AIが【神獣防衛ワープ】を発動！[${pieceName}]が自陣獣穴へ回防！"
         JungleLanguage.KO -> "🤖 상대 AI가 【수호신 소환】을 발동했습니다! [${pieceName}] 진영 복귀!"
@@ -934,7 +888,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "🤖 敌方 AI 启动【妙手越级】！全员激活逆袭捕食特权！"
-        JungleLanguage.ZH_HANT -> "🤖 敵方 AI 啟動【妙手越級】！全員激活逆襲捕食特權！"
         JungleLanguage.EN -> "🤖 Enemy AI triggered【Master Leap】! All red pieces can leapfrog capture!"
         JungleLanguage.JA -> "🤖 相手AIが【妙手跳躍】を発動！全赤駒が格上捕獲可能に！"
         JungleLanguage.KO -> "🤖 상대 AI가 【묘수 도약】을 발동했습니다! 전원 역습 포식 가능!"
@@ -947,7 +900,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun aiFreezeBannerText(pieceName: String): String {
         return when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "🤖 敌方 AI 启动【寒冰禁锢】！你的【${pieceName}】被冰封 1 回合无法移动！"
-        JungleLanguage.ZH_HANT -> "🤖 敵方 AI 啟動【寒冰禁錮】！你的【${pieceName}】被冰封 1 回合無法移動！"
         JungleLanguage.EN -> "🤖 Enemy AI triggered【Frost Freeze】! Your [${pieceName}] is frozen for 1 turn!"
         JungleLanguage.JA -> "🤖 相手AIが【氷霜結界】を発動！あなたの[${pieceName}]が1ターン氷結！"
         JungleLanguage.KO -> "🤖 상대 AI가 【빙결 결계】를 발동했습니다! 당신의 [${pieceName}] 말이 1턴 동안 빙결!"
@@ -960,7 +912,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val eatElephantBadge: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "吃大象"
+        JungleLanguage.ZH_HANS -> "吃大象"
         JungleLanguage.EN -> "Eat Elephant"
         JungleLanguage.JA -> "象を捕獲"
         JungleLanguage.KO -> "코끼리 잡기"
@@ -973,7 +925,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val protectElephantBadge: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "灭鼠护象"
+        JungleLanguage.ZH_HANS -> "灭鼠护象"
         JungleLanguage.EN -> "Hunt Rat"
         JungleLanguage.JA -> "鼠退治"
         JungleLanguage.KO -> "쥐 퇴치"
@@ -986,7 +938,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun captureTargetBadge(type: AnimalType): String {
         val name = animalName(type)
         return when (currentLanguage) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "吃${name}"
+        JungleLanguage.ZH_HANS -> "吃${name}"
         JungleLanguage.EN -> "Eat ${name}"
         JungleLanguage.JA -> "${name}捕獲"
         JungleLanguage.KO -> "${name} 잡기"
@@ -999,7 +951,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val jumpRiverBadge: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "飞跃小河"
+        JungleLanguage.ZH_HANS -> "飞跃小河"
         JungleLanguage.EN -> "Jump River"
         JungleLanguage.JA -> "渡河ジャンプ"
         JungleLanguage.KO -> "강 뛰어넘기"
@@ -1012,7 +964,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val winGameBadge: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "制胜赢"
+        JungleLanguage.ZH_HANS -> "制胜赢"
         JungleLanguage.EN -> "Checkmate"
         JungleLanguage.JA -> "詰み・勝利"
         JungleLanguage.KO -> "결정타 승리"
@@ -1027,7 +979,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 StrategicDoctrine.TIGER_LEAP ->
             when (currentLanguage) {
                 JungleLanguage.ZH_HANS -> "🐯 猛虎纵跃横飞"
-                JungleLanguage.ZH_HANT -> "🐯 猛虎縱躍橫飛"
                 JungleLanguage.EN -> "🐯 Tiger River Leap"
                 JungleLanguage.JA -> "🐯 猛虎渡河跳躍"
                 JungleLanguage.KO -> "🐯 호랑이 도하 도약"
@@ -1038,7 +989,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         StrategicDoctrine.LION_BLITZ ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "🦁 狮王飞河跃进"
-            JungleLanguage.ZH_HANT -> "🦁 獅王飛河躍進"
             JungleLanguage.EN -> "🦁 Lion River Leap"
             JungleLanguage.JA -> "🦁 獅子渡河跳躍"
             JungleLanguage.KO -> "🦁 사자 도하 도약"
@@ -1049,7 +999,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         StrategicDoctrine.ELEPHANT_PUSH ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "🐘 象王稳步推进"
-            JungleLanguage.ZH_HANT -> "🐘 象王穩步推進"
             JungleLanguage.EN -> "🐘 Elephant Advance"
             JungleLanguage.JA -> "🐘 巨象中央推進"
             JungleLanguage.KO -> "🐘 코끼리 정면 진격"
@@ -1060,7 +1009,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         StrategicDoctrine.RAT_SUBMERGE ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "🐭 灵鼠潜河入穴"
-            JungleLanguage.ZH_HANT -> "🐭 靈鼠潛河入穴"
             JungleLanguage.EN -> "🐭 Rat River Infiltration"
             JungleLanguage.JA -> "🐭 鼠の水中潜行"
             JungleLanguage.KO -> "🐭 쥐 수중 침투"
@@ -1071,7 +1019,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         StrategicDoctrine.PACK_HUNT ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "🐺 狼豹多路包抄"
-            JungleLanguage.ZH_HANT -> "🐺 狼豹多路包抄"
             JungleLanguage.EN -> "🐺 Wolf & Leopard Flank"
             JungleLanguage.JA -> "🐺 狼豹包囲網"
             JungleLanguage.KO -> "🐺 늑대 표범 협공"
@@ -1085,7 +1032,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val recommendedMoveBadge: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "🎯 推荐走这"
+        JungleLanguage.ZH_HANS -> "🎯 推荐走这"
         JungleLanguage.EN -> "🎯 Best Move"
         JungleLanguage.JA -> "🎯 おすすめ"
         JungleLanguage.KO -> "🎯 추천 수"
@@ -1098,7 +1045,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val recommendedSourceBadge: String
         get() {
             return when (currentLanguage) {
-                JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "💡走它"
+                JungleLanguage.ZH_HANS -> "💡走它"
                 JungleLanguage.EN -> "💡Move"
                 JungleLanguage.JA -> "💡推奨"
                 JungleLanguage.KO -> "💡추천"
@@ -1111,7 +1058,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val recommendedTargetBadge: String
         get() {
             return when (currentLanguage) {
-                JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "🎯走这"
+                JungleLanguage.ZH_HANS -> "🎯走这"
                 JungleLanguage.EN -> "🎯Here"
                 JungleLanguage.JA -> "🎯ここへ"
                 JungleLanguage.KO -> "🎯여기로"
@@ -1124,7 +1071,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val lastOpponentMoveBadge: String
         get() {
             return when (currentLanguage) {
-                JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "⚡敌步"
+                JungleLanguage.ZH_HANS -> "⚡敌步"
                 JungleLanguage.EN -> "⚡Opponent"
                 JungleLanguage.JA -> "⚡相手の手"
                 JungleLanguage.KO -> "⚡상대의 수"
@@ -1137,7 +1084,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val lastOpponentSourceBadge: String
         get() {
             return when (currentLanguage) {
-                JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "起点"
+                JungleLanguage.ZH_HANS -> "起点"
                 JungleLanguage.EN -> "From"
                 JungleLanguage.JA -> "始点"
                 JungleLanguage.KO -> "시작"
@@ -1151,7 +1098,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         val name = animalName(type)
         return when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "👉 推荐走法: 移动【${name}】"
-        JungleLanguage.ZH_HANT -> "👉 推薦走法: 移動【${name}】"
         JungleLanguage.EN -> "👉 Best Move: Move [${name}]"
         JungleLanguage.JA -> "👉 推奨手: [${name}]を進める"
         JungleLanguage.KO -> "👉 추천 수: [${name}] 이동"
@@ -1165,7 +1111,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "向前推进阵型，压制对手！"
-        JungleLanguage.ZH_HANT -> "向前推進陣型，壓制對手！"
         JungleLanguage.EN -> "Advance pieces to maintain pressure!"
         JungleLanguage.JA -> "前進して陣形を押し上げ、有利を拡大！"
         JungleLanguage.KO -> "진형을 전진시켜 상대를 압박하세요!"
@@ -1179,7 +1124,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         val name = animalName(type)
         return when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "1️⃣ 我方【${name}】向前推进"
-        JungleLanguage.ZH_HANT -> "1️⃣ 我方【${name}】向前推進"
         JungleLanguage.EN -> "1️⃣ Advance [${name}]"
         JungleLanguage.JA -> "1️⃣ 味方 [${name}] 前進"
         JungleLanguage.KO -> "1️⃣ 아군 [${name}] 전진"
@@ -1194,7 +1138,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             val name = animalName(type)
             when (currentLanguage) {
                 JungleLanguage.ZH_HANS -> "2️⃣ 对方【${name}】应对"
-                JungleLanguage.ZH_HANT -> "2️⃣ 對方【${name}】應對"
                 JungleLanguage.EN -> "2️⃣ Opponent [${name}] reacts"
                 JungleLanguage.JA -> "2️⃣ 敵方 [${name}] 応戦"
                 JungleLanguage.KO -> "2️⃣ 적 [${name}] 대응"
@@ -1205,7 +1148,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         } else {
             when (currentLanguage) {
                 JungleLanguage.ZH_HANS -> "2️⃣ 对方应对"
-                JungleLanguage.ZH_HANT -> "2️⃣ 對方應對"
                 JungleLanguage.EN -> "2️⃣ Opponent reacts"
                 JungleLanguage.JA -> "2️⃣ 敵方応戦"
                 JungleLanguage.KO -> "2️⃣ 적 대응"
@@ -1220,7 +1162,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
             return when (currentLanguage) {
                 JungleLanguage.ZH_HANS -> "3️⃣ 我方掌控主动"
-                JungleLanguage.ZH_HANT -> "3️⃣ 我方掌控主動"
                 JungleLanguage.EN -> "3️⃣ Seize board control"
                 JungleLanguage.JA -> "3️⃣ 主導権を確保"
                 JungleLanguage.KO -> "3️⃣ 주도권 장악"
@@ -1236,7 +1177,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "🏆 锁定胜局！直接入穴！"
-        JungleLanguage.ZH_HANT -> "🏆 鎖定勝局！直接入穴！"
         JungleLanguage.EN -> "🏆 Winning Move!"
         JungleLanguage.JA -> "🏆 王手・決勝の一手！"
         JungleLanguage.KO -> "🏆 승리의 결정타!"
@@ -1250,7 +1190,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "对方大本营空虚！直接一步走入兽穴，立刻赢得棋局！"
-        JungleLanguage.ZH_HANT -> "對方大本營空虛！直接一步走入獸穴，立刻贏得棋局！"
         JungleLanguage.EN -> "Enemy Den is unprotected! Capture it now to win immediately!"
         JungleLanguage.JA -> "敵の獣穴が空いています！今すぐ占領して勝利を掴みましょう！"
         JungleLanguage.KO -> "적 진영이 비었습니다! 즉시 진입하여 승리하세요!"
@@ -1263,7 +1202,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun adviceWinForecast(piece: String, winner: String): String {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "1️⃣ 我方【${piece}】走入大本营 ➔ 🏆 ${winner}获胜！"
-        JungleLanguage.ZH_HANT -> "1️⃣ 我方【${piece}】走入大本營 ➔ 🏆 ${winner}獲勝！"
         JungleLanguage.EN -> "1️⃣ [${piece}] enters Den ➔ 🏆 ${winner} Wins!"
         JungleLanguage.JA -> "1️⃣ 味方 [${piece}] 敵城突入 ➔ 🏆 ${winner} 勝利！"
         JungleLanguage.KO -> "1️⃣ 아군 [${piece}] 진영 침투 ➔ 🏆 ${winner} 승리!"
@@ -1276,7 +1214,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val adviceWinBadge: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "🏆 占穴获胜"
+        JungleLanguage.ZH_HANS -> "🏆 占穴获胜"
         JungleLanguage.EN -> "🏆 Win Game"
         JungleLanguage.JA -> "🏆 入城勝利"
         JungleLanguage.KO -> "🏆 진영 점령"
@@ -1290,7 +1228,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "🛡️【门前解围·化险为夷】"
-        JungleLanguage.ZH_HANT -> "🛡️【門前解圍·化險為夷】"
         JungleLanguage.EN -> "🛡️【Defend Den·Resolve Threat】"
         JungleLanguage.JA -> "🛡️【本陣防衛・危機脱出】"
         JungleLanguage.KO -> "🛡️【진영 방어・위기 극복】"
@@ -1303,7 +1240,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun adviceCounterKillDetail(piece: String, inv: String): String {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "立刻用【${piece}】吃掉大本营门前的对方【${inv}】！"
-        JungleLanguage.ZH_HANT -> "立刻用【${piece}】吃掉大本營門前的對方【${inv}】！"
         JungleLanguage.EN -> "Use [${piece}] to capture [${inv}] at your Den entrance!"
         JungleLanguage.JA -> "今すぐ[${piece}]で本陣前の[${inv}]を捕獲しましょう！"
         JungleLanguage.KO -> "[${piece}] 말로 본진 앞의 [${inv}] 말을 즉시 포획하세요!"
@@ -1316,7 +1252,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val adviceCounterKillBadge: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "🛡️ 门前解围"
+        JungleLanguage.ZH_HANS -> "🛡️ 门前解围"
         JungleLanguage.EN -> "🛡️ Defend Den"
         JungleLanguage.JA -> "🛡️ 本陣防衛"
         JungleLanguage.KO -> "🛡️ 진영 수호"
@@ -1330,7 +1266,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "🛡️【稳守要道·保卫大本营】"
-        JungleLanguage.ZH_HANT -> "🛡️【穩守要道·保衛大本營】"
         JungleLanguage.EN -> "🛡️【Block Choke Point】"
         JungleLanguage.JA -> "🛡️【要所封鎖・本陣防衛】"
         JungleLanguage.KO -> "🛡️【길목 차단・진영 방어】"
@@ -1343,7 +1278,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun adviceBlockGateDetail(piece: String, inv: String): String {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "对方【${inv}】直逼大本营！立刻移动【${piece}】堵住要道！"
-        JungleLanguage.ZH_HANT -> "對方【${inv}】直逼大本營！立刻移動【${piece}】堵住要道！"
         JungleLanguage.EN -> "Opponent [${inv}] approaches Den! Move [${piece}] to block the entrance!"
         JungleLanguage.JA -> "相手の[${inv}]が本陣へ迫っています！[${piece}]で要所を塞ぎましょう！"
         JungleLanguage.KO -> "상대 [${inv}] 말이 접근 중입니다! [${piece}] 말로 길목을 차단하세요!"
@@ -1356,7 +1290,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val adviceBlockGateBadge: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "🛡️ 稳守要道"
+        JungleLanguage.ZH_HANS -> "🛡️ 稳守要道"
         JungleLanguage.EN -> "🛡️ Block Den"
         JungleLanguage.JA -> "🛡️ 要所防衛"
         JungleLanguage.KO -> "🛡️ 입구 방어"
@@ -1370,7 +1304,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "🛡️【全速回防·守护家园】"
-        JungleLanguage.ZH_HANT -> "🛡️【全速回防·守護家園】"
         JungleLanguage.EN -> "🛡️【Emergency Fallback】"
         JungleLanguage.JA -> "🛡️【全力救援・本陣急行】"
         JungleLanguage.KO -> "🛡️【긴급 회방・진영 복귀】"
@@ -1383,7 +1316,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun adviceFallBackDetail(piece: String, inv: String): String {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "大本营告急！立刻调动【${piece}】全速回防阻截【${inv}】！"
-        JungleLanguage.ZH_HANT -> "大本營告急！立刻調動【${piece}】全速回防阻截【${inv}】！"
         JungleLanguage.EN -> "Den in danger! Rush [${piece}] back to intercept [${inv}]!"
         JungleLanguage.JA -> "本陣が危険です！[${piece}]を急行させて[${inv}]を阻止しましょう！"
         JungleLanguage.KO -> "진영이 위태롭습니다! [${piece}] 말을 이동시켜 [${inv}] 말을 저지하세요!"
@@ -1396,7 +1328,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val adviceFallBackBadge: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "🛡️ 紧急回防"
+        JungleLanguage.ZH_HANS -> "🛡️ 紧急回防"
         JungleLanguage.EN -> "🛡️ Fall Back"
         JungleLanguage.JA -> "🛡️ 緊急帰還"
         JungleLanguage.KO -> "🛡️ 긴급 방어"
@@ -1409,7 +1341,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun adviceHomeDefenseForecast(piece: String): String {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "1️⃣ 我方【${piece}】紧急回防 ➔ 2️⃣ 对方推进受阻 ➔ 3️⃣ 稳固大本营"
-        JungleLanguage.ZH_HANT -> "1️⃣ 我方【${piece}】緊急回防 ➔ 2️⃣ 對方推進受阻 ➔ 3️⃣ 穩固大本營"
         JungleLanguage.EN -> "1️⃣ [${piece}] rushes back ➔ 2️⃣ Enemy attack stalled ➔ 3️⃣ Secure Den"
         JungleLanguage.JA -> "1️⃣ 味方 [${piece}] 救援 ➔ 2️⃣ 敵の進撃阻止 ➔ 3️⃣ 本陣防衛"
         JungleLanguage.KO -> "1️⃣ 아군 [${piece}] 복귀 ➔ 2️⃣ 적 공격 차단 ➔ 3️⃣ 진영 사수"
@@ -1423,7 +1354,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "🌊【潜水避险·【鼠】遁入水中】"
-        JungleLanguage.ZH_HANT -> "🌊【潛水避險·【鼠】遁入水中】"
         JungleLanguage.EN -> "🌊【Dive into River·Safe Escape】"
         JungleLanguage.JA -> "🌊【水中退避！川へ潜入】"
         JungleLanguage.KO -> "🌊【잠수 도피! 강으로 입수】"
@@ -1437,7 +1367,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "对方棋子已贴身逼近！立刻跳入河中避险，陆地动物无法下水，绝对安全！"
-        JungleLanguage.ZH_HANT -> "對方棋子已貼身逼近！立刻跳入河中避險，陸地動物無法下水，絕對安全！"
         JungleLanguage.EN -> "Threat close by! Jump into the river where land animals cannot follow!"
         JungleLanguage.JA -> "敵が接近中！陸の猛獣が入れない川へ飛び込み、安全を確保しましょう！"
         JungleLanguage.KO -> "적이 근접했습니다! 육지 맹수가 들어올 수 없는 강으로 피신하세요!"
@@ -1450,7 +1379,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val adviceRatSwimEvadeBadge: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "🌊 遁水避险"
+        JungleLanguage.ZH_HANS -> "🌊 遁水避险"
         JungleLanguage.EN -> "🌊 Dive River"
         JungleLanguage.JA -> "🌊 水中退避"
         JungleLanguage.KO -> "🌊 강으로 피신"
@@ -1464,7 +1393,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "1️⃣ 我方【鼠】跳入河中 ➔ 2️⃣ 对方无法追赶 ➔ 3️⃣ 伺机渡河推进"
-        JungleLanguage.ZH_HANT -> "1️⃣ 我方【鼠】跳入河中 ➔ 2️⃣ 對方無法追趕 ➔ 3️⃣ 伺機渡河推進"
         JungleLanguage.EN -> "1️⃣ Rat dives into river ➔ 2️⃣ Beasts cannot follow ➔ 3️⃣ Flank enemy Den"
         JungleLanguage.JA -> "1️⃣ 鼠が川へ潜入 ➔ 2️⃣ 敵追撃不能 ➔ 3️⃣ 対岸を伺う"
         JungleLanguage.KO -> "1️⃣ 쥐 강 입수 ➔ 2️⃣ 적 추격 불가 ➔ 3️⃣ 빈집 기습 노림"
@@ -1478,7 +1406,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "🚨【猛兽逼近·【鼠】撤离避险】"
-        JungleLanguage.ZH_HANT -> "🚨【猛獸逼近·【鼠】撤離避險】"
         JungleLanguage.EN -> "🚨【Beast Nearby·Rat Retreat】"
         JungleLanguage.JA -> "🚨【猛獣接近！鼠の緊急回避】"
         JungleLanguage.KO -> "🚨【맹수 접근! 쥐 긴급 후퇴】"
@@ -1492,7 +1419,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "对方棋子就在旁边！立刻向后或向小河方向移动一步脱离危险！"
-        JungleLanguage.ZH_HANT -> "對方棋子就在旁邊！立刻向後或向小河方向移動一步脫離危險！"
         JungleLanguage.EN -> "Enemy predator is next to you! Step back towards the river to escape danger!"
         JungleLanguage.JA -> "敵が隣接しています！川や後方へ一歩下がって危険を回避しましょう！"
         JungleLanguage.KO -> "적 맹수가 바로 옆에 있습니다! 뒤나 강 방향으로 한 칸 물러나세요!"
@@ -1505,7 +1431,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val adviceRatFleeBadge: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "🛡️ 老鼠快跑"
+        JungleLanguage.ZH_HANS -> "🛡️ 老鼠快跑"
         JungleLanguage.EN -> "🛡️ Rat Flee"
         JungleLanguage.JA -> "🛡️ 鼠逃走"
         JungleLanguage.KO -> "🛡️ 쥐 도망"
@@ -1519,7 +1445,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "1️⃣ 我方【鼠】脱离危险区 ➔ 2️⃣ 避开对方捕捉 ➔ 3️⃣ 保全关键棋子"
-        JungleLanguage.ZH_HANT -> "1️⃣ 我方【鼠】脫離危險區 ➔ 2️⃣ 避開對方捕捉 ➔ 3️⃣ 保全關鍵棋子"
         JungleLanguage.EN -> "1️⃣ Rat leaves danger zone ➔ 2️⃣ Avoid predator ➔ 3️⃣ Keep piece safe"
         JungleLanguage.JA -> "1️⃣ 鼠が危険域を脱出 ➔ 2️⃣ 強敵の攻撃回避 ➔ 3️⃣ 貴重な戦力を温存"
         JungleLanguage.KO -> "1️⃣ 쥐 위험 구역 탈출 ➔ 2️⃣ 적 공격 회피 ➔ 3️⃣ 전력 보존"
@@ -1532,7 +1457,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun advicePieceRetreatHeadline(piece: String): String {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "🚨【紧急避险·【${piece}】快撤】"
-        JungleLanguage.ZH_HANT -> "🚨【緊急避險·【${piece}】快撤】"
         JungleLanguage.EN -> "🚨【Tactical Retreat: [${piece}]】"
         JungleLanguage.JA -> "🚨【緊急退避！[${piece}]を引く】"
         JungleLanguage.KO -> "🚨【긴급 후퇴: [${piece}] 피신】"
@@ -1545,7 +1469,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun advicePieceRetreatDetail(piece: String): String {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "对方大子正虎视眈眈！立刻将【${piece}】转移到安全格子避开锋芒！"
-        JungleLanguage.ZH_HANT -> "對方大子正虎視眈眈！立刻將【${piece}】轉移到安全格子避開鋒芒！"
         JungleLanguage.EN -> "Enemy predators are lurking! Move [${piece}] to a safe tile immediately!"
         JungleLanguage.JA -> "敵が狙っています！今すぐ[${piece}]を安全なマスへ退避させましょう！"
         JungleLanguage.KO -> "상위 천적이 노리고 있습니다! [${piece}] 말을 안전한 곳으로 이동하세요!"
@@ -1558,7 +1481,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val advicePieceRetreatBadge: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "🛡️ 紧急避险"
+        JungleLanguage.ZH_HANS -> "🛡️ 紧急避险"
         JungleLanguage.EN -> "🛡️ Evade Danger"
         JungleLanguage.JA -> "🛡️ 緊急退避"
         JungleLanguage.KO -> "🛡️ 위험 회피"
@@ -1571,7 +1494,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun advicePieceRetreatForecast(piece: String): String {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "1️⃣ 我方【${piece}】避险撤退 ➔ 2️⃣ 对方扑空 ➔ 3️⃣ 保留子力"
-        JungleLanguage.ZH_HANT -> "1️⃣ 我方【${piece}】避險撤退 ➔ 2️⃣ 對方撲空 ➔ 3️⃣ 保留子力"
         JungleLanguage.EN -> "1️⃣ [${piece}] retreats ➔ 2️⃣ Enemy strike misses ➔ 3️⃣ Preserve army"
         JungleLanguage.JA -> "1️⃣ [${piece}] 緊急退避 ➔ 2️⃣ 敵の攻撃空振り ➔ 3️⃣ 戦力維持"
         JungleLanguage.KO -> "1️⃣ [${piece}] 후퇴 ➔ 2️⃣ 적 공격 무산 ➔ 3️⃣ 전력 보존"
@@ -1585,7 +1507,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "🐭【水中清障·打通航道】"
-        JungleLanguage.ZH_HANT -> "🐭【水中清障·打通航道】"
         JungleLanguage.EN -> "🐭【Clear River Rat·Open Path】"
         JungleLanguage.JA -> "🐭【水中戦！相手の鼠を捕獲し航路開放】"
         JungleLanguage.KO -> "🐭【수중전! 상대 쥐 포획 및 도하로 개방】"
@@ -1599,7 +1520,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "对方老鼠潜伏在水中阻挡猛虎跳河！立刻在水中将其吃掉，打通跳河路线！"
-        JungleLanguage.ZH_HANT -> "對方老鼠潛伏在水中阻擋猛虎跳河！立刻在水中將其吃掉，打通跳河路線！"
         JungleLanguage.EN -> "Enemy Rat blocks the river! Capture it in water to clear the river-jumping path!"
         JungleLanguage.JA -> "相手の鼠が水中で跳河を妨害しています！水中で捕獲して渡河航路を開放しましょう！"
         JungleLanguage.KO -> "상대 쥐가 수중에서 호랑이의 도하를 막고 있습니다! 물속에서 잡아 도하로를 여세요!"
@@ -1612,7 +1532,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val adviceHuntRiverRatBadge: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "🌊 破除水障"
+        JungleLanguage.ZH_HANS -> "🌊 破除水障"
         JungleLanguage.EN -> "🌊 Clear River"
         JungleLanguage.JA -> "🌊 航路開放"
         JungleLanguage.KO -> "🌊 수로 개방"
@@ -1626,7 +1546,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "1️⃣ 我方【鼠】水中吃掉对方老鼠 ➔ 2️⃣ 解除跳河阻挡 ➔ 3️⃣ 猛虎狮王跃河推进！"
-        JungleLanguage.ZH_HANT -> "1️⃣ 我方【鼠】水中吃掉對方老鼠 ➔ 2️⃣ 解除跳河阻擋 ➔ 3️⃣ 猛虎獅王躍河推進！"
         JungleLanguage.EN -> "1️⃣ Rat captures enemy Rat ➔ 2️⃣ Unblock river jump ➔ 3️⃣ Tiger & Lion leap across!"
         JungleLanguage.JA -> "1️⃣ 鼠が相手の鼠を捕獲 ➔ 2️⃣ 跳河封鎖解除 ➔ 3️⃣ 獅子虎の渡河前進！"
         JungleLanguage.KO -> "1️⃣ 쥐가 상대 쥐 포획 ➔ 2️⃣ 도하 봉쇄 해제 ➔ 3️⃣ 호랑이 사자 도하 전진!"
@@ -1640,7 +1559,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "🐭【水下推进·清除水障】"
-        JungleLanguage.ZH_HANT -> "🐭【水下推進·清除水障】"
         JungleLanguage.EN -> "🐭【Underwater Stealth·Pursuit】"
         JungleLanguage.JA -> "🐭【水中前進！相手の鼠を牽制】"
         JungleLanguage.KO -> "🐭【수중 전진! 상대 쥐 압박】"
@@ -1654,7 +1572,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "调动老鼠向水中对方老鼠靠近，准备清除水障！"
-        JungleLanguage.ZH_HANT -> "調動老鼠向水中對方老鼠靠近，準備清除水障！"
         JungleLanguage.EN -> "Move your Rat closer to the enemy Rat in the river to clear the waterway!"
         JungleLanguage.JA -> "鼠を水中へ進め、相手の鼠を牽制して川を開放する準備をしましょう！"
         JungleLanguage.KO -> "쥐를 움직여 수중의 상대 쥐를 압박하고 수로를 확보하세요!"
@@ -1667,7 +1584,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val adviceUnderwaterPursuitBadge: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "🌊 水下清障"
+        JungleLanguage.ZH_HANS -> "🌊 水下清障"
         JungleLanguage.EN -> "🌊 River Pursuit"
         JungleLanguage.JA -> "🌊 水中前進"
         JungleLanguage.KO -> "🌊 수중 전진"
@@ -1681,7 +1598,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "1️⃣ 我方【鼠】下水进逼 ➔ 2️⃣ 化解水中阻碍 ➔ 3️⃣ 打通跳河路线"
-        JungleLanguage.ZH_HANT -> "1️⃣ 我方【鼠】下水進逼 ➔ 2️⃣ 化解水中阻礙 ➔ 3️⃣ 打通跳河路線"
         JungleLanguage.EN -> "1️⃣ Rat advances in water ➔ 2️⃣ Corner enemy Rat ➔ 3️⃣ Clear river jump lane"
         JungleLanguage.JA -> "1️⃣ 鼠が水中へ前進 ➔ 2️⃣ 相手の鼠を牽制 ➔ 3️⃣ 渡河ルート確保"
         JungleLanguage.KO -> "1️⃣ 쥐 수중 전진 ➔ 2️⃣ 상대 쥐 압박 ➔ 3️⃣ 도하로 확보"
@@ -1695,7 +1611,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "🐱【灵巧捕鼠·护卫神象】"
-        JungleLanguage.ZH_HANT -> "🐱【靈巧捕鼠·護衛神象】"
         JungleLanguage.EN -> "🐱【Guard Elephant·Take Rat】"
         JungleLanguage.JA -> "🐱【象の護衛！鼠を捕獲】"
         JungleLanguage.KO -> "🐱【코끼리 호위! 쥐 포획】"
@@ -1708,7 +1623,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun adviceProtectElephantDetail(piece: String): String {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "对方老鼠逼近大象！立刻调动【${piece}】将其吃掉，解除大象危机！"
-        JungleLanguage.ZH_HANT -> "對方老鼠逼近大象！立刻調動【${piece}】將其吃掉，解除大象危機！"
         JungleLanguage.EN -> "Enemy Rat threatens your Elephant! Use [${piece}] to eliminate the Rat!"
         JungleLanguage.JA -> "相手の鼠が象に迫っています！[${piece}]で捕獲して象の危機を救いましょう！"
         JungleLanguage.KO -> "상대 쥐가 코끼리를 노립니다! [${piece}] 말로 즉시 포획하여 위기를 넘기세요!"
@@ -1721,7 +1635,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val adviceProtectElephantBadge: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "🐱 捕鼠护象"
+        JungleLanguage.ZH_HANS -> "🐱 捕鼠护象"
         JungleLanguage.EN -> "🐱 Guard Elephant"
         JungleLanguage.JA -> "🐱 鼠退治護衛"
         JungleLanguage.KO -> "🐱 코끼리 보호"
@@ -1734,7 +1648,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun adviceProtectElephantForecast(piece: String): String {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "1️⃣ 我方【${piece}】吃掉对方老鼠 ➔ 2️⃣ 大象危机解除 ➔ 3️⃣ 大象稳步推进！"
-        JungleLanguage.ZH_HANT -> "1️⃣ 我方【${piece}】吃掉對方老鼠 ➔ 2️⃣ 大象危機解除 ➔ 3️⃣ 大象穩步推進！"
         JungleLanguage.EN -> "1️⃣ [${piece}] captures Rat ➔ 2️⃣ Elephant danger resolved ➔ 3️⃣ Elephant charges freely!"
         JungleLanguage.JA -> "1️⃣ [${piece}] 敵鼠捕獲 ➔ 2️⃣ 象の危機解除 ➔ 3️⃣ 巨象が猛進撃！"
         JungleLanguage.KO -> "1️⃣ [${piece}] 쥐 처치 ➔ 2️⃣ 코끼리 위기 해소 ➔ 3️⃣ 코끼리 거침없는 진격!"
@@ -1748,7 +1661,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "🐘【大象避险·紧急脱离】"
-        JungleLanguage.ZH_HANT -> "🐘【大象避險·緊急脫離】"
         JungleLanguage.EN -> "🐘【Elephant Evade·Flee Rat】"
         JungleLanguage.JA -> "🐘【巨象脱出！鼠から退避】"
         JungleLanguage.KO -> "🐘【코끼리 피신! 쥐로부터 탈출】"
@@ -1762,7 +1674,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "对方老鼠近在咫尺！大象立刻退开脱离危险！"
-        JungleLanguage.ZH_HANT -> "對方老鼠近在咫尺！大象立刻退開脫離危險！"
         JungleLanguage.EN -> "Enemy Rat is adjacent! Retreat Elephant immediately to avoid capture!"
         JungleLanguage.JA -> "相手の鼠が隣にいます！象を一歩引いて危険から逃れましょう！"
         JungleLanguage.KO -> "상대 쥐가 인접했습니다! 코끼리를 즉시 물러나게 하여 위기를 피하세요!"
@@ -1775,7 +1686,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val adviceElephantEscapeBadge: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "🐘 大象避险"
+        JungleLanguage.ZH_HANS -> "🐘 大象避险"
         JungleLanguage.EN -> "🐘 Elephant Flee"
         JungleLanguage.JA -> "🐘 象退避"
         JungleLanguage.KO -> "🐘 코끼리 피신"
@@ -1789,7 +1700,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "1️⃣ 大象拉开距离 ➔ 2️⃣ 猫狗配合 ➔ 3️⃣ 稳妥吃掉老鼠"
-        JungleLanguage.ZH_HANT -> "1️⃣ 大象拉開距離 ➔ 2️⃣ 貓狗配合 ➔ 3️⃣ 穩妥吃掉老鼠"
         JungleLanguage.EN -> "1️⃣ Elephant steps back ➔ 2️⃣ Cat/Dog flank ➔ 3️⃣ Eliminate threat"
         JungleLanguage.JA -> "1️⃣ 象が距離を取る ➔ 2️⃣ 猫犬で連携 ➔ 3️⃣ 確実に鼠を捕獲"
         JungleLanguage.KO -> "1️⃣ 코끼리 거리 벌림 ➔ 2️⃣ 고양이·개 연계 ➔ 3️⃣ 쥐 안정적 포획"
@@ -1803,7 +1713,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "🐺【合围老鼠·护卫大象】"
-        JungleLanguage.ZH_HANT -> "🐺【合圍老鼠·護衛大象】"
         JungleLanguage.EN -> "🐺【Flank Rat·Protect Elephant】"
         JungleLanguage.JA -> "🐺【鼠包囲！象を守護】"
         JungleLanguage.KO -> "🐺【쥐 포위! 코끼리 호위】"
@@ -1816,7 +1725,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun adviceFlankRatDetail(piece: String): String {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "调动【${piece}】向对方老鼠配合合围，保护大象！"
-        JungleLanguage.ZH_HANT -> "調動【${piece}】向對方老鼠配合合圍，保護大象！"
         JungleLanguage.EN -> "Move [${piece}] closer to pinch the enemy Rat and keep Elephant safe!"
         JungleLanguage.JA -> "[${piece}]で相手の鼠に接近して包囲網を敷き、象を守りましょう！"
         JungleLanguage.KO -> "[${piece}] 말로 상대 쥐를 압박하여 코끼리를 안전하게 지키세요!"
@@ -1829,7 +1737,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val adviceFlankRatBadge: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "🐺 合围老鼠"
+        JungleLanguage.ZH_HANS -> "🐺 合围老鼠"
         JungleLanguage.EN -> "🐺 Flank Rat"
         JungleLanguage.JA -> "🐺 鼠包囲"
         JungleLanguage.KO -> "🐺 쥐 포위"
@@ -1842,7 +1750,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun adviceFlankRatForecast(piece: String): String {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "1️⃣ 我方【${piece}】合围老鼠 ➔ 2️⃣ 逼退老鼠 ➔ 3️⃣ 护卫大象"
-        JungleLanguage.ZH_HANT -> "1️⃣ 我方【${piece}】合圍老鼠 ➔ 2️⃣ 逼退老鼠 ➔ 3️⃣ 護衛大象"
         JungleLanguage.EN -> "1️⃣ [${piece}] corners Rat ➔ 2️⃣ Force Rat back ➔ 3️⃣ Guard Elephant"
         JungleLanguage.JA -> "1️⃣ [${piece}] 包囲 ➔ 2️⃣ 相手の鼠を後退させる ➔ 3️⃣ 象を護衛"
         JungleLanguage.KO -> "1️⃣ [${piece}] 포위 ➔ 2️⃣ 상대 쥐 격퇴 ➔ 3️⃣ 코끼리 수호"
@@ -1856,7 +1763,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         return if (isRatElephant) {
             return when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "⚡️【棋局大赚·以鼠换象】"
-            JungleLanguage.ZH_HANT -> "⚡️【棋局大賺·以鼠換象】"
             JungleLanguage.EN -> "⚡️【High-Value Trade: Rat for Elephant!】"
             JungleLanguage.JA -> "⚡️【超好手！鼠で敵巨象を相討ち】"
             JungleLanguage.KO -> "⚡️【대이득! 쥐로 코끼리 교환】"
@@ -1867,7 +1773,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         } else {
             return when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "⚡️【巧妙兑子·以${piece}换${cap}】"
-            JungleLanguage.ZH_HANT -> "⚡️【巧妙兌子·以${piece}換${cap}】"
             JungleLanguage.EN -> "⚡️【Favorable Trade: [${piece}] for [${cap}]】"
             JungleLanguage.JA -> "⚡️【有利な交換！[${piece}]で[${cap}]を取る】"
             JungleLanguage.KO -> "⚡️【유리한 교환: [${piece}]로 [${cap}] 포획】"
@@ -1881,7 +1786,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun adviceProfitableTradeDetail(cap: String, netProfit: Int): String {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "吃掉【${cap}】后虽会被反吃，但我方用小换大，净赚 +${netProfit} 子力优势，大赚！"
-        JungleLanguage.ZH_HANT -> "吃掉【${cap}】後雖會被反吃，但我方用小換大，淨賺 +${netProfit} 子力優勢，大賺！"
         JungleLanguage.EN -> "Trading [${cap}] will invite counter-attack, but you gain +${netProfit} net army advantage!"
         JungleLanguage.JA -> "[${cap}]捕獲後に反撃を受けますが、戦力差 +${netProfit} の大幅黒字交換です！"
         JungleLanguage.KO -> "[${cap}]을 잡은 후 반격을 받지만, 전투력 +${netProfit} 이득인 훌륭한 교환입니다!"
@@ -1893,7 +1797,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
 
     fun adviceProfitableTradeBadge(netProfit: Int): String {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "🟣 净赚+${netProfit}"
+        JungleLanguage.ZH_HANS -> "🟣 净赚+${netProfit}"
         JungleLanguage.EN -> "🟣 Gain +${netProfit}"
         JungleLanguage.JA -> "🟣 得+${netProfit}"
         JungleLanguage.KO -> "🟣 이득+${netProfit}"
@@ -1906,7 +1810,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val enemyStrongPiece: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "对方棋子"
+        JungleLanguage.ZH_HANS -> "对方棋子"
         JungleLanguage.EN -> "Enemy"
         JungleLanguage.JA -> "相手の駒"
         JungleLanguage.KO -> "상대 말"
@@ -1919,7 +1823,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun adviceProfitableTradeForecast(piece: String, cap: String, capVal: Int, oppKiller: String, pieceVal: Int, netProfit: Int): String {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "1️⃣ 我方【${piece}】吃【${cap}】(+${capVal}) ➔ 2️⃣ 对方【${oppKiller}】吃【${piece}】(-${pieceVal}) ➔ 3️⃣ 我方净赚 +${netProfit} 子力优势！"
-        JungleLanguage.ZH_HANT -> "1️⃣ 我方【${piece}】吃【${cap}】(+${capVal}) ➔ 2️⃣ 對方【${oppKiller}】吃【${piece}】(-${pieceVal}) ➔ 3️⃣ 我方淨賺 +${netProfit} 子力優勢！"
         JungleLanguage.EN -> "1️⃣ [${piece}] eats [${cap}] (+${capVal}) ➔ 2️⃣ Opponent [${oppKiller}] eats [${piece}] (-${pieceVal}) ➔ 3️⃣ Net gain +${netProfit}!"
         JungleLanguage.JA -> "1️⃣ [${piece}]が[${cap}]を捕獲 (+${capVal}) ➔ 2️⃣ 敵[${oppKiller}]が反撃 (-${pieceVal}) ➔ 3️⃣ 差引 +${netProfit} の大勝利！"
         JungleLanguage.KO -> "1️⃣ [${piece}]로 [${cap}] 잡음 (+${capVal}) ➔ 2️⃣ 적 [${oppKiller}] 반격 (-${pieceVal}) ➔ 3️⃣ 순수 +${netProfit} 이득!"
@@ -1933,7 +1836,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "⚠️【亏本兑子·不建议走】"
-        JungleLanguage.ZH_HANT -> "⚠️【虧本兌子·不建議走】"
         JungleLanguage.EN -> "⚠️【Unfavorable Trade·Caution】"
         JungleLanguage.JA -> "⚠️【損な交換！非推奨】"
         JungleLanguage.KO -> "⚠️【손해 교환! 비추천】"
@@ -1946,7 +1848,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun adviceBadTradeDetail(cap: String, loss: Int): String {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "吃掉【${cap}】后会被反吃，损失 ${loss} 点子力！"
-        JungleLanguage.ZH_HANT -> "吃掉【${cap}】後會被反吃，損失 ${loss} 點子力！"
         JungleLanguage.EN -> "Capturing [${cap}] leads to losing valuable piece, net loss -${loss}!"
         JungleLanguage.JA -> "[${cap}]を捕獲すると反撃され、-${loss} の戦力損失になります！"
         JungleLanguage.KO -> "[${cap}]을 잡은 후 반격당해 -${loss} 손해가 발생합니다!"
@@ -1959,7 +1860,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val adviceBadTradeBadge: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "⚠️ 亏损兑子"
+        JungleLanguage.ZH_HANS -> "⚠️ 亏损兑子"
         JungleLanguage.EN -> "⚠️ Loss Trade"
         JungleLanguage.JA -> "⚠️ 損失交換"
         JungleLanguage.KO -> "⚠️ 손해 교환"
@@ -1972,7 +1873,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun adviceBadTradeForecast(cap: String): String {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "1️⃣ 吃【${cap}】 ➔ 2️⃣ 我方被反吃 ➔ 3️⃣ 损失子力"
-        JungleLanguage.ZH_HANT -> "1️⃣ 吃【${cap}】 ➔ 2️⃣ 我方被反吃 ➔ 3️⃣ 損失子力"
         JungleLanguage.EN -> "1️⃣ Eat [${cap}] ➔ 2️⃣ Countered ➔ 3️⃣ Net army loss"
         JungleLanguage.JA -> "1️⃣ [${cap}] 捕獲 ➔ 2️⃣ 反撃を受ける ➔ 3️⃣ 戦力低下"
         JungleLanguage.KO -> "1️⃣ [${cap}] 포획 ➔ 2️⃣ 반격당함 ➔ 3️⃣ 전력 손실"
@@ -1986,7 +1886,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         return if (isJumpRiver) {
             return when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "🌊【飞河巧妙夺取·吃掉${cap}】"
-            JungleLanguage.ZH_HANT -> "🌊【飛河巧妙奪取·吃掉${cap}】"
             JungleLanguage.EN -> "🌊【River Jump Strike: Capture ${cap}】"
             JungleLanguage.JA -> "🌊【渡河急襲！無傷で[${cap}]捕獲】"
             JungleLanguage.KO -> "🌊【도하 급습! [${cap}] 무손실 포획】"
@@ -1997,7 +1896,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         } else {
             return when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "👑【巧妙夺取·吃掉${cap}】"
-            JungleLanguage.ZH_HANT -> "👑【巧妙奪取·吃掉${cap}】"
             JungleLanguage.EN -> "👑【Free Capture: Take [${cap}]】"
             JungleLanguage.JA -> "👑【無傷撃破！[${cap}]を捕獲】"
             JungleLanguage.KO -> "👑【무손실 포획: [${cap}] 잡기】"
@@ -2011,7 +1909,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun adviceFreeCaptureDetail(piece: String, cap: String, value: Int): String {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "用【${piece}】吃掉对方【${cap}】后我方绝对安全，净得 +${value} 点子力优势！"
-        JungleLanguage.ZH_HANT -> "用【${piece}】吃掉對方【${cap}】後我方絕對安全，淨得 +${value} 點子力優勢！"
         JungleLanguage.EN -> "Use [${piece}] to take [${cap}] safely! You gain free +${value} army value!"
         JungleLanguage.JA -> "[${piece}]で[${cap}]を捕獲後も安全！無傷で +${value} の戦力獲得！"
         JungleLanguage.KO -> "[${piece}]로 적 [${cap}]을 잡은 후 완전히 안전합니다! +${value} 이득!"
@@ -2023,7 +1920,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
 
     fun adviceFreeCaptureBadge(cap: String): String {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "👑 无损吃${cap}"
+        JungleLanguage.ZH_HANS -> "👑 无损吃${cap}"
         JungleLanguage.EN -> "👑 Free ${cap}"
         JungleLanguage.JA -> "👑 ${cap}無傷捕獲"
         JungleLanguage.KO -> "👑 ${cap} 무료포획"
@@ -2036,7 +1933,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun adviceFreeCaptureForecast(piece: String, cap: String): String {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "1️⃣ 我方【${piece}】吃掉【${cap}】 ➔ 2️⃣ 对方防守受挫 ➔ 3️⃣ 扩大优势！"
-        JungleLanguage.ZH_HANT -> "1️⃣ 我方【${piece}】吃掉【${cap}】 ➔ 2️⃣ 對方防守受挫 ➔ 3️⃣ 擴大優勢！"
         JungleLanguage.EN -> "1️⃣ [${piece}] captures [${cap}] safely ➔ 2️⃣ Enemy line breaks ➔ 3️⃣ Total control!"
         JungleLanguage.JA -> "1️⃣ [${piece}]が無傷で[${cap}]捕獲 ➔ 2️⃣ 相手の防衛線崩壊 ➔ 3️⃣ 圧倒的優勢！"
         JungleLanguage.KO -> "1️⃣ [${piece}] 무손실 포획 ➔ 2️⃣ 상대 방어선 붕괴 ➔ 3️⃣ 압도적 우위!"
@@ -2050,7 +1946,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "🏰【直取兽穴·锁定胜局】"
-        JungleLanguage.ZH_HANT -> "🏰【直取獸穴·鎖定勝局】"
         JungleLanguage.EN -> "🏰【Den Assault·Final Move】"
         JungleLanguage.JA -> "🏰【敵本陣到達！勝利の一手】"
         JungleLanguage.KO -> "🏰【진영 돌파! 최종 입수】"
@@ -2064,7 +1959,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "对方大本营就在眼前！稳步走入大本营锁定胜局！"
-        JungleLanguage.ZH_HANT -> "對方大本營就在眼前！穩步走入大本營鎖定勝局！"
         JungleLanguage.EN -> "Enemy Den is right ahead! Step in to secure immediate victory!"
         JungleLanguage.JA -> "相手の本陣は目の前です！堂々と突入して勝利を決めましょう！"
         JungleLanguage.KO -> "상대 진영이 바로 앞입니다! 진입하여 승리를 확정하세요!"
@@ -2077,7 +1971,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val adviceAssaultDenBadge: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "🏆 进驻兽穴"
+        JungleLanguage.ZH_HANS -> "🏆 进驻兽穴"
         JungleLanguage.EN -> "🏆 Enter Den"
         JungleLanguage.JA -> "🏆 本陣到達"
         JungleLanguage.KO -> "🏆 진영 진입"
@@ -2091,7 +1985,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         get() {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "⚡️【步步为营·逼近兽穴】"
-        JungleLanguage.ZH_HANT -> "⚡️【步步為營·逼近獸穴】"
         JungleLanguage.EN -> "⚡️【Strategic Advance·Approach Den】"
         JungleLanguage.JA -> "⚡️【陣形推進！本陣へ接近】"
         JungleLanguage.KO -> "⚡️【진형 전진! 진영 압박】"
@@ -2104,7 +1997,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     fun adviceApproachDenDetail(piece: String): String {
         return when (currentLanguage ) {
         JungleLanguage.ZH_HANS -> "【${piece}】已深入对方区域！继续推进！"
-        JungleLanguage.ZH_HANT -> "【${piece}】已深入對方區域！繼續推進！"
         JungleLanguage.EN -> "[${piece}] penetrated opponent zone! Keep pressing forward!"
         JungleLanguage.JA -> "[${piece}]が相手陣地へ切り込みました！このまま前進！"
         JungleLanguage.KO -> "[${piece}] 말이 상대 진영으로 진입했습니다! 전속 전진!"
@@ -2117,7 +2009,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val adviceApproachDenBadge: String
         get() {
         return when (currentLanguage ) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "🎯 逼近兽穴"
+        JungleLanguage.ZH_HANS -> "🎯 逼近兽穴"
         JungleLanguage.EN -> "🎯 Approach Den"
         JungleLanguage.JA -> "🎯 本陣接近"
         JungleLanguage.KO -> "🎯 진영 접근"
@@ -2132,7 +2024,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val selectedPieceInstruction: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "💡 点击高亮绿圈走子，或点击其他棋子查看特异技能\n运筹帷幄 · 智勇双全 · 决胜千里"
-            JungleLanguage.ZH_HANT -> "💡 點擊高亮綠圈走子，或點擊其他棋子查看特異技能\n運籌帷幄 · 智勇雙全 · 決勝千里"
             JungleLanguage.EN -> "💡 Tap green circles to move, or other pieces to view skills\nStrategic Vision · Tactical Mastery · Victorious Play"
             JungleLanguage.DE -> "💡 Grüne Kreise antippen zum Ziehen, oder Tiere für Regeln wählen\nWeitsicht · Taktische Meisterschaft · Überlegener Sieg"
             JungleLanguage.FR -> "💡 Touchez les cercles verts pour bouger, ou un fauve pour ses règles\nVision Stratégique · Maîtrise Tactique · Vers la Victoire"
@@ -2144,7 +2035,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val tacticalMotto: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "运筹帷幄 · 决胜千里"
-            JungleLanguage.ZH_HANT -> "運籌帷幄 · 決勝千里"
             JungleLanguage.EN -> "Strategic Vision · Tactical Victory"
             JungleLanguage.DE -> "Taktische Weitsicht · Sicherer Sieg"
             JungleLanguage.FR -> "Vision Stratégique · Victoire Tactique"
@@ -2156,7 +2046,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val depth3DefaultMotto: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "洞悉先机 · 步步为营"
-            JungleLanguage.ZH_HANT -> "洞悉先機 · 步步為營"
             JungleLanguage.EN -> "Foresee Moves · Advance Strategically"
             JungleLanguage.DE -> "Taktische Weitsicht · Schritt für Schritt"
             JungleLanguage.FR -> "Anticiper chaque coup · Pas à pas"
@@ -2168,7 +2057,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val aiThinkingText: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "智谋大师正在缜密思考对策..."
-            JungleLanguage.ZH_HANT -> "智謀大師正在縝密思考對策..."
             JungleLanguage.EN -> "Grandmaster is calculating tactics..."
             JungleLanguage.DE -> "Großmeister überlegt nächsten Zug..."
             JungleLanguage.FR -> "Le Grand Maître calcule la riposte..."
@@ -2180,7 +2068,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val aiRealtimeBadge: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "AI 实时演算"
-            JungleLanguage.ZH_HANT -> "AI 即時演算"
             JungleLanguage.EN -> "AI Realtime"
             JungleLanguage.DE -> "AI Echtzeit"
             JungleLanguage.FR -> "IA Direct"
@@ -2192,7 +2079,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val waitingMoveHint: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "落子后将在此实时展示 3 步大师级战术推演全流程"
-            JungleLanguage.ZH_HANT -> "落子後將在此即時展示 3 步大師級戰術推演全流程"
             JungleLanguage.EN -> "Make a move to see 3-step master tactical deduction"
             JungleLanguage.DE -> "Nach dem Zug wird hier die 3-Schritte-Taktik angezeigt"
             JungleLanguage.FR -> "Jouez un coup pour voir la déduction en 3 étapes"
@@ -2204,7 +2090,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val tacticalDeepSearchHint: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "💡 运筹帷幄 · 智勇双全 · 决胜千里\n每一步均经过多分支深度博弈推演评估"
-            JungleLanguage.ZH_HANT -> "💡 運籌帷幄 · 智勇雙全 · 決勝千里\n每一步均經過多分支深度博弈推演評估"
             JungleLanguage.EN -> "💡 Strategic Vision · Tactical Mastery\nEvery move is evaluated via deep minimax game tree"
             JungleLanguage.DE -> "💡 Taktische Weitsicht · Höchste Meisterschaft\nJeder Zug wird durch tiefe Spielbaumanalyse berechnet"
             JungleLanguage.FR -> "💡 Vision Stratégique · Maîtrise Tactique\nChaque coup est évalué par déduction approfondie"
@@ -2214,7 +2099,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         }
 
     fun moveCountLabel(count: Int): String = when (currentLanguage) {
-        JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "第${count}步"
+        JungleLanguage.ZH_HANS -> "第${count}步"
         JungleLanguage.EN -> "M${count}"
         JungleLanguage.JA -> "${count}手目"
         JungleLanguage.KO -> "${count}수"
@@ -2226,7 +2111,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val soundToggleAccessibility: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "切换音效"
-            JungleLanguage.ZH_HANT -> "切換音效"
             JungleLanguage.EN -> "Toggle Sound"
             JungleLanguage.JA -> "サウンド切替"
             JungleLanguage.KO -> "사운드 전환"
@@ -2237,7 +2121,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
 
     fun pvpShieldBannerText(player: String, pieceName: String): String = when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "🛡️ ${player}【神兽天降】：【${pieceName}】已回防大本营咽喉要道！"
-        JungleLanguage.ZH_HANT -> "🛡️ ${player}【神獸天降】：【${pieceName}】已回防大本營咽喉要道！"
         JungleLanguage.EN -> "🛡️ ${player} [Guardian Teleport]: [${pieceName}] defended the home den gate!"
         JungleLanguage.JA -> "🛡️ ${player}【神獣防衛ワープ】：[${pieceName}]が自陣要所へ回防！"
         JungleLanguage.KO -> "🛡️ ${player} 【수호신 소환】：[${pieceName}] 진영 요충지 방어!"
@@ -2248,7 +2131,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
 
     fun pvpFrenzyBannerText(player: String): String = when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "✨ ${player}启动【妙手越级】：2回合内可越级捕食对方棋子！"
-        JungleLanguage.ZH_HANT -> "✨ ${player}啟動【妙手越級】：2回合內可越級捕食對方棋子！"
         JungleLanguage.EN -> "✨ ${player} [Master Leap]: Can capture higher ranks for 2 turns!"
         JungleLanguage.JA -> "✨ ${player}【妙手跳躍】：2ターンの間、格上の駒も捕獲可能！"
         JungleLanguage.KO -> "✨ ${player} 【묘수 도약】：2턴 동안 상위 말 포획 가능!"
@@ -2259,7 +2141,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
 
     fun pvpFreezeBannerText(player: String, pieceName: String): String = when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "❄️ ${player}启动【寒冰禁锢】：对手【${pieceName}】被冰封 1 回合！"
-        JungleLanguage.ZH_HANT -> "❄️ ${player}啟動【寒冰禁錮】：對手【${pieceName}】被冰封 1 回合！"
         JungleLanguage.EN -> "❄️ ${player} [Frost Freeze]: Opponent's [${pieceName}] frozen for 1 turn!"
         JungleLanguage.JA -> "❄️ ${player}【氷霜結界】：相手の[${pieceName}]が1ターン氷結！"
         JungleLanguage.KO -> "❄️ ${player} 【빙결 결계】：상대 [${pieceName}] 1턴 빙결!"
@@ -2270,7 +2151,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
 
     fun freezeThawedSkipBanner(skippedPlayer: String): String = when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "❄️ ${skippedPlayer}因主力冰封无路可走，跳过本回合后寒冰融化！"
-        JungleLanguage.ZH_HANT -> "❄️ ${skippedPlayer}因主力冰封無路可走，跳過本回合後寒冰融化！"
         JungleLanguage.EN -> "❄️ $skippedPlayer has no unfrozen moves — turn skipped and ice thawed!"
         JungleLanguage.JA -> "❄️ ${skippedPlayer}は氷結で動けずパスし、氷が解けました！"
         JungleLanguage.KO -> "❄️ $skippedPlayer 빙결로 이동 불가 — 턴을 넘기고 빙결이 해제됩니다!"
@@ -2282,7 +2162,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val drawTitle: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "🤝 双方和棋"
-            JungleLanguage.ZH_HANT -> "🤝 雙方和棋"
             JungleLanguage.EN -> "🤝 Draw"
             JungleLanguage.JA -> "🤝 引き分け"
             JungleLanguage.KO -> "🤝 무승부"
@@ -2294,7 +2173,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val drawReasonRepetition: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "三次重复局面或连续60回合无吃子进取，依规判和！"
-            JungleLanguage.ZH_HANT -> "三次重複局面或連續60回合無吃子進取，依規判和！"
             JungleLanguage.EN -> "Game drawn by threefold repetition or 120-ply non-progress rule."
             JungleLanguage.JA -> "同一局面の3回繰り返し（千日手）または120手進展なしにより引き分け！"
             JungleLanguage.KO -> "동일 국면 3회 반복 또는 120수 무진전으로 무승부 처리됩니다."
@@ -2306,7 +2184,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val winByCaptureDesc: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "全歼敌军动物，彻底掌控丛林！"
-            JungleLanguage.ZH_HANT -> "全殲敵軍動物，徹底掌控叢林！"
             JungleLanguage.EN -> "Eliminated all opposing animals!"
             JungleLanguage.JA -> "相手のコマをすべて捕獲して勝利！"
             JungleLanguage.KO -> "상대방의 모든 동물을 포획하여 승리했습니다!"
@@ -2318,7 +2195,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val winByStalemateDesc: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "对手无路可走，围困获胜！"
-            JungleLanguage.ZH_HANT -> "對手無路可走，圍困獲勝！"
             JungleLanguage.EN -> "Opponent has no legal moves left (stalemate win)!"
             JungleLanguage.JA -> "相手が動けなくなり詰み（ステイルメイト）勝利！"
             JungleLanguage.KO -> "상대가 둘 수 있는 수가 없어 승리했습니다!"
@@ -2330,7 +2206,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val ruleTrapDesc: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "🪤 陷阱规则：动物踏入敌方陷阱后战力归零，任意敌子皆可捕食（从敌陷阱向外普通攻击亦受削弱）。"
-            JungleLanguage.ZH_HANT -> "🪤 陷阱規則：動物踏入敵方陷阱後戰力歸零，任意敵子皆可捕食（從敵陷阱向外普通攻擊亦受削弱）。"
             JungleLanguage.EN -> "🪤 Traps: Any animal on an enemy trap loses its rank (becomes vulnerable to all enemy pieces and weakened on normal outward attacks)."
             JungleLanguage.JA -> "🪤 罠（わな）：相手の罠に入ると戦力が0になり、相手のどの駒にも捕獲されます。"
             JungleLanguage.KO -> "🪤 함정 규칙: 상대 함정에 들어가면 서열이 0이 되어 어떤 적 말에게도 잡힐 수 있습니다."
@@ -2342,7 +2217,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val ruleSkillShieldDesc: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "🛡️ 神兽天降（每局1次）：立即召回强力棋子空降己方前哨咽喉点回防兽穴。"
-            JungleLanguage.ZH_HANT -> "🛡️ 神獸天降（每局1次）：立即召回強力棋子空降己方前哨咽喉點回防獸穴。"
             JungleLanguage.EN -> "🛡️ Guardian Teleport (1/game): Teleports a strong defender back to your home den gate."
             JungleLanguage.JA -> "🛡️ 神獣ワープ（1局1回）：主力駒を自陣の要所へ瞬時に帰還させ防衛します。"
             JungleLanguage.KO -> "🛡️ 수호신 소환（국당 1회）：아군 수비수를 진영 요충지로 즉시 귀환시킵니다."
@@ -2354,7 +2228,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val ruleSkillFrenzyDesc: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "✨ 妙手越级（每局1次）：持续2回合，我方棋子可无视等级压制越级捕食强敌。"
-            JungleLanguage.ZH_HANT -> "✨ 妙手越級（每局1次）：持續2回合，我方棋子可無視等級壓制越級捕食強敵。"
             JungleLanguage.EN -> "✨ Master Leap (1/game): For 2 turns, your pieces can capture higher-ranked enemies."
             JungleLanguage.JA -> "✨ 妙手跳躍（1局1回）：2ターンの間、格上の敵駒も捕獲可能になります。"
             JungleLanguage.KO -> "✨ 묘수 도약（국당 1회）：2턴 동안 상위 서열 적 말도 포획할 수 있습니다."
@@ -2366,7 +2239,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val ruleSkillFreezeDesc: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "❄️ 寒冰禁锢（每局1次）：冻结敌方最具威胁的主力棋子1回合使其无法行动。"
-            JungleLanguage.ZH_HANT -> "❄️ 寒冰禁錮（每局1次）：凍結敵方最具威脅的主力棋子1回合使其無法行動。"
             JungleLanguage.EN -> "❄️ Frost Freeze (1/game): Freezes the opponent's strongest threatening piece for 1 turn."
             JungleLanguage.JA -> "❄️ 氷霜結界（1局1回）：相手の主力駒を1ターン凍結し移動不可にします。"
             JungleLanguage.KO -> "❄️ 빙결 결계（국당 1회）：상대의 핵심 위협 말을 1턴 동안 동결합니다."
@@ -2378,7 +2250,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val ruleDrawDesc: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "🤝 困毙与和棋：非冰封状态下无子可动判负；相同局面重复3次或连续60回合无吃子判和。"
-            JungleLanguage.ZH_HANT -> "🤝 困斃與和棋：非冰封狀態下無子可動判負；相同局面重複3次或連續60回合無吃子判和。"
             JungleLanguage.EN -> "🤝 Stalemate & Draw: Having no legal moves (when unfrozen) loses; threefold repetition or 120 plies without capture is a draw."
             JungleLanguage.JA -> "🤝 詰みと千日手：氷結以外で合法手がないと敗北；同一局面3回・120手無捕獲は引き分け。"
             JungleLanguage.KO -> "🤝 외통과 무승부: 비동결 상태에서 둘 수가 없으면 패배, 3회 반복·120수 무포획 시 무승부입니다."
@@ -2392,7 +2263,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val playHubSubtitle: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "38 阶丛林段位挑战 · 竞技对战 & 智能研习"
-            JungleLanguage.ZH_HANT -> "38 階叢林段位挑戰 · 競技對戰 & 智能研習"
             JungleLanguage.EN -> "38-Level Jungle Challenge · Ranked Battle & Study"
             JungleLanguage.JA -> "全38段階ランク挑戦・真剣勝負 & 学習モード"
             JungleLanguage.KO -> "38단계 정글 랭크 도전 · 대전 & 학습 모드"
@@ -2403,7 +2273,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
 
     val playNowBtn: String
         get() = when (currentLanguage) {
-            JungleLanguage.ZH_HANS, JungleLanguage.ZH_HANT -> "PLAY"
+            JungleLanguage.ZH_HANS -> "PLAY"
             JungleLanguage.EN, JungleLanguage.JA, JungleLanguage.KO -> "PLAY"
             JungleLanguage.ES -> "JUGAR"
             JungleLanguage.FR -> "JOUER"
@@ -2413,7 +2283,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val battleModeTitle: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "⚔️ 对战模式"
-            JungleLanguage.ZH_HANT -> "⚔️ 對戰模式"
             JungleLanguage.EN -> "⚔️ Battle Mode"
             JungleLanguage.JA -> "⚔️ バトルモード"
             JungleLanguage.KO -> "⚔️ 대전 모드"
@@ -2425,7 +2294,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val battleModeDesc: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "禁止悔棋 · 自己独立下 · 共 8 个免费提示灯泡"
-            JungleLanguage.ZH_HANT -> "禁止悔棋 · 自己獨立下 · 共 8 個免費提示燈泡"
             JungleLanguage.EN -> "No Undo · Play On Your Own · 8 Free Hint Bulbs"
             JungleLanguage.JA -> "待った禁止・自力対局・無料ヒント電球 8個"
             JungleLanguage.KO -> "무르기 금지 · 실전 대국 · 무료 힌트 전구 8개"
@@ -2437,7 +2305,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val battleModeTag: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "段位闯关"
-            JungleLanguage.ZH_HANT -> "段位闖關"
             JungleLanguage.EN -> "Ranked"
             JungleLanguage.JA -> "真剣勝負"
             JungleLanguage.KO -> "랭크전"
@@ -2449,7 +2316,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val learningModeTitle: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "🎓 学习模式"
-            JungleLanguage.ZH_HANT -> "🎓 學習模式"
             JungleLanguage.EN -> "🎓 Learning Mode"
             JungleLanguage.JA -> "🎓 学習モード"
             JungleLanguage.KO -> "🎓 학습 모드"
@@ -2461,7 +2327,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val learningModeDesc: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "保留完整辅助 · 实时推演 / 帮我走 / 危步提示"
-            JungleLanguage.ZH_HANT -> "保留完整輔助 · 即時推演 / 幫我走 / 危步提示"
             JungleLanguage.EN -> "Full Assist · Live Forecast / Best Move / Danger Alerts"
             JungleLanguage.JA -> "フルサポート・先読み / 最善手 / 危険警告"
             JungleLanguage.KO -> "전체 보조 · 수읽기 / 추천 수 / 위험 경고"
@@ -2473,7 +2338,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val learningModeTag: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "经典版"
-            JungleLanguage.ZH_HANT -> "經典版"
             JungleLanguage.EN -> "Classic"
             JungleLanguage.JA -> "クラシック"
             JungleLanguage.KO -> "클래식"
@@ -2485,7 +2349,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val levelProgressHeader: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "当前出战等级"
-            JungleLanguage.ZH_HANT -> "當前出戰等級"
             JungleLanguage.EN -> "Selected Level"
             JungleLanguage.JA -> "現在の挑戦レベル"
             JungleLanguage.KO -> "현재 도전 레벨"
@@ -2497,7 +2360,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val levelSelectTitle: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "全部 38 个段位关卡"
-            JungleLanguage.ZH_HANT -> "全部 38 個段位關卡"
             JungleLanguage.EN -> "All 38 Battle Levels"
             JungleLanguage.JA -> "全 38 ステージ一覧"
             JungleLanguage.KO -> "전체 38단계 레벨"
@@ -2510,7 +2372,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         val clamped = cleared.coerceIn(0, 38)
         return when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "已通关 $clamped / 38 关"
-            JungleLanguage.ZH_HANT -> "已通關 $clamped / 38 關"
             JungleLanguage.EN -> "Cleared $clamped / 38"
             JungleLanguage.JA -> "クリア済み $clamped / 38"
             JungleLanguage.KO -> "클리어 $clamped / 38"
@@ -2523,7 +2384,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val levelLockedMsg: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "通关上一关后解锁"
-            JungleLanguage.ZH_HANT -> "通關上一關後解鎖"
             JungleLanguage.EN -> "Win previous level to unlock"
             JungleLanguage.JA -> "前のレベルをクリアで解放"
             JungleLanguage.KO -> "이전 레벨 승리 시 잠금 해제"
@@ -2535,7 +2395,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val currentBadge: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "出战"
-            JungleLanguage.ZH_HANT -> "出戰"
             JungleLanguage.EN -> "Active"
             JungleLanguage.JA -> "挑戦中"
             JungleLanguage.KO -> "도전"
@@ -2546,7 +2405,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
 
     fun freeHintBulbsBanner(count: Int): String = when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "免费灯泡: $count/8"
-        JungleLanguage.ZH_HANT -> "免費燈泡: $count/8"
         JungleLanguage.EN -> "Free Bulbs: $count/8"
         JungleLanguage.JA -> "無料電球: $count/8"
         JungleLanguage.KO -> "무료 전구: $count/8"
@@ -2557,7 +2415,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
 
     fun battleHintBulbBtn(count: Int): String = when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "💡 帮我走 ($count/8)"
-        JungleLanguage.ZH_HANT -> "💡 幫我走 ($count/8)"
         JungleLanguage.EN -> "💡 Hint ($count/8)"
         JungleLanguage.JA -> "💡 ヒント ($count/8)"
         JungleLanguage.KO -> "💡 힌트 ($count/8)"
@@ -2569,7 +2426,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val battleHintActiveBtn: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "✨ 帮我走这一步"
-            JungleLanguage.ZH_HANT -> "✨ 幫我走這一步"
             JungleLanguage.EN -> "✨ Execute Hint"
             JungleLanguage.JA -> "✨ この手を指す"
             JungleLanguage.KO -> "✨ 추천 수 두기"
@@ -2581,7 +2437,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val battleNoUndoBadge: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "🚫 无悔棋"
-            JungleLanguage.ZH_HANT -> "🚫 無悔棋"
             JungleLanguage.EN -> "🚫 No Undo"
             JungleLanguage.JA -> "🚫 待ったなし"
             JungleLanguage.KO -> "🚫 무르기 불가"
@@ -2593,7 +2448,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val battleIndependentPrompt: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "对战模式已关闭自动提示与悔棋，请靠自己落子！可用免费灯泡 (共8个) 求助单步。"
-            JungleLanguage.ZH_HANT -> "對戰模式已關閉自動提示與悔棋，請靠自己落子！可用免費燈泡 (共8個) 求助單步。"
             JungleLanguage.EN -> "Battle Mode disables undo and auto-hints. Think for yourself, or spend 1 of 8 free Hint Bulbs for a single turn."
             JungleLanguage.JA -> "バトルモードでは待った・自動ヒント無効。自力で指すか、無料電球(計8個)を1つ使って1手ヒントを得られます。"
             JungleLanguage.KO -> "대전 모드에서는 무르기와 자동 힌트가 꺼집니다. 직접 두거나 무료 전구(총 8개)로 한 수 도움을 받으세요."
@@ -2604,7 +2458,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
 
     fun battleHintRevealedBanner(moveText: String): String = when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "💡 本回合灯泡已解锁建议：$moveText（可点「帮我走这一步」）"
-        JungleLanguage.ZH_HANT -> "💡 本回合燈泡已解鎖建議：$moveText（可點「幫我走這一步」）"
         JungleLanguage.EN -> "💡 Hint unlocked for this turn: $moveText (tap Execute Hint or play it yourself)"
         JungleLanguage.JA -> "💡 このターンのヒント：$moveText（「この手を指す」で実行可能）"
         JungleLanguage.KO -> "💡 이번 턴 힌트 활성화: $moveText ('추천 수 두기' 또는 직접 이동)"
@@ -2616,7 +2469,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val noHintBulbsRemainingMsg: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "免费灯泡已全部用完 (0/8)，请全神贯注靠自己赢下对局！"
-            JungleLanguage.ZH_HANT -> "免費燈泡已全部用完 (0/8)，請全神貫注靠自己贏下對局！"
             JungleLanguage.EN -> "All 8 free hint bulbs used (0/8). Rely on your own skill now!"
             JungleLanguage.JA -> "無料電球を使い切りました (0/8)。ここからは自力で勝負しましょう！"
             JungleLanguage.KO -> "무료 전구 8개를 모두 사용했습니다 (0/8). 이제 실력으로 승부하세요!"
@@ -2628,7 +2480,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val backToPlayHubLabel: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "大厅"
-            JungleLanguage.ZH_HANT -> "大廳"
             JungleLanguage.EN -> "Hub"
             JungleLanguage.JA -> "ホーム"
             JungleLanguage.KO -> "로비"
@@ -2642,7 +2493,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val battlePvpLabel: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "双人对战 · 无悔棋"
-            JungleLanguage.ZH_HANT -> "雙人對戰 · 無悔棋"
             JungleLanguage.EN -> "2P Battle · No Undo"
             JungleLanguage.JA -> "2人対戦 · 待った禁止"
             JungleLanguage.KO -> "2인 대전 · 무르기 금지"
@@ -2655,7 +2505,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         val clamped = nextLevel.coerceIn(1, 38)
         return when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "挑战 Lv.$clamped"
-            JungleLanguage.ZH_HANT -> "挑戰 Lv.$clamped"
             JungleLanguage.EN -> "Next: Lv.$clamped"
             JungleLanguage.JA -> "次へ Lv.$clamped"
             JungleLanguage.KO -> "다음 Lv.$clamped"
@@ -2669,7 +2518,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         val title = levelTitle(newLevel)
         return when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "🎉 段位晋升！已解锁 Lv.$newLevel「$title」"
-            JungleLanguage.ZH_HANT -> "🎉 段位晉升！已解鎖 Lv.$newLevel「$title」"
             JungleLanguage.EN -> "🎉 Rank Up! Unlocked Lv.$newLevel $title"
             JungleLanguage.JA -> "🎉 昇格！Lv.$newLevel「$title」解放"
             JungleLanguage.KO -> "🎉 승급! Lv.$newLevel「$title」해금"
@@ -2682,7 +2530,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val all38ClearedToast: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "🏆 至高荣耀！你已通关全部 38 个等级成为终极兽王！"
-            JungleLanguage.ZH_HANT -> "🏆 至高榮耀！你已通關全部 38 個等級成為終極獸王！"
             JungleLanguage.EN -> "🏆 Supreme Glory! You conquered all 38 Jungle Chess levels!"
             JungleLanguage.JA -> "🏆 最高栄誉！全38レベルを制覇し究極の獣王となりました！"
             JungleLanguage.KO -> "🏆 최고 영예! 전체 38단계를 정복한 궁극의 야수왕입니다!"
@@ -2694,7 +2541,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
     val ruleBattleModeDesc: String
         get() = when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "⚔️ 对战与 38 关：包含 Lv.1～Lv.38 渐进段位。对战模式禁止悔棋并隐藏自动提示，需独立对弈；全账号共享 8 个免费提示灯泡，点击即可获得单步最佳建议。"
-            JungleLanguage.ZH_HANT -> "⚔️ 對戰與 38 關：包含 Lv.1～Lv.38 漸進段位。對戰模式禁止悔棋並隱藏自動提示，需獨立對弈；全帳號共享 8 個免費提示燈泡，點擊即可獲得單步最佳建議。"
             JungleLanguage.EN -> "⚔️ Battle & 38 Levels: Climb Lv.1–Lv.38! Battle Mode disables Undo and auto-hints for pure play; includes 8 free Hint Bulbs total for emergency 1-turn guidance."
             JungleLanguage.JA -> "⚔️ バトル＆38段階：Lv.1〜38に挑む真剣勝負モードでは待った・自動ヒントが無効。合計8個の無料ヒント電球を要所で活用できます。"
             JungleLanguage.KO -> "⚔️ 대전 & 38레벨: Lv.1~38까지 도전하세요! 대전 모드에서는 무르기와 자동 힌트가 비활성화되며 총 8개의 무료 힌트 전구가 제공됩니다."
@@ -2714,16 +2560,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             "绝境守望", "翡翠棋圣", "御前谋臣", "紫金虎尊", "苍穹狮皇",
             "神象督军", "深算鬼才", "钻石宗师", "无双棋豪", "九霄战尊",
             "皇室御守", "半神棋魂", "终极兽王"
-        )
-        val zhHant = listOf(
-            "初探叢林", "靈鼠探路", "靈貓初醒", "幽狼試爪", "孤狼巡夜",
-            "疾風獵犬", "赤焰戰犬", "暗影獵豹", "奔雷獵豹", "青銅獸衛",
-            "斑斕猛虎", "嘯林虎將", "赤鬃雄獅", "獅王近衛", "叢林策士",
-            "白銀統領", "重甲戰象", "踏岳巨象", "迷霧渡河", "陷阱大師",
-            "黃金前鋒", "百獸教頭", "秘境獵手", "疾雷奔襲", "鐵血統帥",
-            "絕境守望", "翡翠棋聖", "御前謀臣", "紫金虎尊", "蒼穹獅皇",
-            "神象督軍", "深算鬼才", "鑽石宗師", "無雙棋豪", "九霄戰尊",
-            "皇室御守", "半神棋魂", "終極獸王"
         )
         val en = listOf(
             "Jungle Novice", "Scout Rat", "Agile Cat", "Wolf Cub", "Prowling Wolf",
@@ -2788,7 +2624,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         val idx = clamped - 1
         return when (currentLanguage) {
             JungleLanguage.ZH_HANS -> zhHans[idx]
-            JungleLanguage.ZH_HANT -> zhHant[idx]
             JungleLanguage.EN -> en[idx]
             JungleLanguage.JA -> ja[idx]
             JungleLanguage.KO -> ko[idx]
@@ -2800,7 +2635,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
 
     fun levelOrderSubtitle(baseRating: Int): String = when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "我方基准战力 $baseRating · 由弱到强递增"
-        JungleLanguage.ZH_HANT -> "我方基準戰力 $baseRating · 由弱到強遞增"
         JungleLanguage.EN -> "Base Power $baseRating · Weak → Strong"
         JungleLanguage.JA -> "基準戦力 $baseRating · 弱→強順"
         JungleLanguage.KO -> "기준 전투력 $baseRating · 약→강 순"
@@ -2813,7 +2647,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         val gapStr = if (scoreGap >= 0) "+$scoreGap" else "$scoreGap"
         return when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "战力$aiRating ($gapStr)"
-            JungleLanguage.ZH_HANT -> "戰力$aiRating ($gapStr)"
             JungleLanguage.EN, JungleLanguage.ES, JungleLanguage.FR, JungleLanguage.DE -> "⚡$aiRating ($gapStr)"
             JungleLanguage.JA -> "戦力$aiRating ($gapStr)"
             JungleLanguage.KO -> "전투$aiRating ($gapStr)"
@@ -2824,7 +2657,6 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         val gapStr = if (scoreGap >= 0) "+$scoreGap" else "$scoreGap"
         return when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "对手战力 $aiRating · 分差 $gapStr"
-            JungleLanguage.ZH_HANT -> "對手戰力 $aiRating · 分差 $gapStr"
             JungleLanguage.EN -> "AI $aiRating · Gap $gapStr"
             JungleLanguage.JA -> "相手 $aiRating · 差 $gapStr"
             JungleLanguage.KO -> "상대 $aiRating · 격차 $gapStr"

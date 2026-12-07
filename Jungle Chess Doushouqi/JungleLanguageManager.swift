@@ -10,7 +10,6 @@ import Combine
 
 enum JungleLanguage: String, CaseIterable, Identifiable {
     case zhHans = "zh-Hans" // 简体中文
-    case zhHant = "zh-Hant" // 繁體中文
     case en = "en"           // English
     case ja = "ja"           // 日本語
     case ko = "ko"           // 한국어
@@ -23,7 +22,6 @@ enum JungleLanguage: String, CaseIterable, Identifiable {
     var displayName: String {
         switch self {
         case .zhHans: return "🇨🇳 简体中文"
-        case .zhHant: return "🇭🇰 繁體中文"
         case .en:     return "🇺🇸 English"
         case .ja:     return "🇯🇵 日本語"
         case .ko:     return "🇰🇷 한국어"
@@ -36,7 +34,6 @@ enum JungleLanguage: String, CaseIterable, Identifiable {
     var flag: String {
         switch self {
         case .zhHans: return "🇨🇳"
-        case .zhHant: return "🇭🇰"
         case .en:     return "🇺🇸"
         case .ja:     return "🇯🇵"
         case .ko:     return "🇰🇷"
@@ -65,10 +62,16 @@ class JungleLanguageManager: ObservableObject {
     private init() {
         // By default, detect and use the device's native language!
         if UserDefaults.standard.bool(forKey: manualOverrideKey),
-           let saved = UserDefaults.standard.string(forKey: languageKey),
-           let lang = JungleLanguage(rawValue: saved) {
-            self.isFollowingSystem = false
-            self.currentLanguage = lang
+           let saved = UserDefaults.standard.string(forKey: languageKey) {
+            let lang = JungleLanguage(rawValue: saved)
+                ?? (saved.lowercased().hasPrefix("zh") ? .zhHans : nil)
+            if let lang = lang {
+                self.isFollowingSystem = false
+                self.currentLanguage = lang
+            } else {
+                self.isFollowingSystem = true
+                self.currentLanguage = JungleLanguageManager.detectSystemLanguage()
+            }
         } else {
             self.isFollowingSystem = true
             self.currentLanguage = JungleLanguageManager.detectSystemLanguage()
@@ -86,9 +89,7 @@ class JungleLanguageManager: ObservableObject {
     
     static func detectSystemLanguage() -> JungleLanguage {
         let preferred = (Locale.preferredLanguages.first ?? "en").lowercased()
-        if preferred.hasPrefix("zh-hant") || preferred.hasPrefix("zh-hk") || preferred.hasPrefix("zh-tw") || preferred.hasPrefix("zh-mo") {
-            return .zhHant
-        } else if preferred.hasPrefix("zh") {
+        if preferred.hasPrefix("zh") {
             return .zhHans
         } else if preferred.hasPrefix("ja") {
             return .ja
@@ -128,7 +129,6 @@ class JungleLanguageManager: ObservableObject {
     var appTitle: String {
         switch currentLanguage {
         case .zhHans: return "快乐斗兽棋 · Jungle Chess"
-        case .zhHant: return "快樂鬥獸棋 · Jungle Chess"
         case .en:     return "Jungle Chess"
         case .ja:     return "楽しい闘獣棋 (Jungle Chess)"
         case .ko:     return "행복한 투수기 (Jungle Chess)"
@@ -141,7 +141,6 @@ class JungleLanguageManager: ObservableObject {
     var systemDefaultText: String {
         switch currentLanguage {
         case .zhHans: return "🌐 跟随系统 (默认)"
-        case .zhHant: return "🌐 跟隨系統 (預設)"
         case .en:     return "🌐 System Default"
         case .ja:     return "🌐 システム設定 (デフォルト)"
         case .ko:     return "🌐 시스템 기본값"
@@ -156,7 +155,6 @@ class JungleLanguageManager: ObservableObject {
         case .red:
             switch currentLanguage {
             case .zhHans: return "红方"
-            case .zhHant: return "紅方"
             case .en:     return "Red"
             case .ja:     return "赤方"
             case .ko:     return "홍군"
@@ -167,7 +165,6 @@ class JungleLanguageManager: ObservableObject {
         case .blue:
             switch currentLanguage {
             case .zhHans: return "蓝方"
-            case .zhHant: return "藍方"
             case .en:     return "Blue"
             case .ja:     return "青方"
             case .ko:     return "청군"
@@ -182,7 +179,7 @@ class JungleLanguageManager: ObservableObject {
         switch type {
         case .rat:
             switch currentLanguage {
-            case .zhHans, .zhHant: return "鼠"
+            case .zhHans: return "鼠"
             case .en: return "Rat"
             case .ja: return "ネズミ"
             case .ko: return "쥐"
@@ -193,7 +190,6 @@ class JungleLanguageManager: ObservableObject {
         case .cat:
             switch currentLanguage {
             case .zhHans: return "猫"
-            case .zhHant: return "貓"
             case .en: return "Cat"
             case .ja: return "ネコ"
             case .ko: return "고양이"
@@ -203,7 +199,7 @@ class JungleLanguageManager: ObservableObject {
             }
         case .dog:
             switch currentLanguage {
-            case .zhHans, .zhHant: return "狗"
+            case .zhHans: return "狗"
             case .en: return "Dog"
             case .ja: return "イヌ"
             case .ko: return "개"
@@ -213,7 +209,7 @@ class JungleLanguageManager: ObservableObject {
             }
         case .wolf:
             switch currentLanguage {
-            case .zhHans, .zhHant: return "狼"
+            case .zhHans: return "狼"
             case .en: return "Wolf"
             case .ja: return "オオカミ"
             case .ko: return "늑대"
@@ -223,7 +219,7 @@ class JungleLanguageManager: ObservableObject {
             }
         case .leopard:
             switch currentLanguage {
-            case .zhHans, .zhHant: return "豹"
+            case .zhHans: return "豹"
             case .en: return "Leopard"
             case .ja: return "ヒョウ"
             case .ko: return "표범"
@@ -233,7 +229,7 @@ class JungleLanguageManager: ObservableObject {
             }
         case .tiger:
             switch currentLanguage {
-            case .zhHans, .zhHant: return "虎"
+            case .zhHans: return "虎"
             case .en: return "Tiger"
             case .ja: return "トラ"
             case .ko: return "호랑이"
@@ -244,7 +240,6 @@ class JungleLanguageManager: ObservableObject {
         case .lion:
             switch currentLanguage {
             case .zhHans: return "狮"
-            case .zhHant: return "獅"
             case .en: return "Lion"
             case .ja: return "ライオン"
             case .ko: return "사자"
@@ -254,7 +249,7 @@ class JungleLanguageManager: ObservableObject {
             }
         case .elephant:
             switch currentLanguage {
-            case .zhHans, .zhHant: return "象"
+            case .zhHans: return "象"
             case .en: return "Elephant"
             case .ja: return "象"
             case .ko: return "코끼리"
@@ -269,7 +264,7 @@ class JungleLanguageManager: ObservableObject {
         switch type {
         case .rat:
             switch currentLanguage {
-            case .zhHans, .zhHant: return "老鼠"
+            case .zhHans: return "老鼠"
             case .en: return "Rat"
             case .ja: return "ネズミ"
             case .ko: return "쥐"
@@ -280,7 +275,6 @@ class JungleLanguageManager: ObservableObject {
         case .cat:
             switch currentLanguage {
             case .zhHans: return "花猫"
-            case .zhHant: return "花貓"
             case .en: return "Cat"
             case .ja: return "ネコ"
             case .ko: return "고양이"
@@ -290,7 +284,7 @@ class JungleLanguageManager: ObservableObject {
             }
         case .dog:
             switch currentLanguage {
-            case .zhHans, .zhHant: return "猎狗"
+            case .zhHans: return "猎狗"
             case .en: return "Dog"
             case .ja: return "イヌ"
             case .ko: return "개"
@@ -300,7 +294,7 @@ class JungleLanguageManager: ObservableObject {
             }
         case .wolf:
             switch currentLanguage {
-            case .zhHans, .zhHant: return "野狼"
+            case .zhHans: return "野狼"
             case .en: return "Wolf"
             case .ja: return "オオカミ"
             case .ko: return "늑대"
@@ -311,7 +305,6 @@ class JungleLanguageManager: ObservableObject {
         case .leopard:
             switch currentLanguage {
             case .zhHans: return "金钱豹"
-            case .zhHant: return "金錢豹"
             case .en: return "Leopard"
             case .ja: return "ヒョウ"
             case .ko: return "표범"
@@ -321,7 +314,7 @@ class JungleLanguageManager: ObservableObject {
             }
         case .tiger:
             switch currentLanguage {
-            case .zhHans, .zhHant: return "老虎"
+            case .zhHans: return "老虎"
             case .en: return "Tiger"
             case .ja: return "トラ"
             case .ko: return "호랑이"
@@ -332,7 +325,6 @@ class JungleLanguageManager: ObservableObject {
         case .lion:
             switch currentLanguage {
             case .zhHans: return "狮子"
-            case .zhHant: return "獅子"
             case .en: return "Lion"
             case .ja: return "ライオン"
             case .ko: return "사자"
@@ -342,7 +334,7 @@ class JungleLanguageManager: ObservableObject {
             }
         case .elephant:
             switch currentLanguage {
-            case .zhHans, .zhHant: return "大象"
+            case .zhHans: return "大象"
             case .en: return "Elephant"
             case .ja: return "象"
             case .ko: return "코끼리"
@@ -357,7 +349,7 @@ class JungleLanguageManager: ObservableObject {
         switch type {
         case .rat:
             switch currentLanguage {
-            case .zhHans, .zhHant: return "鼠"
+            case .zhHans: return "鼠"
             case .en: return "Rat"
             case .ja: return "鼠"
             case .ko: return "쥐"
@@ -367,7 +359,7 @@ class JungleLanguageManager: ObservableObject {
             }
         case .cat:
             switch currentLanguage {
-            case .zhHans, .zhHant: return "猫"
+            case .zhHans: return "猫"
             case .en: return "Cat"
             case .ja: return "猫"
             case .ko: return "고양이"
@@ -377,7 +369,7 @@ class JungleLanguageManager: ObservableObject {
             }
         case .dog:
             switch currentLanguage {
-            case .zhHans, .zhHant: return "狗"
+            case .zhHans: return "狗"
             case .en: return "Dog"
             case .ja: return "犬"
             case .ko: return "개"
@@ -387,7 +379,7 @@ class JungleLanguageManager: ObservableObject {
             }
         case .wolf:
             switch currentLanguage {
-            case .zhHans, .zhHant: return "狼"
+            case .zhHans: return "狼"
             case .en: return "Wolf"
             case .ja: return "狼"
             case .ko: return "늑대"
@@ -397,7 +389,7 @@ class JungleLanguageManager: ObservableObject {
             }
         case .leopard:
             switch currentLanguage {
-            case .zhHans, .zhHant: return "豹"
+            case .zhHans: return "豹"
             case .en: return "Leopard"
             case .ja: return "豹"
             case .ko: return "표범"
@@ -407,7 +399,7 @@ class JungleLanguageManager: ObservableObject {
             }
         case .tiger:
             switch currentLanguage {
-            case .zhHans, .zhHant: return "虎"
+            case .zhHans: return "虎"
             case .en: return "Tiger"
             case .ja: return "虎"
             case .ko: return "호랑이"
@@ -418,7 +410,6 @@ class JungleLanguageManager: ObservableObject {
         case .lion:
             switch currentLanguage {
             case .zhHans: return "狮"
-            case .zhHant: return "獅"
             case .en: return "Lion"
             case .ja: return "獅"
             case .ko: return "사자"
@@ -428,7 +419,7 @@ class JungleLanguageManager: ObservableObject {
             }
         case .elephant:
             switch currentLanguage {
-            case .zhHans, .zhHant: return "象"
+            case .zhHans: return "象"
             case .en: return "Elephant"
             case .ja: return "象"
             case .ko: return "코끼리"
@@ -446,7 +437,7 @@ class JungleLanguageManager: ObservableObject {
     func formatAnimalTitle(_ type: AnimalType, isFull: Bool = false) -> String {
         let name = isFull ? animalFullName(type) : animalName(type)
         switch currentLanguage {
-        case .zhHans, .zhHant: return "【\(name)】"
+        case .zhHans: return "【\(name)】"
         default: return "[\(name)]"
         }
     }
@@ -456,7 +447,6 @@ class JungleLanguageManager: ObservableObject {
         case .elephant:
             switch currentLanguage {
             case .zhHans: return "能吃象及以下(🐘🦁🐯🐆🐺🐶🐱，除鼠外)；同级可互吃"
-            case .zhHant: return "能吃象及以下(🐘🦁🐯🐆🐺🐶🐱，除鼠外)；同級可互吃"
             case .en: return "Captures Elephant & below (except Rat); captures equal rank"
             case .ja: return "象以下を捕獲可能(ネズミ以外)；同格は互いに捕獲可"
             case .ko: return "코끼리 이하 포획(쥐 제외)；동급 상호 포획 가능"
@@ -467,7 +457,6 @@ class JungleLanguageManager: ObservableObject {
         case .lion:
             switch currentLanguage {
             case .zhHans: return "能吃狮及以下(🦁🐯🐆🐺🐶🐱🐭)；可飞跃小河；同级可互吃"
-            case .zhHant: return "能吃獅及以下(🦁🐯🐆🐺🐶🐱🐭)；可飛躍小河；同級可互吃"
             case .en: return "Captures Lion & below; jumps across river; captures equal rank"
             case .ja: return "獅子以下を捕獲；川を飛び越え可能；同格捕獲可"
             case .ko: return "사자 이하 포획；강을 뛰어넘음；동급 포획 가능"
@@ -478,7 +467,6 @@ class JungleLanguageManager: ObservableObject {
         case .tiger:
             switch currentLanguage {
             case .zhHans: return "能吃虎及以下(🐯🐆🐺🐶🐱🐭)；可飞跃小河；同级可互吃"
-            case .zhHant: return "能吃虎及以下(🐯🐆🐺🐶🐱🐭)；可飛躍小河；同級可互吃"
             case .en: return "Captures Tiger & below; jumps across river; captures equal rank"
             case .ja: return "虎以下を捕獲；川を飛び越え可能；同格捕獲可"
             case .ko: return "호랑이 이하 포획；강을 뛰어넘음；동급 포획 가능"
@@ -489,7 +477,6 @@ class JungleLanguageManager: ObservableObject {
         case .leopard:
             switch currentLanguage {
             case .zhHans: return "能吃豹及以下(🐆🐺🐶🐱🐭)；同级可互吃(先手必胜)"
-            case .zhHant: return "能吃豹及以下(🐆🐺🐶🐱🐭)；同級可互吃(先手必勝)"
             case .en: return "Captures Leopard & below; captures equal rank"
             case .ja: return "豹以下を捕獲；同格は先手必勝"
             case .ko: return "표범 이하 포획；동급 선공 유리"
@@ -500,7 +487,6 @@ class JungleLanguageManager: ObservableObject {
         case .wolf:
             switch currentLanguage {
             case .zhHans: return "能吃狼及以下(🐺🐶🐱🐭)；同级可互吃(先手必胜)"
-            case .zhHant: return "能吃狼及以下(🐺🐶🐱🐭)；同級可互吃(先手必勝)"
             case .en: return "Captures Wolf & below; captures equal rank"
             case .ja: return "狼以下を捕獲；同格は先手必勝"
             case .ko: return "늑대 이하 포획；동급 선공 유리"
@@ -511,7 +497,6 @@ class JungleLanguageManager: ObservableObject {
         case .dog:
             switch currentLanguage {
             case .zhHans: return "能吃狗及以下(🐶🐱🐭)；同级可互吃(先手必胜)"
-            case .zhHant: return "能吃狗及以下(🐶🐱🐭)；同級可互吃(先手必勝)"
             case .en: return "Captures Dog & below; captures equal rank"
             case .ja: return "犬以下を捕獲；同格は先手必勝"
             case .ko: return "개 이하 포획；동급 선공 유리"
@@ -522,7 +507,6 @@ class JungleLanguageManager: ObservableObject {
         case .cat:
             switch currentLanguage {
             case .zhHans: return "能吃猫及以下(🐱🐭)；同级可互吃(先手必胜)"
-            case .zhHant: return "能吃貓及以下(🐱🐭)；同級可互吃(先手必勝)"
             case .en: return "Captures Cat & Rat; captures equal rank"
             case .ja: return "猫と鼠を捕獲；同格は先手必勝"
             case .ko: return "고양이와 쥐 포획；동급 선공 유리"
@@ -533,7 +517,6 @@ class JungleLanguageManager: ObservableObject {
         case .rat:
             switch currentLanguage {
             case .zhHans: return "⭐克制大象(🐘)！能吃同级鼠；唯一能下水游泳"
-            case .zhHant: return "⭐克制大象(🐘)！能吃同級鼠；唯一能下水游泳"
             case .en: return "⭐ Beats Elephant (🐘)! Can swim in river"
             case .ja: return "⭐ 象(🐘)に勝てる！唯一川を泳げる特権"
             case .ko: return "⭐ 코끼리(🐘)를 이김! 유일하게 강을 헤엄침"
@@ -549,7 +532,6 @@ class JungleLanguageManager: ObservableObject {
         case .easy:
             switch currentLanguage {
             case .zhHans: return "🌱 轻松入门"
-            case .zhHant: return "🌱 輕鬆入門"
             case .en:     return "🌱 Casual"
             case .ja:     return "🌱 初級"
             case .ko:     return "🌱 초급"
@@ -560,7 +542,6 @@ class JungleLanguageManager: ObservableObject {
         case .normal:
             switch currentLanguage {
             case .zhHans: return "🌿 棋艺进阶"
-            case .zhHant: return "🌿 棋藝進階"
             case .en:     return "🌿 Balanced"
             case .ja:     return "🌿 中級"
             case .ko:     return "🌿 중급"
@@ -571,7 +552,6 @@ class JungleLanguageManager: ObservableObject {
         case .hard:
             switch currentLanguage {
             case .zhHans: return "👑 智谋大师"
-            case .zhHant: return "👑 智謀大師"
             case .en:     return "👑 Master"
             case .ja:     return "👑 上級"
             case .ko:     return "👑 상급"
@@ -586,7 +566,6 @@ class JungleLanguageManager: ObservableObject {
         if isVsAI {
             switch currentLanguage {
             case .zhHans: return "👤 人机对决"
-            case .zhHant: return "👤 人機對決"
             case .en:     return "👤 vs AI"
             case .ja:     return "👤 AI対戦"
             case .ko:     return "👤 AI 대전"
@@ -597,7 +576,6 @@ class JungleLanguageManager: ObservableObject {
         } else {
             switch currentLanguage {
             case .zhHans: return "👥 双人同屏"
-            case .zhHant: return "👥 雙人同屏"
             case .en:     return "👥 2 Players"
             case .ja:     return "👥 二人対戦"
             case .ko:     return "👥 2인 대전"
@@ -611,7 +589,6 @@ class JungleLanguageManager: ObservableObject {
     var moveForMeBtn: String {
         switch currentLanguage {
         case .zhHans: return "🚀 帮我走这步\n(破局)"
-        case .zhHant: return "🚀 幫我走這步\n(破局)"
         case .en:     return "🚀 Smart Move\n(Hint)"
         case .ja:     return "🚀 AIアシスト\n(推薦手)"
         case .ko:     return "🚀 추천 수\n(힌트)"
@@ -623,7 +600,7 @@ class JungleLanguageManager: ObservableObject {
     
     var undoBtn: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "悔棋"
+        case .zhHans: return "悔棋"
         case .en: return "Undo"
         case .ja: return "待った"
         case .ko: return "무르기"
@@ -635,7 +612,7 @@ class JungleLanguageManager: ObservableObject {
     
     var restartBtn: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "重来"
+        case .zhHans: return "重来"
         case .en: return "Restart"
         case .ja: return "やり直し"
         case .ko: return "다시하기"
@@ -648,7 +625,6 @@ class JungleLanguageManager: ObservableObject {
     var rulePromptHint: String {
         switch currentLanguage {
         case .zhHans: return "📖 点击棋盘上任意动物，实时查看它能吃谁、怎么走。"
-        case .zhHant: return "📖 點擊棋盤上任意動物，實時查看它能吃誰、怎麼走。"
         case .en:     return "📖 Tap any piece to view moves & targets."
         case .ja:     return "📖 盤上の駒をタップすると、進路と捕獲対象を確認できます。"
         case .ko:     return "📖 말 선택 시 이동 가능한 위치와 규칙을 확인합니다."
@@ -661,7 +637,6 @@ class JungleLanguageManager: ObservableObject {
     var redTrapLabel: String {
         switch currentLanguage {
         case .zhHans: return "红陷"
-        case .zhHant: return "紅陷"
         case .en:     return "Trap"
         case .ja:     return "赤罠"
         case .ko:     return "함정"
@@ -674,7 +649,6 @@ class JungleLanguageManager: ObservableObject {
     var blueTrapLabel: String {
         switch currentLanguage {
         case .zhHans: return "蓝陷"
-        case .zhHant: return "藍陷"
         case .en:     return "Trap"
         case .ja:     return "青罠"
         case .ko:     return "함정"
@@ -687,7 +661,6 @@ class JungleLanguageManager: ObservableObject {
     var redDenLabel: String {
         switch currentLanguage {
         case .zhHans: return "红穴"
-        case .zhHant: return "紅穴"
         case .en:     return "Den"
         case .ja:     return "赤城"
         case .ko:     return "진영"
@@ -700,7 +673,6 @@ class JungleLanguageManager: ObservableObject {
     var blueDenLabel: String {
         switch currentLanguage {
         case .zhHans: return "蓝穴"
-        case .zhHant: return "藍穴"
         case .en:     return "Den"
         case .ja:     return "青城"
         case .ko:     return "진영"
@@ -713,7 +685,6 @@ class JungleLanguageManager: ObservableObject {
     func shieldSkillText(_ count: Int) -> String {
         switch currentLanguage {
         case .zhHans: return "🛡️ 神兽天降守穴 (\(count))"
-        case .zhHant: return "🛡️ 神獸天降守穴 (\(count))"
         case .en:     return "🛡️ Guardian Teleport (\(count))"
         case .ja:     return "🛡️ 神獣防衛ワープ (\(count))"
         case .ko:     return "🛡️ 수호신 소환 (\(count))"
@@ -726,7 +697,6 @@ class JungleLanguageManager: ObservableObject {
     func frenzySkillText(_ count: Int) -> String {
         switch currentLanguage {
         case .zhHans: return "✨ 妙手越级 (\(count))"
-        case .zhHant: return "✨ 妙手越級 (\(count))"
         case .en:     return "✨ Master Leap (\(count))"
         case .ja:     return "✨ 妙手跳躍 (\(count))"
         case .ko:     return "✨ 묘수 도약 (\(count))"
@@ -739,7 +709,6 @@ class JungleLanguageManager: ObservableObject {
     func freezeSkillText(_ count: Int) -> String {
         switch currentLanguage {
         case .zhHans: return "❄️ 寒冰禁锢 (\(count))"
-        case .zhHant: return "❄️ 寒冰禁錮 (\(count))"
         case .en:     return "❄️ Frost Freeze (\(count))"
         case .ja:     return "❄️ 氷霜結界 (\(count))"
         case .ko:     return "❄️ 빙결 결계 (\(count))"
@@ -752,7 +721,6 @@ class JungleLanguageManager: ObservableObject {
     var aiSkillsTitle: String {
         switch currentLanguage {
         case .zhHans: return "AI 绝技"
-        case .zhHant: return "AI 絕技"
         case .en:     return "AI Skills"
         case .ja:     return "AI 技"
         case .ko:     return "AI 스킬"
@@ -765,7 +733,6 @@ class JungleLanguageManager: ObservableObject {
     var victoryTitle: String {
         switch currentLanguage {
         case .zhHans: return "🎉 对决胜利！"
-        case .zhHant: return "🎉 對決勝利！"
         case .en: return "🎉 Victory!"
         case .ja: return "🎉 勝利！"
         case .ko: return "🎉 승리!"
@@ -777,7 +744,7 @@ class JungleLanguageManager: ObservableObject {
     
     var defeatTitle: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "💔 遗憾落败"
+        case .zhHans: return "💔 遗憾落败"
         case .en: return "💔 Defeat"
         case .ja: return "💔 敗北"
         case .ko: return "💔 패배"
@@ -790,7 +757,6 @@ class JungleLanguageManager: ObservableObject {
     var playAgainBtn: String {
         switch currentLanguage {
         case .zhHans: return "再来一局"
-        case .zhHant: return "再來一局"
         case .en: return "Play Again"
         case .ja: return "もう一度"
         case .ko: return "다시 대국"
@@ -803,7 +769,6 @@ class JungleLanguageManager: ObservableObject {
     var ruleSheetTitle: String {
         switch currentLanguage {
         case .zhHans: return "📖 斗兽棋经典对弈规则"
-        case .zhHant: return "📖 鬥獸棋經典對弈規則"
         case .en:     return "📖 Jungle Chess Rules"
         case .ja:     return "📖 闘獣棋の遊び方とルール"
         case .ko:     return "📖 투수기 대국 규칙"
@@ -816,7 +781,6 @@ class JungleLanguageManager: ObservableObject {
     var ruleHierarchyTitle: String {
         switch currentLanguage {
         case .zhHans: return "1. 动物食物链等级 (从大到小)"
-        case .zhHant: return "1. 動物食物鏈等級 (從大到小)"
         case .en:     return "1. Animal Rank Hierarchy (Highest to Lowest)"
         case .ja:     return "1. 動物の強さ序列 (強い順)"
         case .ko:     return "1. 동물 서열 계급 (높은 순)"
@@ -829,7 +793,6 @@ class JungleLanguageManager: ObservableObject {
     var ruleSpecialAbilitiesTitle: String {
         switch currentLanguage {
         case .zhHans: return "2. 特殊地形与特殊能力"
-        case .zhHant: return "2. 特殊地形與特殊能力"
         case .en:     return "2. Special Terrain & Abilities"
         case .ja:     return "2. 特殊地形と特殊能力"
         case .ko:     return "2. 특수 지형 및 특수 능력"
@@ -842,7 +805,6 @@ class JungleLanguageManager: ObservableObject {
     var ruleWinConditionTitle: String {
         switch currentLanguage {
         case .zhHans: return "3. 胜负判定条件"
-        case .zhHant: return "3. 勝負判定條件"
         case .en:     return "3. Win / Loss Conditions"
         case .ja:     return "3. 勝敗の判定条件"
         case .ko:     return "3. 승패 결정 조건"
@@ -855,7 +817,6 @@ class JungleLanguageManager: ObservableObject {
     var ruleWinConditionDesc: String {
         switch currentLanguage {
         case .zhHans: return "任一方动物进入对方兽穴（大本营）即直接获胜；或将对方全部动物吃光亦可获胜。"
-        case .zhHant: return "任一方動物進入對方獸穴（大本營）即直接獲勝；或將對方全部動物吃光亦可獲勝。"
         case .en:     return "Entering the opponent's Den immediately wins the match; capturing all opposing pieces also wins."
         case .ja:     return "相手の獣穴(城)に入城するか、相手の全コマを捕獲すると勝利となります。"
         case .ko:     return "상대방의 진영(동굴)에 들어가거나 모든 적 말을 잡으면 승리합니다."
@@ -868,7 +829,6 @@ class JungleLanguageManager: ObservableObject {
     var languagePickerTitle: String {
         switch currentLanguage {
         case .zhHans: return "🌐 切换语言"
-        case .zhHant: return "🌐 切換語言"
         case .en:     return "🌐 Language"
         case .ja:     return "🌐 言語切替"
         case .ko:     return "🌐 언어 변경"
@@ -881,7 +841,6 @@ class JungleLanguageManager: ObservableObject {
     var closeBtn: String {
         switch currentLanguage {
         case .zhHans: return "我知道了，回到首页"
-        case .zhHant: return "我知道了，回到首頁"
         case .en: return "Got it, Home"
         case .ja: return "了解・ホームへ戻る"
         case .ko: return "확인 · 홈으로"
@@ -893,7 +852,7 @@ class JungleLanguageManager: ObservableObject {
     
     var highlightBtn: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "高亮显示"
+        case .zhHans: return "高亮显示"
         case .en: return "Highlight"
         case .ja: return "強調表示"
         case .ko: return "강조 표시"
@@ -905,7 +864,7 @@ class JungleLanguageManager: ObservableObject {
     
     var depth3DeductionTitle: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "🔮 3步深度推演:"
+        case .zhHans: return "🔮 3步深度推演:"
         case .en: return "🔮 3-Step Forecast:"
         case .ja: return "🔮 3手読み予測:"
         case .ko: return "🔮 3수 수읽기 예측:"
@@ -917,7 +876,7 @@ class JungleLanguageManager: ObservableObject {
     
     var deducingBestMove: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "正在推演全局最优路线..."
+        case .zhHans: return "正在推演全局最优路线..."
         case .en: return "Calculating optimal move..."
         case .ja: return "最適手を分析中..."
         case .ko: return "최적의 수를 계산하는 중..."
@@ -930,7 +889,6 @@ class JungleLanguageManager: ObservableObject {
     var frenzyBannerText: String {
         switch currentLanguage {
         case .zhHans: return "✨【妙手越级已开启】：2回合内你的所有动物可越级吃掉对方棋子！"
-        case .zhHant: return "✨【妙手越級已開啟】：2回合內你的所有動物可越級吃掉對方棋子！"
         case .en:     return "✨【Master Leap Activated】: For 2 turns, all your pieces can capture higher-ranked opponents!"
         case .ja:     return "✨【妙手跳躍発動】：2ターンの間、味方全駒が格上の駒を捕獲可能！"
         case .ko:     return "✨【묘수 발동】：2턴 동안 모든 아군 말이 상위 등급의 말을 잡을 수 있습니다!"
@@ -943,7 +901,6 @@ class JungleLanguageManager: ObservableObject {
     func shieldBannerText(pieceName: String) -> String {
         switch currentLanguage {
         case .zhHans: return "🛡️【神兽天降】：【\(pieceName)】已瞬间传送回防大本营咽喉要道！"
-        case .zhHant: return "🛡️【神獸天降】：【\(pieceName)】已瞬間傳送回防大本營咽喉要道！"
         case .en:     return "🛡️【Guardian Teleport】: [\(pieceName)] teleported to defend the home den choke point!"
         case .ja:     return "🛡️【神獣防衛ワープ】：[\(pieceName)]が自陣獣穴の要所へ瞬間移動しました！"
         case .ko:     return "🛡️【수호신 소환】：[\(pieceName)] 말이 진영 요충지로 순간이동했습니다!"
@@ -956,7 +913,6 @@ class JungleLanguageManager: ObservableObject {
     func freezeBannerText(pieceName: String) -> String {
         switch currentLanguage {
         case .zhHans: return "❄️【寒冰禁锢】：对方【\(pieceName)】已被冰封 1 回合，无法移动！"
-        case .zhHant: return "❄️【寒冰禁錮】：對方【\(pieceName)】已被冰封 1 回合，無法移動！"
         case .en:     return "❄️【Frost Freeze】: Opponent's [\(pieceName)] is frozen for 1 turn and cannot move!"
         case .ja:     return "❄️【氷霜結界】：相手の[\(pieceName)]が1ターンの間氷結し移動不能！"
         case .ko:     return "❄️【빙결 결계】：상대방의 [\(pieceName)] 말이 1턴 동안 얼어붙어 이동할 수 없습니다!"
@@ -969,7 +925,6 @@ class JungleLanguageManager: ObservableObject {
     func aiShieldBannerText(pieceName: String) -> String {
         switch currentLanguage {
         case .zhHans: return "🤖 敌方 AI 启动【神兽天降】！【\(pieceName)】回防大本营前哨！"
-        case .zhHant: return "🤖 敵方 AI 啟動【神獸天降】！【\(pieceName)】回防大本營前哨！"
         case .en:     return "🤖 Enemy AI triggered【Guardian Teleport】! [\(pieceName)] recalled to defend den!"
         case .ja:     return "🤖 相手AIが【神獣防衛ワープ】を発動！[\(pieceName)]が自陣獣穴へ回防！"
         case .ko:     return "🤖 상대 AI가 【수호신 소환】을 발동했습니다! [\(pieceName)] 진영 복귀!"
@@ -982,7 +937,6 @@ class JungleLanguageManager: ObservableObject {
     var aiFrenzyBannerText: String {
         switch currentLanguage {
         case .zhHans: return "🤖 敌方 AI 启动【妙手越级】！全员激活逆袭捕食特权！"
-        case .zhHant: return "🤖 敵方 AI 啟動【妙手越級】！全員激活逆襲捕食特權！"
         case .en:     return "🤖 Enemy AI triggered【Master Leap】! All red pieces can leapfrog capture!"
         case .ja:     return "🤖 相手AIが【妙手跳躍】を発動！全赤駒が格上捕獲可能に！"
         case .ko:     return "🤖 상대 AI가 【묘수 도약】을 발동했습니다! 전원 역습 포식 가능!"
@@ -995,7 +949,6 @@ class JungleLanguageManager: ObservableObject {
     func aiFreezeBannerText(pieceName: String) -> String {
         switch currentLanguage {
         case .zhHans: return "🤖 敌方 AI 启动【寒冰禁锢】！你的【\(pieceName)】被冰封 1 回合无法移动！"
-        case .zhHant: return "🤖 敵方 AI 啟動【寒冰禁錮】！你的【\(pieceName)】被冰封 1 回合無法移動！"
         case .en:     return "🤖 Enemy AI triggered【Frost Freeze】! Your [\(pieceName)] is frozen for 1 turn!"
         case .ja:     return "🤖 相手AIが【氷霜結界】を発動！あなたの[\(pieceName)]が1ターン氷結！"
         case .ko:     return "🤖 상대 AI가 【빙결 결계】를 발동했습니다! 당신의 [\(pieceName)] 말이 1턴 동안 빙결!"
@@ -1007,7 +960,7 @@ class JungleLanguageManager: ObservableObject {
     
     var eatElephantBadge: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "吃大象"
+        case .zhHans: return "吃大象"
         case .en: return "Eat Elephant"
         case .ja: return "象を捕獲"
         case .ko: return "코끼리 잡기"
@@ -1019,7 +972,7 @@ class JungleLanguageManager: ObservableObject {
     
     var protectElephantBadge: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "灭鼠护象"
+        case .zhHans: return "灭鼠护象"
         case .en: return "Hunt Rat"
         case .ja: return "鼠退治"
         case .ko: return "쥐 퇴치"
@@ -1032,7 +985,7 @@ class JungleLanguageManager: ObservableObject {
     func captureTargetBadge(_ type: AnimalType) -> String {
         let name = animalName(type)
         switch currentLanguage {
-        case .zhHans, .zhHant: return "吃\(name)"
+        case .zhHans: return "吃\(name)"
         case .en: return "Eat \(name)"
         case .ja: return "\(name)捕獲"
         case .ko: return "\(name) 잡기"
@@ -1044,7 +997,7 @@ class JungleLanguageManager: ObservableObject {
     
     var jumpRiverBadge: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "飞跃小河"
+        case .zhHans: return "飞跃小河"
         case .en: return "Jump River"
         case .ja: return "渡河ジャンプ"
         case .ko: return "강 뛰어넘기"
@@ -1056,7 +1009,7 @@ class JungleLanguageManager: ObservableObject {
     
     var winGameBadge: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "制胜赢"
+        case .zhHans: return "制胜赢"
         case .en: return "Checkmate"
         case .ja: return "詰み・勝利"
         case .ko: return "결정타 승리"
@@ -1071,7 +1024,6 @@ class JungleLanguageManager: ObservableObject {
         case .lionBlitz:
             switch currentLanguage {
             case .zhHans: return "🦁 狮王飞河跃进"
-            case .zhHant: return "🦁 獅王飛河躍進"
             case .en:     return "🦁 Lion River Leap"
             case .ja:     return "🦁 獅子渡河跳躍"
             case .ko:     return "🦁 사자 도하 도약"
@@ -1082,7 +1034,6 @@ class JungleLanguageManager: ObservableObject {
         case .elephantTank:
             switch currentLanguage {
             case .zhHans: return "🐘 象王稳步推进"
-            case .zhHant: return "🐘 象王穩步推進"
             case .en:     return "🐘 Elephant Advance"
             case .ja:     return "🐘 巨象中央推進"
             case .ko:     return "🐘 코끼리 정면 진격"
@@ -1093,7 +1044,6 @@ class JungleLanguageManager: ObservableObject {
         case .ratStealth:
             switch currentLanguage {
             case .zhHans: return "🐭 灵鼠潜河入穴"
-            case .zhHant: return "🐭 靈鼠潛河入穴"
             case .en:     return "🐭 Rat River Infiltration"
             case .ja:     return "🐭 鼠の水中潜行"
             case .ko:     return "🐭 쥐 수중 침투"
@@ -1104,7 +1054,6 @@ class JungleLanguageManager: ObservableObject {
         case .packHunt:
             switch currentLanguage {
             case .zhHans: return "🐺 狼豹多路包抄"
-            case .zhHant: return "🐺 狼豹多路包抄"
             case .en:     return "🐺 Wolf & Leopard Flank"
             case .ja:     return "🐺 狼豹包囲網"
             case .ko:     return "🐺 늑대 표범 협공"
@@ -1117,7 +1066,7 @@ class JungleLanguageManager: ObservableObject {
     
     var recommendedMoveBadge: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "🎯 推荐走这"
+        case .zhHans: return "🎯 推荐走这"
         case .en: return "🎯 Best Move"
         case .ja: return "🎯 おすすめ"
         case .ko: return "🎯 추천 수"
@@ -1129,7 +1078,7 @@ class JungleLanguageManager: ObservableObject {
     
     var lastOpponentMoveBadge: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "⚡敌步"
+        case .zhHans: return "⚡敌步"
         case .en: return "⚡Opponent"
         case .ja: return "⚡相手の手"
         case .ko: return "⚡상대의 수"
@@ -1141,7 +1090,7 @@ class JungleLanguageManager: ObservableObject {
     
     var lastOpponentSourceBadge: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "起点"
+        case .zhHans: return "起点"
         case .en: return "From"
         case .ja: return "始点"
         case .ko: return "시작"
@@ -1155,7 +1104,6 @@ class JungleLanguageManager: ObservableObject {
         let name = animalName(type)
         switch currentLanguage {
         case .zhHans: return "👉 推荐走法: 移动【\(name)】"
-        case .zhHant: return "👉 推薦走法: 移動【\(name)】"
         case .en:     return "👉 Best Move: Move [\(name)]"
         case .ja:     return "👉 推奨手: [\(name)]を進める"
         case .ko:     return "👉 추천 수: [\(name)] 이동"
@@ -1168,7 +1116,6 @@ class JungleLanguageManager: ObservableObject {
     var recommendedMoveDetail: String {
         switch currentLanguage {
         case .zhHans: return "向前推进阵型，压制对手！"
-        case .zhHant: return "向前推進陣型，壓制對手！"
         case .en:     return "Advance pieces to maintain pressure!"
         case .ja:     return "前進して陣形を押し上げ、有利を拡大！"
         case .ko:     return "진형을 전진시켜 상대를 압박하세요!"
@@ -1182,7 +1129,6 @@ class JungleLanguageManager: ObservableObject {
         let name = animalName(type)
         switch currentLanguage {
         case .zhHans: return "1️⃣ 我方【\(name)】向前推进"
-        case .zhHant: return "1️⃣ 我方【\(name)】向前推進"
         case .en:     return "1️⃣ Advance [\(name)]"
         case .ja:     return "1️⃣ 味方 [\(name)] 前進"
         case .ko:     return "1️⃣ 아군 [\(name)] 전진"
@@ -1197,7 +1143,6 @@ class JungleLanguageManager: ObservableObject {
             let name = animalName(type)
             switch currentLanguage {
             case .zhHans: return "2️⃣ 对方【\(name)】应对"
-            case .zhHant: return "2️⃣ 對方【\(name)】應對"
             case .en:     return "2️⃣ Opponent [\(name)] reacts"
             case .ja:     return "2️⃣ 敵方 [\(name)] 応戦"
             case .ko:     return "2️⃣ 적 [\(name)] 대응"
@@ -1208,7 +1153,6 @@ class JungleLanguageManager: ObservableObject {
         } else {
             switch currentLanguage {
             case .zhHans: return "2️⃣ 对方应对"
-            case .zhHant: return "2️⃣ 對方應對"
             case .en:     return "2️⃣ Opponent reacts"
             case .ja:     return "2️⃣ 敵方応戦"
             case .ko:     return "2️⃣ 적 대응"
@@ -1222,7 +1166,6 @@ class JungleLanguageManager: ObservableObject {
     var forecastStep3: String {
         switch currentLanguage {
         case .zhHans: return "3️⃣ 我方掌控主动"
-        case .zhHant: return "3️⃣ 我方掌控主動"
         case .en: return "3️⃣ Seize board control"
         case .ja: return "3️⃣ 主導権を確保"
         case .ko: return "3️⃣ 주도권 장악"
@@ -1237,7 +1180,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceWinHeadline: String {
         switch currentLanguage {
         case .zhHans: return "🏆 锁定胜局！直接入穴！"
-        case .zhHant: return "🏆 鎖定勝局！直接入穴！"
         case .en:     return "🏆 Winning Move!"
         case .ja:     return "🏆 王手・決勝の一手！"
         case .ko:     return "🏆 승리의 결정타!"
@@ -1250,7 +1192,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceWinDetail: String {
         switch currentLanguage {
         case .zhHans: return "对方大本营空虚！直接一步走入兽穴，立刻赢得棋局！"
-        case .zhHant: return "對方大本營空虛！直接一步走入獸穴，立刻贏得棋局！"
         case .en:     return "Enemy Den is unprotected! Capture it now to win immediately!"
         case .ja:     return "敵の獣穴が空いています！今すぐ占領して勝利を掴みましょう！"
         case .ko:     return "적 진영이 비었습니다! 즉시 진입하여 승리하세요!"
@@ -1263,7 +1204,6 @@ class JungleLanguageManager: ObservableObject {
     func adviceWinForecast(piece: String, winner: String) -> String {
         switch currentLanguage {
         case .zhHans: return "1️⃣ 我方【\(piece)】走入大本营 ➔ 🏆 \(winner)获胜！"
-        case .zhHant: return "1️⃣ 我方【\(piece)】走入大本營 ➔ 🏆 \(winner)獲勝！"
         case .en:     return "1️⃣ [\(piece)] enters Den ➔ 🏆 \(winner) Wins!"
         case .ja:     return "1️⃣ 味方 [\(piece)] 敵城突入 ➔ 🏆 \(winner) 勝利！"
         case .ko:     return "1️⃣ 아군 [\(piece)] 진영 침투 ➔ 🏆 \(winner) 승리!"
@@ -1275,7 +1215,7 @@ class JungleLanguageManager: ObservableObject {
 
     var adviceWinBadge: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "🏆 占穴获胜"
+        case .zhHans: return "🏆 占穴获胜"
         case .en: return "🏆 Win Game"
         case .ja: return "🏆 入城勝利"
         case .ko: return "🏆 진영 점령"
@@ -1288,7 +1228,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceCounterKillHeadline: String {
         switch currentLanguage {
         case .zhHans: return "🛡️【门前解围·化险为夷】"
-        case .zhHant: return "🛡️【門前解圍·化險為夷】"
         case .en:     return "🛡️【Defend Den·Resolve Threat】"
         case .ja:     return "🛡️【本陣防衛・危機脱出】"
         case .ko:     return "🛡️【진영 방어・위기 극복】"
@@ -1301,7 +1240,6 @@ class JungleLanguageManager: ObservableObject {
     func adviceCounterKillDetail(piece: String, inv: String) -> String {
         switch currentLanguage {
         case .zhHans: return "立刻用【\(piece)】吃掉大本营门前的对方【\(inv)】！"
-        case .zhHant: return "立刻用【\(piece)】吃掉大本營門前的對方【\(inv)】！"
         case .en:     return "Use [\(piece)] to capture [\(inv)] at your Den entrance!"
         case .ja:     return "今すぐ[\(piece)]で本陣前の[\(inv)]を捕獲しましょう！"
         case .ko:     return "[\(piece)] 말로 본진 앞의 [\(inv)] 말을 즉시 포획하세요!"
@@ -1313,7 +1251,7 @@ class JungleLanguageManager: ObservableObject {
 
     var adviceCounterKillBadge: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "🛡️ 门前解围"
+        case .zhHans: return "🛡️ 门前解围"
         case .en: return "🛡️ Defend Den"
         case .ja: return "🛡️ 本陣防衛"
         case .ko: return "🛡️ 진영 수호"
@@ -1326,7 +1264,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceBlockGateHeadline: String {
         switch currentLanguage {
         case .zhHans: return "🛡️【稳守要道·保卫大本营】"
-        case .zhHant: return "🛡️【穩守要道·保衛大本營】"
         case .en:     return "🛡️【Block Choke Point】"
         case .ja:     return "🛡️【要所封鎖・本陣防衛】"
         case .ko:     return "🛡️【길목 차단・진영 방어】"
@@ -1339,7 +1276,6 @@ class JungleLanguageManager: ObservableObject {
     func adviceBlockGateDetail(piece: String, inv: String) -> String {
         switch currentLanguage {
         case .zhHans: return "对方【\(inv)】直逼大本营！立刻移动【\(piece)】堵住要道！"
-        case .zhHant: return "對方【\(inv)】直逼大本營！立刻移動【\(piece)】堵住要道！"
         case .en:     return "Opponent [\(inv)] approaches Den! Move [\(piece)] to block the entrance!"
         case .ja:     return "相手の[\(inv)]が本陣へ迫っています！[\(piece)]で要所を塞ぎましょう！"
         case .ko:     return "상대 [\(inv)] 말이 접근 중입니다! [\(piece)] 말로 길목을 차단하세요!"
@@ -1351,7 +1287,7 @@ class JungleLanguageManager: ObservableObject {
 
     var adviceBlockGateBadge: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "🛡️ 稳守要道"
+        case .zhHans: return "🛡️ 稳守要道"
         case .en: return "🛡️ Block Den"
         case .ja: return "🛡️ 要所防衛"
         case .ko: return "🛡️ 입구 방어"
@@ -1364,7 +1300,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceFallBackHeadline: String {
         switch currentLanguage {
         case .zhHans: return "🛡️【全速回防·守护家园】"
-        case .zhHant: return "🛡️【全速回防·守護家園】"
         case .en:     return "🛡️【Emergency Fallback】"
         case .ja:     return "🛡️【全力救援・本陣急行】"
         case .ko:     return "🛡️【긴급 회방・진영 복귀】"
@@ -1377,7 +1312,6 @@ class JungleLanguageManager: ObservableObject {
     func adviceFallBackDetail(piece: String, inv: String) -> String {
         switch currentLanguage {
         case .zhHans: return "大本营告急！立刻调动【\(piece)】全速回防阻截【\(inv)】！"
-        case .zhHant: return "大本營告急！立刻調動【\(piece)】全速回防阻截【\(inv)】！"
         case .en:     return "Den in danger! Rush [\(piece)] back to intercept [\(inv)]!"
         case .ja:     return "本陣が危険です！[\(piece)]を急行させて[\(inv)]を阻止しましょう！"
         case .ko:     return "진영이 위태롭습니다! [\(piece)] 말을 이동시켜 [\(inv)] 말을 저지하세요!"
@@ -1389,7 +1323,7 @@ class JungleLanguageManager: ObservableObject {
 
     var adviceFallBackBadge: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "🛡️ 紧急回防"
+        case .zhHans: return "🛡️ 紧急回防"
         case .en: return "🛡️ Fall Back"
         case .ja: return "🛡️ 緊急帰還"
         case .ko: return "🛡️ 긴급 방어"
@@ -1402,7 +1336,6 @@ class JungleLanguageManager: ObservableObject {
     func adviceHomeDefenseForecast(piece: String) -> String {
         switch currentLanguage {
         case .zhHans: return "1️⃣ 我方【\(piece)】紧急回防 ➔ 2️⃣ 对方推进受阻 ➔ 3️⃣ 稳固大本营"
-        case .zhHant: return "1️⃣ 我方【\(piece)】緊急回防 ➔ 2️⃣ 對方推進受阻 ➔ 3️⃣ 穩固大本營"
         case .en:     return "1️⃣ [\(piece)] rushes back ➔ 2️⃣ Enemy attack stalled ➔ 3️⃣ Secure Den"
         case .ja:     return "1️⃣ 味方 [\(piece)] 救援 ➔ 2️⃣ 敵の進撃阻止 ➔ 3️⃣ 本陣防衛"
         case .ko:     return "1️⃣ 아군 [\(piece)] 복귀 ➔ 2️⃣ 적 공격 차단 ➔ 3️⃣ 진영 사수"
@@ -1415,7 +1348,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceRatSwimEvadeHeadline: String {
         switch currentLanguage {
         case .zhHans: return "🌊【潜水避险·【鼠】遁入水中】"
-        case .zhHant: return "🌊【潛水避險·【鼠】遁入水中】"
         case .en:     return "🌊【Dive into River·Safe Escape】"
         case .ja:     return "🌊【水中退避！川へ潜入】"
         case .ko:     return "🌊【잠수 도피! 강으로 입수】"
@@ -1428,7 +1360,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceRatSwimEvadeDetail: String {
         switch currentLanguage {
         case .zhHans: return "对方棋子已贴身逼近！立刻跳入河中避险，陆地动物无法下水，绝对安全！"
-        case .zhHant: return "對方棋子已貼身逼近！立刻跳入河中避險，陸地動物無法下水，絕對安全！"
         case .en:     return "Threat close by! Jump into the river where land animals cannot follow!"
         case .ja:     return "敵が接近中！陸の猛獣が入れない川へ飛び込み、安全を確保しましょう！"
         case .ko:     return "적이 근접했습니다! 육지 맹수가 들어올 수 없는 강으로 피신하세요!"
@@ -1440,7 +1371,7 @@ class JungleLanguageManager: ObservableObject {
 
     var adviceRatSwimEvadeBadge: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "🌊 遁水避险"
+        case .zhHans: return "🌊 遁水避险"
         case .en: return "🌊 Dive River"
         case .ja: return "🌊 水中退避"
         case .ko: return "🌊 강으로 피신"
@@ -1453,7 +1384,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceRatSwimEvadeForecast: String {
         switch currentLanguage {
         case .zhHans: return "1️⃣ 我方【鼠】跳入河中 ➔ 2️⃣ 对方无法追赶 ➔ 3️⃣ 伺机渡河推进"
-        case .zhHant: return "1️⃣ 我方【鼠】跳入河中 ➔ 2️⃣ 對方無法追趕 ➔ 3️⃣ 伺機渡河推進"
         case .en:     return "1️⃣ Rat dives into river ➔ 2️⃣ Beasts cannot follow ➔ 3️⃣ Flank enemy Den"
         case .ja:     return "1️⃣ 鼠が川へ潜入 ➔ 2️⃣ 敵追撃不能 ➔ 3️⃣ 対岸を伺う"
         case .ko:     return "1️⃣ 쥐 강 입수 ➔ 2️⃣ 적 추격 불가 ➔ 3️⃣ 빈집 기습 노림"
@@ -1466,7 +1396,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceRatFleeHeadline: String {
         switch currentLanguage {
         case .zhHans: return "🚨【猛兽逼近·【鼠】撤离避险】"
-        case .zhHant: return "🚨【猛獸逼近·【鼠】撤離避險】"
         case .en:     return "🚨【Beast Nearby·Rat Retreat】"
         case .ja:     return "🚨【猛獣接近！鼠の緊急回避】"
         case .ko:     return "🚨【맹수 접근! 쥐 긴급 후퇴】"
@@ -1479,7 +1408,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceRatFleeDetail: String {
         switch currentLanguage {
         case .zhHans: return "对方棋子就在旁边！立刻向后或向小河方向移动一步脱离危险！"
-        case .zhHant: return "對方棋子就在旁邊！立刻向後或向小河方向移動一步脫離危險！"
         case .en:     return "Enemy predator is next to you! Step back towards the river to escape danger!"
         case .ja:     return "敵が隣接しています！川や後方へ一歩下がって危険を回避しましょう！"
         case .ko:     return "적 맹수가 바로 옆에 있습니다! 뒤나 강 방향으로 한 칸 물러나세요!"
@@ -1491,7 +1419,7 @@ class JungleLanguageManager: ObservableObject {
 
     var adviceRatFleeBadge: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "🛡️ 老鼠快跑"
+        case .zhHans: return "🛡️ 老鼠快跑"
         case .en: return "🛡️ Rat Flee"
         case .ja: return "🛡️ 鼠逃走"
         case .ko: return "🛡️ 쥐 도망"
@@ -1504,7 +1432,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceRatFleeForecast: String {
         switch currentLanguage {
         case .zhHans: return "1️⃣ 我方【鼠】脱离危险区 ➔ 2️⃣ 避开对方捕捉 ➔ 3️⃣ 保全关键棋子"
-        case .zhHant: return "1️⃣ 我方【鼠】脫離危險區 ➔ 2️⃣ 避開對方捕捉 ➔ 3️⃣ 保全關鍵棋子"
         case .en:     return "1️⃣ Rat leaves danger zone ➔ 2️⃣ Avoid predator ➔ 3️⃣ Keep piece safe"
         case .ja:     return "1️⃣ 鼠が危険域を脱出 ➔ 2️⃣ 強敵の攻撃回避 ➔ 3️⃣ 貴重な戦力を温存"
         case .ko:     return "1️⃣ 쥐 위험 구역 탈출 ➔ 2️⃣ 적 공격 회피 ➔ 3️⃣ 전력 보존"
@@ -1517,7 +1444,6 @@ class JungleLanguageManager: ObservableObject {
     func advicePieceRetreatHeadline(piece: String) -> String {
         switch currentLanguage {
         case .zhHans: return "🚨【紧急避险·【\(piece)】快撤】"
-        case .zhHant: return "🚨【緊急避險·【\(piece)】快撤】"
         case .en:     return "🚨【Tactical Retreat: [\(piece)]】"
         case .ja:     return "🚨【緊急退避！[\(piece)]を引く】"
         case .ko:     return "🚨【긴급 후퇴: [\(piece)] 피신】"
@@ -1530,7 +1456,6 @@ class JungleLanguageManager: ObservableObject {
     func advicePieceRetreatDetail(piece: String) -> String {
         switch currentLanguage {
         case .zhHans: return "对方大子正虎视眈眈！立刻将【\(piece)】转移到安全格子避开锋芒！"
-        case .zhHant: return "對方大子正虎視眈眈！立刻將【\(piece)】轉移到安全格子避開鋒芒！"
         case .en:     return "Enemy predators are lurking! Move [\(piece)] to a safe tile immediately!"
         case .ja:     return "敵が狙っています！今すぐ[\(piece)]を安全なマスへ退避させましょう！"
         case .ko:     return "상위 천적이 노리고 있습니다! [\(piece)] 말을 안전한 곳으로 이동하세요!"
@@ -1542,7 +1467,7 @@ class JungleLanguageManager: ObservableObject {
 
     var advicePieceRetreatBadge: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "🛡️ 紧急避险"
+        case .zhHans: return "🛡️ 紧急避险"
         case .en: return "🛡️ Evade Danger"
         case .ja: return "🛡️ 緊急退避"
         case .ko: return "🛡️ 위험 회피"
@@ -1555,7 +1480,6 @@ class JungleLanguageManager: ObservableObject {
     func advicePieceRetreatForecast(piece: String) -> String {
         switch currentLanguage {
         case .zhHans: return "1️⃣ 我方【\(piece)】避险撤退 ➔ 2️⃣ 对方扑空 ➔ 3️⃣ 保留子力"
-        case .zhHant: return "1️⃣ 我方【\(piece)】避險撤退 ➔ 2️⃣ 對方撲空 ➔ 3️⃣ 保留子力"
         case .en:     return "1️⃣ [\(piece)] retreats ➔ 2️⃣ Enemy strike misses ➔ 3️⃣ Preserve army"
         case .ja:     return "1️⃣ [\(piece)] 緊急退避 ➔ 2️⃣ 敵の攻撃空振り ➔ 3️⃣ 戦力維持"
         case .ko:     return "1️⃣ [\(piece)] 후퇴 ➔ 2️⃣ 적 공격 무산 ➔ 3️⃣ 전력 보존"
@@ -1568,7 +1492,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceHuntRiverRatHeadline: String {
         switch currentLanguage {
         case .zhHans: return "🐭【水中清障·打通航道】"
-        case .zhHant: return "🐭【水中清障·打通航道】"
         case .en:     return "🐭【Clear River Rat·Open Path】"
         case .ja:     return "🐭【水中戦！相手の鼠を捕獲し航路開放】"
         case .ko:     return "🐭【수중전! 상대 쥐 포획 및 도하로 개방】"
@@ -1581,7 +1504,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceHuntRiverRatDetail: String {
         switch currentLanguage {
         case .zhHans: return "对方老鼠潜伏在水中阻挡猛虎跳河！立刻在水中将其吃掉，打通跳河路线！"
-        case .zhHant: return "對方老鼠潛伏在水中阻擋猛虎跳河！立刻在水中將其吃掉，打通跳河路線！"
         case .en:     return "Enemy Rat blocks the river! Capture it in water to clear the river-jumping path!"
         case .ja:     return "相手の鼠が水中で跳河を妨害しています！水中で捕獲して渡河航路を開放しましょう！"
         case .ko:     return "상대 쥐가 수중에서 호랑이의 도하를 막고 있습니다! 물속에서 잡아 도하로를 여세요!"
@@ -1593,7 +1515,7 @@ class JungleLanguageManager: ObservableObject {
 
     var adviceHuntRiverRatBadge: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "🌊 破除水障"
+        case .zhHans: return "🌊 破除水障"
         case .en: return "🌊 Clear River"
         case .ja: return "🌊 航路開放"
         case .ko: return "🌊 수로 개방"
@@ -1606,7 +1528,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceHuntRiverRatForecast: String {
         switch currentLanguage {
         case .zhHans: return "1️⃣ 我方【鼠】水中吃掉对方老鼠 ➔ 2️⃣ 解除跳河阻挡 ➔ 3️⃣ 猛虎狮王跃河推进！"
-        case .zhHant: return "1️⃣ 我方【鼠】水中吃掉對方老鼠 ➔ 2️⃣ 解除跳河阻擋 ➔ 3️⃣ 猛虎獅王躍河推進！"
         case .en:     return "1️⃣ Rat captures enemy Rat ➔ 2️⃣ Unblock river jump ➔ 3️⃣ Tiger & Lion leap across!"
         case .ja:     return "1️⃣ 鼠が相手の鼠を捕獲 ➔ 2️⃣ 跳河封鎖解除 ➔ 3️⃣ 獅子虎の渡河前進！"
         case .ko:     return "1️⃣ 쥐가 상대 쥐 포획 ➔ 2️⃣ 도하 봉쇄 해제 ➔ 3️⃣ 호랑이 사자 도하 전진!"
@@ -1619,7 +1540,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceUnderwaterPursuitHeadline: String {
         switch currentLanguage {
         case .zhHans: return "🐭【水下推进·清除水障】"
-        case .zhHant: return "🐭【水下推進·清除水障】"
         case .en:     return "🐭【Underwater Stealth·Pursuit】"
         case .ja:     return "🐭【水中前進！相手の鼠を牽制】"
         case .ko:     return "🐭【수중 전진! 상대 쥐 압박】"
@@ -1632,7 +1552,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceUnderwaterPursuitDetail: String {
         switch currentLanguage {
         case .zhHans: return "调动老鼠向水中对方老鼠靠近，准备清除水障！"
-        case .zhHant: return "調動老鼠向水中對方老鼠靠近，準備清除水障！"
         case .en:     return "Move your Rat closer to the enemy Rat in the river to clear the waterway!"
         case .ja:     return "鼠を水中へ進め、相手の鼠を牽制して川を開放する準備をしましょう！"
         case .ko:     return "쥐를 움직여 수중의 상대 쥐를 압박하고 수로를 확보하세요!"
@@ -1644,7 +1563,7 @@ class JungleLanguageManager: ObservableObject {
 
     var adviceUnderwaterPursuitBadge: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "🌊 水下清障"
+        case .zhHans: return "🌊 水下清障"
         case .en: return "🌊 River Pursuit"
         case .ja: return "🌊 水中前進"
         case .ko: return "🌊 수중 전진"
@@ -1657,7 +1576,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceUnderwaterPursuitForecast: String {
         switch currentLanguage {
         case .zhHans: return "1️⃣ 我方【鼠】下水进逼 ➔ 2️⃣ 化解水中阻碍 ➔ 3️⃣ 打通跳河路线"
-        case .zhHant: return "1️⃣ 我方【鼠】下水進逼 ➔ 2️⃣ 化解水中阻礙 ➔ 3️⃣ 打通跳河路線"
         case .en:     return "1️⃣ Rat advances in water ➔ 2️⃣ Corner enemy Rat ➔ 3️⃣ Clear river jump lane"
         case .ja:     return "1️⃣ 鼠が水中へ前進 ➔ 2️⃣ 相手の鼠を牽制 ➔ 3️⃣ 渡河ルート確保"
         case .ko:     return "1️⃣ 쥐 수중 전진 ➔ 2️⃣ 상대 쥐 압박 ➔ 3️⃣ 도하로 확보"
@@ -1670,7 +1588,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceProtectElephantHeadline: String {
         switch currentLanguage {
         case .zhHans: return "🐱【灵巧捕鼠·护卫神象】"
-        case .zhHant: return "🐱【靈巧捕鼠·護衛神象】"
         case .en:     return "🐱【Guard Elephant·Take Rat】"
         case .ja:     return "🐱【象の護衛！鼠を捕獲】"
         case .ko:     return "🐱【코끼리 호위! 쥐 포획】"
@@ -1683,7 +1600,6 @@ class JungleLanguageManager: ObservableObject {
     func adviceProtectElephantDetail(piece: String) -> String {
         switch currentLanguage {
         case .zhHans: return "对方老鼠逼近大象！立刻调动【\(piece)】将其吃掉，解除大象危机！"
-        case .zhHant: return "對方老鼠逼近大象！立刻調動【\(piece)】將其吃掉，解除大象危機！"
         case .en:     return "Enemy Rat threatens your Elephant! Use [\(piece)] to eliminate the Rat!"
         case .ja:     return "相手の鼠が象に迫っています！[\(piece)]で捕獲して象の危機を救いましょう！"
         case .ko:     return "상대 쥐가 코끼리를 노립니다! [\(piece)] 말로 즉시 포획하여 위기를 넘기세요!"
@@ -1695,7 +1611,7 @@ class JungleLanguageManager: ObservableObject {
 
     var adviceProtectElephantBadge: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "🐱 捕鼠护象"
+        case .zhHans: return "🐱 捕鼠护象"
         case .en: return "🐱 Guard Elephant"
         case .ja: return "🐱 鼠退治護衛"
         case .ko: return "🐱 코끼리 보호"
@@ -1708,7 +1624,6 @@ class JungleLanguageManager: ObservableObject {
     func adviceProtectElephantForecast(piece: String) -> String {
         switch currentLanguage {
         case .zhHans: return "1️⃣ 我方【\(piece)】吃掉对方老鼠 ➔ 2️⃣ 大象危机解除 ➔ 3️⃣ 大象稳步推进！"
-        case .zhHant: return "1️⃣ 我方【\(piece)】吃掉對方老鼠 ➔ 2️⃣ 大象危機解除 ➔ 3️⃣ 大象穩步推進！"
         case .en:     return "1️⃣ [\(piece)] captures Rat ➔ 2️⃣ Elephant danger resolved ➔ 3️⃣ Elephant charges freely!"
         case .ja:     return "1️⃣ [\(piece)] 敵鼠捕獲 ➔ 2️⃣ 象の危機解除 ➔ 3️⃣ 巨象が猛進撃！"
         case .ko:     return "1️⃣ [\(piece)] 쥐 처치 ➔ 2️⃣ 코끼리 위기 해소 ➔ 3️⃣ 코끼리 거침없는 진격!"
@@ -1721,7 +1636,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceElephantEscapeHeadline: String {
         switch currentLanguage {
         case .zhHans: return "🐘【大象避险·紧急脱离】"
-        case .zhHant: return "🐘【大象避險·緊急脫離】"
         case .en:     return "🐘【Elephant Evade·Flee Rat】"
         case .ja:     return "🐘【巨象脱出！鼠から退避】"
         case .ko:     return "🐘【코끼리 피신! 쥐로부터 탈출】"
@@ -1734,7 +1648,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceElephantEscapeDetail: String {
         switch currentLanguage {
         case .zhHans: return "对方老鼠近在咫尺！大象立刻退开脱离危险！"
-        case .zhHant: return "對方老鼠近在咫尺！大象立刻退開脫離危險！"
         case .en:     return "Enemy Rat is adjacent! Retreat Elephant immediately to avoid capture!"
         case .ja:     return "相手の鼠が隣にいます！象を一歩引いて危険から逃れましょう！"
         case .ko:     return "상대 쥐가 인접했습니다! 코끼리를 즉시 물러나게 하여 위기를 피하세요!"
@@ -1746,7 +1659,7 @@ class JungleLanguageManager: ObservableObject {
 
     var adviceElephantEscapeBadge: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "🐘 大象避险"
+        case .zhHans: return "🐘 大象避险"
         case .en: return "🐘 Elephant Flee"
         case .ja: return "🐘 象退避"
         case .ko: return "🐘 코끼리 피신"
@@ -1759,7 +1672,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceElephantEscapeForecast: String {
         switch currentLanguage {
         case .zhHans: return "1️⃣ 大象拉开距离 ➔ 2️⃣ 猫狗配合 ➔ 3️⃣ 稳妥吃掉老鼠"
-        case .zhHant: return "1️⃣ 大象拉開距離 ➔ 2️⃣ 貓狗配合 ➔ 3️⃣ 穩妥吃掉老鼠"
         case .en:     return "1️⃣ Elephant steps back ➔ 2️⃣ Cat/Dog flank ➔ 3️⃣ Eliminate threat"
         case .ja:     return "1️⃣ 象が距離を取る ➔ 2️⃣ 猫犬で連携 ➔ 3️⃣ 確実に鼠を捕獲"
         case .ko:     return "1️⃣ 코끼리 거리 벌림 ➔ 2️⃣ 고양이·개 연계 ➔ 3️⃣ 쥐 안정적 포획"
@@ -1772,7 +1684,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceFlankRatHeadline: String {
         switch currentLanguage {
         case .zhHans: return "🐺【合围老鼠·护卫大象】"
-        case .zhHant: return "🐺【合圍老鼠·護衛大象】"
         case .en:     return "🐺【Flank Rat·Protect Elephant】"
         case .ja:     return "🐺【鼠包囲！象を守護】"
         case .ko:     return "🐺【쥐 포위! 코끼리 호위】"
@@ -1785,7 +1696,6 @@ class JungleLanguageManager: ObservableObject {
     func adviceFlankRatDetail(piece: String) -> String {
         switch currentLanguage {
         case .zhHans: return "调动【\(piece)】向对方老鼠配合合围，保护大象！"
-        case .zhHant: return "調動【\(piece)】向對方老鼠配合合圍，保護大象！"
         case .en:     return "Move [\(piece)] closer to pinch the enemy Rat and keep Elephant safe!"
         case .ja:     return "[\(piece)]で相手の鼠に接近して包囲網を敷き、象を守りましょう！"
         case .ko:     return "[\(piece)] 말로 상대 쥐를 압박하여 코끼리를 안전하게 지키세요!"
@@ -1797,7 +1707,7 @@ class JungleLanguageManager: ObservableObject {
 
     var adviceFlankRatBadge: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "🐺 合围老鼠"
+        case .zhHans: return "🐺 合围老鼠"
         case .en: return "🐺 Flank Rat"
         case .ja: return "🐺 鼠包囲"
         case .ko: return "🐺 쥐 포위"
@@ -1810,7 +1720,6 @@ class JungleLanguageManager: ObservableObject {
     func adviceFlankRatForecast(piece: String) -> String {
         switch currentLanguage {
         case .zhHans: return "1️⃣ 我方【\(piece)】合围老鼠 ➔ 2️⃣ 逼退老鼠 ➔ 3️⃣ 护卫大象"
-        case .zhHant: return "1️⃣ 我方【\(piece)】合圍老鼠 ➔ 2️⃣ 逼退老鼠 ➔ 3️⃣ 護衛大象"
         case .en:     return "1️⃣ [\(piece)] corners Rat ➔ 2️⃣ Force Rat back ➔ 3️⃣ Guard Elephant"
         case .ja:     return "1️⃣ [\(piece)] 包囲 ➔ 2️⃣ 相手の鼠を後退させる ➔ 3️⃣ 象を護衛"
         case .ko:     return "1️⃣ [\(piece)] 포위 ➔ 2️⃣ 상대 쥐 격퇴 ➔ 3️⃣ 코끼리 수호"
@@ -1824,7 +1733,6 @@ class JungleLanguageManager: ObservableObject {
         if isRatElephant {
             switch currentLanguage {
             case .zhHans: return "⚡️【棋局大赚·以鼠换象】"
-            case .zhHant: return "⚡️【棋局大賺·以鼠換象】"
             case .en:     return "⚡️【High-Value Trade: Rat for Elephant!】"
             case .ja:     return "⚡️【超好手！鼠で敵巨象を相討ち】"
             case .ko:     return "⚡️【대이득! 쥐로 코끼리 교환】"
@@ -1835,7 +1743,6 @@ class JungleLanguageManager: ObservableObject {
         } else {
             switch currentLanguage {
             case .zhHans: return "⚡️【巧妙兑子·以\(piece)换\(cap)】"
-            case .zhHant: return "⚡️【巧妙兌子·以\(piece)換\(cap)】"
             case .en:     return "⚡️【Favorable Trade: [\(piece)] for [\(cap)]】"
             case .ja:     return "⚡️【有利な交換！[\(piece)]で[\(cap)]を取る】"
             case .ko:     return "⚡️【유리한 교환: [\(piece)]로 [\(cap)] 포획】"
@@ -1849,7 +1756,6 @@ class JungleLanguageManager: ObservableObject {
     func adviceProfitableTradeDetail(cap: String, netProfit: Int) -> String {
         switch currentLanguage {
         case .zhHans: return "吃掉【\(cap)】后虽会被反吃，但我方用小换大，净赚 +\(netProfit) 子力优势，大赚！"
-        case .zhHant: return "吃掉【\(cap)】後雖會被反吃，但我方用小換大，淨賺 +\(netProfit) 子力優勢，大賺！"
         case .en:     return "Trading [\(cap)] will invite counter-attack, but you gain +\(netProfit) net army advantage!"
         case .ja:     return "[\(cap)]捕獲後に反撃を受けますが、戦力差 +\(netProfit) の大幅黒字交換です！"
         case .ko:     return "[\(cap)]을 잡은 후 반격을 받지만, 전투력 +\(netProfit) 이득인 훌륭한 교환입니다!"
@@ -1861,7 +1767,7 @@ class JungleLanguageManager: ObservableObject {
 
     func adviceProfitableTradeBadge(netProfit: Int) -> String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "🟣 净赚+\(netProfit)"
+        case .zhHans: return "🟣 净赚+\(netProfit)"
         case .en: return "🟣 Gain +\(netProfit)"
         case .ja: return "🟣 得+\(netProfit)"
         case .ko: return "🟣 이득+\(netProfit)"
@@ -1873,7 +1779,7 @@ class JungleLanguageManager: ObservableObject {
 
     var enemyStrongPiece: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "对方棋子"
+        case .zhHans: return "对方棋子"
         case .en: return "Enemy"
         case .ja: return "相手の駒"
         case .ko: return "상대 말"
@@ -1886,7 +1792,6 @@ class JungleLanguageManager: ObservableObject {
     func adviceProfitableTradeForecast(piece: String, cap: String, capVal: Int, oppKiller: String, pieceVal: Int, netProfit: Int) -> String {
         switch currentLanguage {
         case .zhHans: return "1️⃣ 我方【\(piece)】吃【\(cap)】(+\(capVal)) ➔ 2️⃣ 对方【\(oppKiller)】吃【\(piece)】(-\(pieceVal)) ➔ 3️⃣ 我方净赚 +\(netProfit) 子力优势！"
-        case .zhHant: return "1️⃣ 我方【\(piece)】吃【\(cap)】(+\(capVal)) ➔ 2️⃣ 對方【\(oppKiller)】吃【\(piece)】(-\(pieceVal)) ➔ 3️⃣ 我方淨賺 +\(netProfit) 子力優勢！"
         case .en:     return "1️⃣ [\(piece)] eats [\(cap)] (+\(capVal)) ➔ 2️⃣ Opponent [\(oppKiller)] eats [\(piece)] (-\(pieceVal)) ➔ 3️⃣ Net gain +\(netProfit)!"
         case .ja:     return "1️⃣ [\(piece)]が[\(cap)]を捕獲 (+\(capVal)) ➔ 2️⃣ 敵[\(oppKiller)]が反撃 (-\(pieceVal)) ➔ 3️⃣ 差引 +\(netProfit) の大勝利！"
         case .ko:     return "1️⃣ [\(piece)]로 [\(cap)] 잡음 (+\(capVal)) ➔ 2️⃣ 적 [\(oppKiller)] 반격 (-\(pieceVal)) ➔ 3️⃣ 순수 +\(netProfit) 이득!"
@@ -1899,7 +1804,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceBadTradeHeadline: String {
         switch currentLanguage {
         case .zhHans: return "⚠️【亏本兑子·不建议走】"
-        case .zhHant: return "⚠️【虧本兌子·不建議走】"
         case .en:     return "⚠️【Unfavorable Trade·Caution】"
         case .ja:     return "⚠️【損な交換！非推奨】"
         case .ko:     return "⚠️【손해 교환! 비추천】"
@@ -1912,7 +1816,6 @@ class JungleLanguageManager: ObservableObject {
     func adviceBadTradeDetail(cap: String, loss: Int) -> String {
         switch currentLanguage {
         case .zhHans: return "吃掉【\(cap)】后会被反吃，损失 \(loss) 点子力！"
-        case .zhHant: return "吃掉【\(cap)】後會被反吃，損失 \(loss) 點子力！"
         case .en:     return "Capturing [\(cap)] leads to losing valuable piece, net loss -\(loss)!"
         case .ja:     return "[\(cap)]を捕獲すると反撃され、-\(loss) の戦力損失になります！"
         case .ko:     return "[\(cap)]을 잡은 후 반격당해 -\(loss) 손해가 발생합니다!"
@@ -1924,7 +1827,7 @@ class JungleLanguageManager: ObservableObject {
 
     var adviceBadTradeBadge: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "⚠️ 亏损兑子"
+        case .zhHans: return "⚠️ 亏损兑子"
         case .en: return "⚠️ Loss Trade"
         case .ja: return "⚠️ 損失交換"
         case .ko: return "⚠️ 손해 교환"
@@ -1937,7 +1840,6 @@ class JungleLanguageManager: ObservableObject {
     func adviceBadTradeForecast(cap: String) -> String {
         switch currentLanguage {
         case .zhHans: return "1️⃣ 吃【\(cap)】 ➔ 2️⃣ 我方被反吃 ➔ 3️⃣ 损失子力"
-        case .zhHant: return "1️⃣ 吃【\(cap)】 ➔ 2️⃣ 我方被反吃 ➔ 3️⃣ 損失子力"
         case .en:     return "1️⃣ Eat [\(cap)] ➔ 2️⃣ Countered ➔ 3️⃣ Net army loss"
         case .ja:     return "1️⃣ [\(cap)] 捕獲 ➔ 2️⃣ 反撃を受ける ➔ 3️⃣ 戦力低下"
         case .ko:     return "1️⃣ [\(cap)] 포획 ➔ 2️⃣ 반격당함 ➔ 3️⃣ 전력 손실"
@@ -1951,7 +1853,6 @@ class JungleLanguageManager: ObservableObject {
         if isJumpRiver {
             switch currentLanguage {
             case .zhHans: return "🌊【飞河巧妙夺取·吃掉\(cap)】"
-            case .zhHant: return "🌊【飛河巧妙奪取·吃掉\(cap)】"
             case .en:     return "🌊【River Jump Strike: Capture \(cap)】"
             case .ja:     return "🌊【渡河急襲！無傷で[\(cap)]捕獲】"
             case .ko:     return "🌊【도하 급습! [\(cap)] 무손실 포획】"
@@ -1962,7 +1863,6 @@ class JungleLanguageManager: ObservableObject {
         } else {
             switch currentLanguage {
             case .zhHans: return "👑【巧妙夺取·吃掉\(cap)】"
-            case .zhHant: return "👑【巧妙奪取·吃掉\(cap)】"
             case .en:     return "👑【Free Capture: Take [\(cap)]】"
             case .ja:     return "👑【無傷撃破！[\(cap)]を捕獲】"
             case .ko:     return "👑【무손실 포획: [\(cap)] 잡기】"
@@ -1976,7 +1876,6 @@ class JungleLanguageManager: ObservableObject {
     func adviceFreeCaptureDetail(piece: String, cap: String, value: Int) -> String {
         switch currentLanguage {
         case .zhHans: return "用【\(piece)】吃掉对方【\(cap)】后我方绝对安全，净得 +\(value) 点子力优势！"
-        case .zhHant: return "用【\(piece)】吃掉對方【\(cap)】後我方絕對安全，淨得 +\(value) 點子力優勢！"
         case .en:     return "Use [\(piece)] to take [\(cap)] safely! You gain free +\(value) army value!"
         case .ja:     return "[\(piece)]で[\(cap)]を捕獲後も安全！無傷で +\(value) の戦力獲得！"
         case .ko:     return "[\(piece)]로 적 [\(cap)]을 잡은 후 완전히 안전합니다! +\(value) 이득!"
@@ -1988,7 +1887,7 @@ class JungleLanguageManager: ObservableObject {
 
     func adviceFreeCaptureBadge(cap: String) -> String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "👑 无损吃\(cap)"
+        case .zhHans: return "👑 无损吃\(cap)"
         case .en: return "👑 Free \(cap)"
         case .ja: return "👑 \(cap)無傷捕獲"
         case .ko: return "👑 \(cap) 무료포획"
@@ -2001,7 +1900,6 @@ class JungleLanguageManager: ObservableObject {
     func adviceFreeCaptureForecast(piece: String, cap: String) -> String {
         switch currentLanguage {
         case .zhHans: return "1️⃣ 我方【\(piece)】吃掉【\(cap)】 ➔ 2️⃣ 对方防守受挫 ➔ 3️⃣ 扩大优势！"
-        case .zhHant: return "1️⃣ 我方【\(piece)】吃掉【\(cap)】 ➔ 2️⃣ 對方防守受挫 ➔ 3️⃣ 擴大優勢！"
         case .en:     return "1️⃣ [\(piece)] captures [\(cap)] safely ➔ 2️⃣ Enemy line breaks ➔ 3️⃣ Total control!"
         case .ja:     return "1️⃣ [\(piece)]が無傷で[\(cap)]捕獲 ➔ 2️⃣ 相手の防衛線崩壊 ➔ 3️⃣ 圧倒的優勢！"
         case .ko:     return "1️⃣ [\(piece)] 무손실 포획 ➔ 2️⃣ 상대 방어선 붕괴 ➔ 3️⃣ 압도적 우위!"
@@ -2014,7 +1912,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceAssaultDenHeadline: String {
         switch currentLanguage {
         case .zhHans: return "🏰【直取兽穴·锁定胜局】"
-        case .zhHant: return "🏰【直取獸穴·鎖定勝局】"
         case .en:     return "🏰【Den Assault·Final Move】"
         case .ja:     return "🏰【敵本陣到達！勝利の一手】"
         case .ko:     return "🏰【진영 돌파! 최종 입수】"
@@ -2027,7 +1924,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceAssaultDenDetail: String {
         switch currentLanguage {
         case .zhHans: return "对方大本营就在眼前！稳步走入大本营锁定胜局！"
-        case .zhHant: return "對方大本營就在眼前！穩步走入大本營鎖定勝局！"
         case .en:     return "Enemy Den is right ahead! Step in to secure immediate victory!"
         case .ja:     return "相手の本陣は目の前です！堂々と突入して勝利を決めましょう！"
         case .ko:     return "상대 진영이 바로 앞입니다! 진입하여 승리를 확정하세요!"
@@ -2039,7 +1935,7 @@ class JungleLanguageManager: ObservableObject {
 
     var adviceAssaultDenBadge: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "🏆 进驻兽穴"
+        case .zhHans: return "🏆 进驻兽穴"
         case .en: return "🏆 Enter Den"
         case .ja: return "🏆 本陣到達"
         case .ko: return "🏆 진영 진입"
@@ -2052,7 +1948,6 @@ class JungleLanguageManager: ObservableObject {
     var adviceApproachDenHeadline: String {
         switch currentLanguage {
         case .zhHans: return "⚡️【步步为营·逼近兽穴】"
-        case .zhHant: return "⚡️【步步為營·逼近獸穴】"
         case .en:     return "⚡️【Strategic Advance·Approach Den】"
         case .ja:     return "⚡️【陣形推進！本陣へ接近】"
         case .ko:     return "⚡️【진형 전진! 진영 압박】"
@@ -2065,7 +1960,6 @@ class JungleLanguageManager: ObservableObject {
     func adviceApproachDenDetail(piece: String) -> String {
         switch currentLanguage {
         case .zhHans: return "【\(piece)】已深入对方区域！继续推进！"
-        case .zhHant: return "【\(piece)】已深入對方區域！繼續推進！"
         case .en:     return "[\(piece)] penetrated opponent zone! Keep pressing forward!"
         case .ja:     return "[\(piece)]が相手陣地へ切り込みました！このまま前進！"
         case .ko:     return "[\(piece)] 말이 상대 진영으로 진입했습니다! 전속 전진!"
@@ -2077,7 +1971,7 @@ class JungleLanguageManager: ObservableObject {
 
     var adviceApproachDenBadge: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "🎯 逼近兽穴"
+        case .zhHans: return "🎯 逼近兽穴"
         case .en: return "🎯 Approach Den"
         case .ja: return "🎯 本陣接近"
         case .ko: return "🎯 진영 접근"
@@ -2092,7 +1986,6 @@ class JungleLanguageManager: ObservableObject {
     var selectedPieceInstruction: String {
         switch currentLanguage {
         case .zhHans: return "💡 点击高亮绿圈走子，或点击其他棋子查看特异技能\n运筹帷幄 · 智勇双全 · 决胜千里"
-        case .zhHant: return "💡 點擊高亮綠圈走子，或點擊其他棋子查看特異技能\n運籌帷幄 · 智勇雙全 · 決勝千里"
         case .en: return "💡 Tap green circles to move, or other pieces to view skills\nStrategic Vision · Tactical Mastery · Victorious Play"
         case .de: return "💡 Grüne Kreise antippen zum Ziehen, oder Tiere für Regeln wählen\nWeitsicht · Taktische Meisterschaft · Überlegener Sieg"
         case .fr: return "💡 Touchez les cercles verts pour bouger, ou un fauve pour ses règles\nVision Stratégique · Maîtrise Tactique · Vers la Victoire"
@@ -2105,7 +1998,6 @@ class JungleLanguageManager: ObservableObject {
     var tacticalMotto: String {
         switch currentLanguage {
         case .zhHans: return "运筹帷幄 · 决胜千里"
-        case .zhHant: return "運籌帷幄 · 決勝千里"
         case .en: return "Strategic Vision · Tactical Victory"
         case .de: return "Taktische Weitsicht · Sicherer Sieg"
         case .fr: return "Vision Stratégique · Victoire Tactique"
@@ -2118,7 +2010,6 @@ class JungleLanguageManager: ObservableObject {
     var depth3DefaultMotto: String {
         switch currentLanguage {
         case .zhHans: return "洞悉先机 · 步步为营"
-        case .zhHant: return "洞悉先機 · 步步為營"
         case .en: return "Foresee Moves · Advance Strategically"
         case .de: return "Taktische Weitsicht · Schritt für Schritt"
         case .fr: return "Anticiper chaque coup · Pas à pas"
@@ -2131,7 +2022,6 @@ class JungleLanguageManager: ObservableObject {
     var aiThinkingText: String {
         switch currentLanguage {
         case .zhHans: return "智谋大师正在缜密思考对策..."
-        case .zhHant: return "智謀大師正在縝密思考對策..."
         case .en: return "Grandmaster is calculating tactics..."
         case .de: return "Großmeister überlegt nächsten Zug..."
         case .fr: return "Le Grand Maître calcule la riposte..."
@@ -2144,7 +2034,6 @@ class JungleLanguageManager: ObservableObject {
     var aiRealtimeBadge: String {
         switch currentLanguage {
         case .zhHans: return "AI 实时演算"
-        case .zhHant: return "AI 即時演算"
         case .en: return "AI Realtime"
         case .de: return "AI Echtzeit"
         case .fr: return "IA Direct"
@@ -2157,7 +2046,6 @@ class JungleLanguageManager: ObservableObject {
     var waitingMoveHint: String {
         switch currentLanguage {
         case .zhHans: return "落子后将在此实时展示 3 步大师级战术推演全流程"
-        case .zhHant: return "落子後將在此即時展示 3 步大師級戰術推演全流程"
         case .en: return "Make a move to see 3-step master tactical deduction"
         case .de: return "Nach dem Zug wird hier die 3-Schritte-Taktik angezeigt"
         case .fr: return "Jouez un coup pour voir la déduction en 3 étapes"
@@ -2170,7 +2058,6 @@ class JungleLanguageManager: ObservableObject {
     var tacticalDeepSearchHint: String {
         switch currentLanguage {
         case .zhHans: return "💡 运筹帷幄 · 智勇双全 · 决胜千里\n每一步均经过多分支深度博弈推演评估"
-        case .zhHant: return "💡 運籌帷幄 · 智勇雙全 · 決勝千里\n每一步均經過多分支深度博弈推演評估"
         case .en: return "💡 Strategic Vision · Tactical Mastery\nEvery move is evaluated via deep minimax game tree"
         case .de: return "💡 Taktische Weitsicht · Höchste Meisterschaft\nJeder Zug wird durch tiefe Spielbaumanalyse berechnet"
         case .fr: return "💡 Vision Stratégique · Maîtrise Tactique\nChaque coup est évalué par déduction approfondie"
@@ -2182,7 +2069,7 @@ class JungleLanguageManager: ObservableObject {
 
     func moveCountLabel(_ count: Int) -> String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "第\(count)步"
+        case .zhHans: return "第\(count)步"
         case .en: return "M\(count)"
         case .ja: return "\(count)手目"
         case .ko: return "\(count)수"
@@ -2195,7 +2082,6 @@ class JungleLanguageManager: ObservableObject {
     var soundToggleAccessibility: String {
         switch currentLanguage {
         case .zhHans: return "切换音效"
-        case .zhHant: return "切換音效"
         case .en: return "Toggle Sound"
         case .ja: return "サウンド切替"
         case .ko: return "사운드 전환"
@@ -2208,7 +2094,6 @@ class JungleLanguageManager: ObservableObject {
     func pvpShieldBannerText(player: String, pieceName: String) -> String {
         switch currentLanguage {
         case .zhHans: return "🛡️ \(player)【神兽天降】：【\(pieceName)】已回防大本营咽喉要道！"
-        case .zhHant: return "🛡️ \(player)【神獸天降】：【\(pieceName)】已回防大本營咽喉要道！"
         case .en: return "🛡️ \(player) [Guardian Teleport]: [\(pieceName)] defended the home den gate!"
         case .ja: return "🛡️ \(player)【神獣防衛ワープ】：[\(pieceName)]が自陣要所へ回防！"
         case .ko: return "🛡️ \(player) 【수호신 소환】：[\(pieceName)] 진영 요충지 방어!"
@@ -2221,7 +2106,6 @@ class JungleLanguageManager: ObservableObject {
     func pvpFrenzyBannerText(player: String) -> String {
         switch currentLanguage {
         case .zhHans: return "✨ \(player)启动【妙手越级】：2回合内可越级捕食对方棋子！"
-        case .zhHant: return "✨ \(player)啟動【妙手越級】：2回合內可越級捕食對方棋子！"
         case .en: return "✨ \(player) [Master Leap]: Can capture higher ranks for 2 turns!"
         case .ja: return "✨ \(player)【妙手跳躍】：2ターンの間、格上の駒も捕獲可能！"
         case .ko: return "✨ \(player) 【묘수 도약】：2턴 동안 상위 말 포획 가능!"
@@ -2234,7 +2118,6 @@ class JungleLanguageManager: ObservableObject {
     func pvpFreezeBannerText(player: String, pieceName: String) -> String {
         switch currentLanguage {
         case .zhHans: return "❄️ \(player)启动【寒冰禁锢】：对手【\(pieceName)】被冰封 1 回合！"
-        case .zhHant: return "❄️ \(player)啟動【寒冰禁錮】：對手【\(pieceName)】被冰封 1 回合！"
         case .en: return "❄️ \(player) [Frost Freeze]: Opponent's [\(pieceName)] frozen for 1 turn!"
         case .ja: return "❄️ \(player)【氷霜結界】：相手の[\(pieceName)]が1ターン氷結！"
         case .ko: return "❄️ \(player) 【빙결 결계】：상대 [\(pieceName)] 1턴 빙결!"
@@ -2247,7 +2130,6 @@ class JungleLanguageManager: ObservableObject {
     func freezeThawedSkipBanner(skippedPlayer: String) -> String {
         switch currentLanguage {
         case .zhHans: return "❄️ \(skippedPlayer)因主力冰封无路可走，跳过本回合后寒冰融化！"
-        case .zhHant: return "❄️ \(skippedPlayer)因主力冰封無路可走，跳過本回合後寒冰融化！"
         case .en: return "❄️ \(skippedPlayer) has no unfrozen moves — turn skipped and ice thawed!"
         case .ja: return "❄️ \(skippedPlayer)は氷結で動けずパスし、氷が解けました！"
         case .ko: return "❄️ \(skippedPlayer) 빙결로 이동 불가 — 턴을 넘기고 빙결이 해제됩니다!"
@@ -2260,7 +2142,6 @@ class JungleLanguageManager: ObservableObject {
     var drawTitle: String {
         switch currentLanguage {
         case .zhHans: return "🤝 双方和棋"
-        case .zhHant: return "🤝 雙方和棋"
         case .en: return "🤝 Draw"
         case .ja: return "🤝 引き分け"
         case .ko: return "🤝 무승부"
@@ -2273,7 +2154,6 @@ class JungleLanguageManager: ObservableObject {
     var drawReasonRepetition: String {
         switch currentLanguage {
         case .zhHans: return "三次重复局面或连续60回合无吃子进取，依规判和！"
-        case .zhHant: return "三次重複局面或連續60回合無吃子進取，依規判和！"
         case .en: return "Game drawn by threefold repetition or 120-ply non-progress rule."
         case .ja: return "同一局面の3回繰り返し（千日手）または120手進展なしにより引き分け！"
         case .ko: return "동일 국면 3회 반복 또는 120수 무진전으로 무승부 처리됩니다."
@@ -2286,7 +2166,6 @@ class JungleLanguageManager: ObservableObject {
     var winByCaptureDesc: String {
         switch currentLanguage {
         case .zhHans: return "全歼敌军动物，彻底掌控丛林！"
-        case .zhHant: return "全殲敵軍動物，徹底掌控叢林！"
         case .en: return "Eliminated all opposing animals!"
         case .ja: return "相手のコマをすべて捕獲して勝利！"
         case .ko: return "상대방의 모든 동물을 포획하여 승리했습니다!"
@@ -2299,7 +2178,6 @@ class JungleLanguageManager: ObservableObject {
     var winByStalemateDesc: String {
         switch currentLanguage {
         case .zhHans: return "对手无路可走，围困获胜！"
-        case .zhHant: return "對手無路可走，圍困獲勝！"
         case .en: return "Opponent has no legal moves left (stalemate win)!"
         case .ja: return "相手が動けなくなり詰み（ステイルメイト）勝利！"
         case .ko: return "상대가 둘 수 있는 수가 없어 승리했습니다!"
@@ -2312,7 +2190,6 @@ class JungleLanguageManager: ObservableObject {
     var ruleTrapDesc: String {
         switch currentLanguage {
         case .zhHans: return "🪤 陷阱规则：动物踏入敌方陷阱后战力归零，任意敌子皆可捕食（从敌陷阱向外普通攻击亦受削弱）。"
-        case .zhHant: return "🪤 陷阱規則：動物踏入敵方陷阱後戰力歸零，任意敵子皆可捕食（從敵陷阱向外普通攻擊亦受削弱）。"
         case .en: return "🪤 Traps: Any animal on an enemy trap loses its rank (becomes vulnerable to all enemy pieces and weakened on normal outward attacks)."
         case .ja: return "🪤 罠（わな）：相手の罠に入ると戦力が0になり、相手のどの駒にも捕獲されます。"
         case .ko: return "🪤 함정 규칙: 상대 함정에 들어가면 서열이 0이 되어 어떤 적 말에게도 잡힐 수 있습니다."
@@ -2325,7 +2202,6 @@ class JungleLanguageManager: ObservableObject {
     var ruleSkillShieldDesc: String {
         switch currentLanguage {
         case .zhHans: return "🛡️ 神兽天降（每局1次）：立即召回强力棋子空降己方前哨咽喉点回防兽穴。"
-        case .zhHant: return "🛡️ 神獸天降（每局1次）：立即召回強力棋子空降己方前哨咽喉點回防獸穴。"
         case .en: return "🛡️ Guardian Teleport (1/game): Teleports a strong defender back to your home den gate."
         case .ja: return "🛡️ 神獣ワープ（1局1回）：主力駒を自陣の要所へ瞬時に帰還させ防衛します。"
         case .ko: return "🛡️ 수호신 소환（국당 1회）：아군 수비수를 진영 요충지로 즉시 귀환시킵니다."
@@ -2338,7 +2214,6 @@ class JungleLanguageManager: ObservableObject {
     var ruleSkillFrenzyDesc: String {
         switch currentLanguage {
         case .zhHans: return "✨ 妙手越级（每局1次）：持续2回合，我方棋子可无视等级压制越级捕食强敌。"
-        case .zhHant: return "✨ 妙手越級（每局1次）：持續2回合，我方棋子可無視等級壓制越級捕食強敵。"
         case .en: return "✨ Master Leap (1/game): For 2 turns, your pieces can capture higher-ranked enemies."
         case .ja: return "✨ 妙手跳躍（1局1回）：2ターンの間、格上の敵駒も捕獲可能になります。"
         case .ko: return "✨ 묘수 도약（국당 1회）：2턴 동안 상위 서열 적 말도 포획할 수 있습니다."
@@ -2351,7 +2226,6 @@ class JungleLanguageManager: ObservableObject {
     var ruleSkillFreezeDesc: String {
         switch currentLanguage {
         case .zhHans: return "❄️ 寒冰禁锢（每局1次）：冻结敌方最具威胁的主力棋子1回合使其无法行动。"
-        case .zhHant: return "❄️ 寒冰禁錮（每局1次）：凍結敵方最具威脅的主力棋子1回合使其無法行動。"
         case .en: return "❄️ Frost Freeze (1/game): Freezes the opponent's strongest threatening piece for 1 turn."
         case .ja: return "❄️ 氷霜結界（1局1回）：相手の主力駒を1ターン凍結し移動不可にします。"
         case .ko: return "❄️ 빙결 결계（국당 1회）：상대의 핵심 위협 말을 1턴 동안 동결합니다."
@@ -2364,7 +2238,6 @@ class JungleLanguageManager: ObservableObject {
     var ruleDrawDesc: String {
         switch currentLanguage {
         case .zhHans: return "🤝 困毙与和棋：非冰封状态下无子可动判负；相同局面重复3次或连续60回合无吃子判和。"
-        case .zhHant: return "🤝 困斃與和棋：非冰封狀態下無子可動判負；相同局面重複3次或連續60回合無吃子判和。"
         case .en: return "🤝 Stalemate & Draw: Having no legal moves (when unfrozen) loses; threefold repetition or 120 plies without capture is a draw."
         case .ja: return "🤝 詰みと千日手：氷結以外で合法手がないと敗北；同一局面3回・120手無捕獲は引き分け。"
         case .ko: return "🤝 외통과 무승부: 비동결 상태에서 둘 수가 없으면 패배, 3회 반복·120수 무포획 시 무승부입니다."
@@ -2379,7 +2252,6 @@ class JungleLanguageManager: ObservableObject {
     var playHubSubtitle: String {
         switch currentLanguage {
         case .zhHans: return "38 阶丛林段位挑战 · 竞技对战 & 智能研习"
-        case .zhHant: return "38 階叢林段位挑戰 · 競技對戰 & 智能研習"
         case .en: return "38-Level Jungle Challenge · Ranked Battle & Study"
         case .ja: return "全38段階ランク挑戦・真剣勝負 & 学習モード"
         case .ko: return "38단계 정글 랭크 도전 · 대전 & 학습 모드"
@@ -2391,7 +2263,7 @@ class JungleLanguageManager: ObservableObject {
 
     var playNowBtn: String {
         switch currentLanguage {
-        case .zhHans, .zhHant: return "PLAY"
+        case .zhHans: return "PLAY"
         case .en: return "PLAY"
         case .ja: return "PLAY"
         case .ko: return "PLAY"
@@ -2404,7 +2276,6 @@ class JungleLanguageManager: ObservableObject {
     var battleModeTitle: String {
         switch currentLanguage {
         case .zhHans: return "⚔️ 对战模式"
-        case .zhHant: return "⚔️ 對戰模式"
         case .en: return "⚔️ Battle Mode"
         case .ja: return "⚔️ バトルモード"
         case .ko: return "⚔️ 대전 모드"
@@ -2417,7 +2288,6 @@ class JungleLanguageManager: ObservableObject {
     var battleModeDesc: String {
         switch currentLanguage {
         case .zhHans: return "禁止悔棋 · 自己独立下 · 共 8 个免费提示灯泡"
-        case .zhHant: return "禁止悔棋 · 自己獨立下 · 共 8 個免費提示燈泡"
         case .en: return "No Undo · Play On Your Own · 8 Free Hint Bulbs"
         case .ja: return "待った禁止・自力対局・無料ヒント電球 8個"
         case .ko: return "무르기 금지 · 실전 대국 · 무료 힌트 전구 8개"
@@ -2430,7 +2300,6 @@ class JungleLanguageManager: ObservableObject {
     var battleModeTag: String {
         switch currentLanguage {
         case .zhHans: return "段位闯关"
-        case .zhHant: return "段位闖關"
         case .en: return "Ranked"
         case .ja: return "真剣勝負"
         case .ko: return "랭크전"
@@ -2443,7 +2312,6 @@ class JungleLanguageManager: ObservableObject {
     var learningModeTitle: String {
         switch currentLanguage {
         case .zhHans: return "🎓 学习模式"
-        case .zhHant: return "🎓 學習模式"
         case .en: return "🎓 Learning Mode"
         case .ja: return "🎓 学習モード"
         case .ko: return "🎓 학습 모드"
@@ -2456,7 +2324,6 @@ class JungleLanguageManager: ObservableObject {
     var learningModeDesc: String {
         switch currentLanguage {
         case .zhHans: return "保留完整辅助 · 实时推演 / 帮我走 / 危步提示"
-        case .zhHant: return "保留完整輔助 · 即時推演 / 幫我走 / 危步提示"
         case .en: return "Full Assist · Live Forecast / Best Move / Danger Alerts"
         case .ja: return "フルサポート・先読み / 最善手 / 危険警告"
         case .ko: return "전체 보조 · 수읽기 / 추천 수 / 위험 경고"
@@ -2469,7 +2336,6 @@ class JungleLanguageManager: ObservableObject {
     var learningModeTag: String {
         switch currentLanguage {
         case .zhHans: return "经典版"
-        case .zhHant: return "經典版"
         case .en: return "Classic"
         case .ja: return "クラシック"
         case .ko: return "클래식"
@@ -2482,7 +2348,6 @@ class JungleLanguageManager: ObservableObject {
     var levelProgressHeader: String {
         switch currentLanguage {
         case .zhHans: return "当前出战等级"
-        case .zhHant: return "當前出戰等級"
         case .en: return "Selected Level"
         case .ja: return "現在の挑戦レベル"
         case .ko: return "현재 도전 레벨"
@@ -2495,7 +2360,6 @@ class JungleLanguageManager: ObservableObject {
     var levelSelectTitle: String {
         switch currentLanguage {
         case .zhHans: return "全部 38 个段位关卡"
-        case .zhHant: return "全部 38 個段位關卡"
         case .en: return "All 38 Battle Levels"
         case .ja: return "全 38 ステージ一覧"
         case .ko: return "전체 38단계 레벨"
@@ -2509,7 +2373,6 @@ class JungleLanguageManager: ObservableObject {
         let clamped = max(0, min(38, cleared))
         switch currentLanguage {
         case .zhHans: return "已通关 \(clamped) / 38 关"
-        case .zhHant: return "已通關 \(clamped) / 38 關"
         case .en: return "Cleared \(clamped) / 38"
         case .ja: return "クリア済み \(clamped) / 38"
         case .ko: return "클리어 \(clamped) / 38"
@@ -2522,7 +2385,6 @@ class JungleLanguageManager: ObservableObject {
     var levelLockedMsg: String {
         switch currentLanguage {
         case .zhHans: return "通关上一关后解锁"
-        case .zhHant: return "通關上一關後解鎖"
         case .en: return "Win previous level to unlock"
         case .ja: return "前のレベルをクリアで解放"
         case .ko: return "이전 레벨 승리 시 잠금 해제"
@@ -2535,7 +2397,6 @@ class JungleLanguageManager: ObservableObject {
     var currentBadge: String {
         switch currentLanguage {
         case .zhHans: return "出战"
-        case .zhHant: return "出戰"
         case .en: return "Active"
         case .ja: return "挑戦中"
         case .ko: return "도전"
@@ -2548,7 +2409,6 @@ class JungleLanguageManager: ObservableObject {
     func freeHintBulbsBanner(_ count: Int) -> String {
         switch currentLanguage {
         case .zhHans: return "免费灯泡: \(count)/8"
-        case .zhHant: return "免費燈泡: \(count)/8"
         case .en: return "Free Bulbs: \(count)/8"
         case .ja: return "無料電球: \(count)/8"
         case .ko: return "무료 전구: \(count)/8"
@@ -2561,7 +2421,6 @@ class JungleLanguageManager: ObservableObject {
     func battleHintBulbBtn(_ count: Int) -> String {
         switch currentLanguage {
         case .zhHans: return "💡 帮我走 (\(count)/8)"
-        case .zhHant: return "💡 幫我走 (\(count)/8)"
         case .en: return "💡 Hint (\(count)/8)"
         case .ja: return "💡 ヒント (\(count)/8)"
         case .ko: return "💡 힌트 (\(count)/8)"
@@ -2574,7 +2433,6 @@ class JungleLanguageManager: ObservableObject {
     var battleHintActiveBtn: String {
         switch currentLanguage {
         case .zhHans: return "✨ 帮我走这一步"
-        case .zhHant: return "✨ 幫我走這一步"
         case .en: return "✨ Execute Hint"
         case .ja: return "✨ この手を指す"
         case .ko: return "✨ 추천 수 두기"
@@ -2587,7 +2445,6 @@ class JungleLanguageManager: ObservableObject {
     var battleNoUndoBadge: String {
         switch currentLanguage {
         case .zhHans: return "🚫 无悔棋"
-        case .zhHant: return "🚫 無悔棋"
         case .en: return "🚫 No Undo"
         case .ja: return "🚫 待ったなし"
         case .ko: return "🚫 무르기 불가"
@@ -2600,7 +2457,6 @@ class JungleLanguageManager: ObservableObject {
     var battleIndependentPrompt: String {
         switch currentLanguage {
         case .zhHans: return "对战模式已关闭自动提示与悔棋，请靠自己落子！可用免费灯泡 (共8个) 求助单步。"
-        case .zhHant: return "對戰模式已關閉自動提示與悔棋，請靠自己落子！可用免費燈泡 (共8個) 求助單步。"
         case .en: return "Battle Mode disables undo and auto-hints. Think for yourself, or spend 1 of 8 free Hint Bulbs for a single turn."
         case .ja: return "バトルモードでは待った・自動ヒント無効。自力で指すか、無料電球(計8個)を1つ使って1手ヒントを得られます。"
         case .ko: return "대전 모드에서는 무르기와 자동 힌트가 꺼집니다. 직접 두거나 무료 전구(총 8개)로 한 수 도움을 받으세요."
@@ -2613,7 +2469,6 @@ class JungleLanguageManager: ObservableObject {
     func battleHintRevealedBanner(_ moveText: String) -> String {
         switch currentLanguage {
         case .zhHans: return "💡 本回合灯泡已解锁建议：\(moveText)（可点「帮我走这一步」）"
-        case .zhHant: return "💡 本回合燈泡已解鎖建議：\(moveText)（可點「幫我走這一步」）"
         case .en: return "💡 Hint unlocked for this turn: \(moveText) (tap Execute Hint or play it yourself)"
         case .ja: return "💡 このターンのヒント：\(moveText)（「この手を指す」で実行可能）"
         case .ko: return "💡 이번 턴 힌트 활성화: \(moveText) ('추천 수 두기' 또는 직접 이동)"
@@ -2626,7 +2481,6 @@ class JungleLanguageManager: ObservableObject {
     var noHintBulbsRemainingMsg: String {
         switch currentLanguage {
         case .zhHans: return "免费灯泡已全部用完 (0/8)，请全神贯注靠自己赢下对局！"
-        case .zhHant: return "免費燈泡已全部用完 (0/8)，請全神貫注靠自己贏下對局！"
         case .en: return "All 8 free hint bulbs used (0/8). Rely on your own skill now!"
         case .ja: return "無料電球を使い切りました (0/8)。ここからは自力で勝負しましょう！"
         case .ko: return "무료 전구 8개를 모두 사용했습니다 (0/8). 이제 실력으로 승부하세요!"
@@ -2639,7 +2493,6 @@ class JungleLanguageManager: ObservableObject {
     var backToPlayHubLabel: String {
         switch currentLanguage {
         case .zhHans: return "大厅"
-        case .zhHant: return "大廳"
         case .en: return "Hub"
         case .ja: return "ホーム"
         case .ko: return "로비"
@@ -2656,7 +2509,6 @@ class JungleLanguageManager: ObservableObject {
     var battlePvpLabel: String {
         switch currentLanguage {
         case .zhHans: return "双人对战 · 无悔棋"
-        case .zhHant: return "雙人對戰 · 無悔棋"
         case .en: return "2P Battle · No Undo"
         case .ja: return "2人対戦 · 待った禁止"
         case .ko: return "2인 대전 · 무르기 금지"
@@ -2670,7 +2522,6 @@ class JungleLanguageManager: ObservableObject {
         let clamped = min(38, max(1, nextLevel))
         switch currentLanguage {
         case .zhHans: return "挑战 Lv.\(clamped)"
-        case .zhHant: return "挑戰 Lv.\(clamped)"
         case .en: return "Next: Lv.\(clamped)"
         case .ja: return "次へ Lv.\(clamped)"
         case .ko: return "다음 Lv.\(clamped)"
@@ -2684,7 +2535,6 @@ class JungleLanguageManager: ObservableObject {
         let title = levelTitle(newLevel)
         switch currentLanguage {
         case .zhHans: return "🎉 段位晋升！已解锁 Lv.\(newLevel)「\(title)」"
-        case .zhHant: return "🎉 段位晉升！已解鎖 Lv.\(newLevel)「\(title)」"
         case .en: return "🎉 Rank Up! Unlocked Lv.\(newLevel) \(title)"
         case .ja: return "🎉 昇格！Lv.\(newLevel)「\(title)」解放"
         case .ko: return "🎉 승급! Lv.\(newLevel)「\(title)」해금"
@@ -2697,7 +2547,6 @@ class JungleLanguageManager: ObservableObject {
     var all38ClearedToast: String {
         switch currentLanguage {
         case .zhHans: return "🏆 至高荣耀！你已通关全部 38 个等级成为终极兽王！"
-        case .zhHant: return "🏆 至高榮耀！你已通關全部 38 個等級成為終極獸王！"
         case .en: return "🏆 Supreme Glory! You conquered all 38 Jungle Chess levels!"
         case .ja: return "🏆 最高栄誉！全38レベルを制覇し究極の獣王となりました！"
         case .ko: return "🏆 최고 영예! 전체 38단계를 정복한 궁극의 야수왕입니다!"
@@ -2710,7 +2559,6 @@ class JungleLanguageManager: ObservableObject {
     var ruleBattleModeDesc: String {
         switch currentLanguage {
         case .zhHans: return "⚔️ 对战与 38 关：包含 Lv.1～Lv.38 渐进段位。对战模式禁止悔棋并隐藏自动提示，需独立对弈；全账号共享 8 个免费提示灯泡，点击即可获得单步最佳建议。"
-        case .zhHant: return "⚔️ 對戰與 38 關：包含 Lv.1～Lv.38 漸進段位。對戰模式禁止悔棋並隱藏自動提示，需獨立對弈；全帳號共享 8 個免費提示燈泡，點擊即可獲得單步最佳建議。"
         case .en: return "⚔️ Battle & 38 Levels: Climb Lv.1–Lv.38! Battle Mode disables Undo and auto-hints for pure play; includes 8 free Hint Bulbs total for emergency 1-turn guidance."
         case .ja: return "⚔️ バトル＆38段階：Lv.1〜38に挑む真剣勝負モードでは待った・自動ヒントが無効。合計8個の無料ヒント電球を要所で活用できます。"
         case .ko: return "⚔️ 대전 & 38레벨: Lv.1~38까지 도전하세요! 대전 모드에서는 무르기와 자동 힌트가 비활성화되며 총 8개의 무료 힌트 전구가 제공됩니다."
@@ -2731,16 +2579,6 @@ class JungleLanguageManager: ObservableObject {
             "绝境守望", "翡翠棋圣", "御前谋臣", "紫金虎尊", "苍穹狮皇",
             "神象督军", "深算鬼才", "钻石宗师", "无双棋豪", "九霄战尊",
             "皇室御守", "半神棋魂", "终极兽王"
-        ]
-        let zhHant = [
-            "初探叢林", "靈鼠探路", "靈貓初醒", "幽狼試爪", "孤狼巡夜",
-            "疾風獵犬", "赤焰戰犬", "暗影獵豹", "奔雷獵豹", "青銅獸衛",
-            "斑斕猛虎", "嘯林虎將", "赤鬃雄獅", "獅王近衛", "叢林策士",
-            "白銀統領", "重甲戰象", "踏岳巨象", "迷霧渡河", "陷阱大師",
-            "黃金前鋒", "百獸教頭", "秘境獵手", "疾雷奔襲", "鐵血統帥",
-            "絕境守望", "翡翠棋聖", "御前謀臣", "紫金虎尊", "蒼穹獅皇",
-            "神象督軍", "深算鬼才", "鑽石宗師", "無雙棋豪", "九霄戰尊",
-            "皇室御守", "半神棋魂", "終極獸王"
         ]
         let en = [
             "Jungle Novice", "Scout Rat", "Agile Cat", "Wolf Cub", "Prowling Wolf",
@@ -2805,7 +2643,6 @@ class JungleLanguageManager: ObservableObject {
         let idx = clamped - 1
         switch currentLanguage {
         case .zhHans: return zhHans[idx]
-        case .zhHant: return zhHant[idx]
         case .en: return en[idx]
         case .ja: return ja[idx]
         case .ko: return ko[idx]
@@ -2818,7 +2655,6 @@ class JungleLanguageManager: ObservableObject {
     func levelOrderSubtitle(_ baseRating: Int) -> String {
         switch currentLanguage {
         case .zhHans: return "我方基准战力 \(baseRating) · 由弱到强递增"
-        case .zhHant: return "我方基準戰力 \(baseRating) · 由弱到強遞增"
         case .en: return "Base Power \(baseRating) · Weak → Strong"
         case .ja: return "基準戦力 \(baseRating) · 弱→強順"
         case .ko: return "기준 전투력 \(baseRating) · 약→강 순"
@@ -2832,7 +2668,6 @@ class JungleLanguageManager: ObservableObject {
         let gapStr = scoreGap >= 0 ? "+\(scoreGap)" : "\(scoreGap)"
         switch currentLanguage {
         case .zhHans: return "战力\(aiRating) (\(gapStr))"
-        case .zhHant: return "戰力\(aiRating) (\(gapStr))"
         case .en, .es, .fr, .de: return "⚡\(aiRating) (\(gapStr))"
         case .ja: return "戦力\(aiRating) (\(gapStr))"
         case .ko: return "전투\(aiRating) (\(gapStr))"
@@ -2843,7 +2678,6 @@ class JungleLanguageManager: ObservableObject {
         let gapStr = scoreGap >= 0 ? "+\(scoreGap)" : "\(scoreGap)"
         switch currentLanguage {
         case .zhHans: return "对手战力 \(aiRating) · 分差 \(gapStr)"
-        case .zhHant: return "對手戰力 \(aiRating) · 分差 \(gapStr)"
         case .en: return "AI \(aiRating) · Gap \(gapStr)"
         case .ja: return "相手 \(aiRating) · 差 \(gapStr)"
         case .ko: return "상대 \(aiRating) · 격차 \(gapStr)"
