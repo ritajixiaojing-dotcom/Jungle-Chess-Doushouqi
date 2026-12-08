@@ -14,7 +14,7 @@
 
 | 平台 | 技术栈 | 当前版本 | 状态 / 渠道 | 说明 |
 | :--- | :--- | :--- | :--- | :--- |
-| 🍏 **iOS / iPadOS / macOS** | SwiftUI / Swift 6 | **v2.0.1 (Build 14)** | ⏳ **App Store 审核中 (Waiting for Review)** | 移除繁体中文（保留 7 国语言并将繁体系统回退简体），优化 Play Hub 动物主舞台比例与学习按钮位置 |
+| 🍏 **iOS / iPadOS / macOS** | SwiftUI / Swift 6 | **v2.0.1 (Build 15)** | ⏳ **App Store 审核中 (Waiting for Review)** | 移除繁体中文（保留 7 国语言并将繁体系统回退简体），优化 Play Hub 动物主舞台比例、学习按钮位置及对局左滑/侧滑返回首页手势 |
 | 🤖 **Android** | Jetpack Compose / Kotlin | **v2.0.1 (Build 16)** | 🧪 **Google Play Alpha 审核中 (In Review)** | 移除繁体中文（保留 7 国语言），全新 Play Hub、草地游鱼池塘、河流蓝战术横幅与双引擎同步升级 |
 
 ### 🤖 Android 封闭测试 (Google Play Closed Testing) 参与方式

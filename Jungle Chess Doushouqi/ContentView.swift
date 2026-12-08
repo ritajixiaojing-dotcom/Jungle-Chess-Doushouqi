@@ -3303,6 +3303,8 @@ struct ContentView: View {
     @StateObject private var engine = JungleGameEngine()
     @ObservedObject private var lang = JungleLanguageManager.shared
     @State private var showRules = CommandLine.arguments.contains("-showRules")
+    @State private var swipeBackOffset: CGFloat = 0
+    @State private var isReturningViaSwipe = false
     
     var body: some View {
         GeometryReader { rootGeo in
@@ -3321,62 +3323,130 @@ struct ContentView: View {
                                startPoint: .top, endPoint: .bottom)
                     .ignoresSafeArea()
 
-                if engine.activeScreen == .playHub {
+                if engine.activeScreen == .playHub || swipeBackOffset != 0 {
                     JunglePlayHubView(engine: engine) {
                         showRules = true
                     }
-                } else {
-                    VStack(spacing: 4) {
-                        headerView
-                            .frame(height: 38)
-                        if engine.isBattleMode {
-                            battleStatusBar
-                                .frame(height: 30)
-                        } else {
-                            difficultySelectorBar
-                                .frame(height: 30)
-                        }
-                        skillBannerView
-                            .frame(height: 20)
-
-                        // 棋盘上方的长方形走棋攻略提示框（完全固定尺寸 90pt，充裕展示不吞字，彻底消除页面抖动与跳跃）
-                        fixedPromptCardView
-                            .frame(height: 90)
-
-                        Spacer(minLength: 2)
-
-                        // 棋盘主体（根据屏幕尺寸一次性固定绝对像素尺寸，居中渲染，绝不因走子或状态变化而缩放）
-                        BoardView(engine: engine, cellSize: cellSize)
-                            .frame(width: boardW, height: boardH)
-
-                        Spacer(minLength: 2)
-
-                        superpowerBar
-                            .frame(height: 36)
-                        bottomControls
-                            .frame(height: 44)
-                    }
-                    .padding(.vertical, 4)
-
-                    if engine.winner != nil || engine.isDraw {
-                        VictoryOverlay(
-                            winner: engine.winner,
-                            isDraw: engine.isDraw,
-                            isVsAI: engine.isVsAI,
-                            winReason: engine.winReason,
-                            isBattleMode: engine.isBattleMode,
-                            battleLevel: engine.currentBattleLevel,
-                            levelUpMessage: engine.battleLevelUpMessage,
-                            onNextLevel: { engine.startNextBattleLevel() },
-                            onReturnHub: { engine.returnToPlayHub() },
-                            onRestart: { engine.resetGame() }
-                        )
-                    }
+                    .allowsHitTesting(engine.activeScreen == .playHub)
                 }
+
+                if engine.activeScreen != .playHub {
+                    ZStack {
+                        LinearGradient(colors: [Color(red: 0.04, green: 0.15, blue: 0.11), Color(red: 0.06, green: 0.22, blue: 0.16)],
+                                       startPoint: .top, endPoint: .bottom)
+                            .ignoresSafeArea()
+
+                        VStack(spacing: 4) {
+                            headerView
+                                .frame(height: 38)
+                            if engine.isBattleMode {
+                                battleStatusBar
+                                    .frame(height: 30)
+                            } else {
+                                difficultySelectorBar
+                                    .frame(height: 30)
+                            }
+                            skillBannerView
+                                .frame(height: 20)
+
+                            // 棋盘上方的长方形走棋攻略提示框（完全固定尺寸 90pt，充裕展示不吞字，彻底消除页面抖动与跳跃）
+                            fixedPromptCardView
+                                .frame(height: 90)
+
+                            Spacer(minLength: 2)
+
+                            // 棋盘主体（根据屏幕尺寸一次性固定绝对像素尺寸，居中渲染，绝不因走子或状态变化而缩放）
+                            BoardView(engine: engine, cellSize: cellSize)
+                                .frame(width: boardW, height: boardH)
+
+                            Spacer(minLength: 2)
+
+                            superpowerBar
+                                .frame(height: 36)
+                            bottomControls
+                                .frame(height: 44)
+                        }
+                        .padding(.vertical, 4)
+
+                        if engine.winner != nil || engine.isDraw {
+                            VictoryOverlay(
+                                winner: engine.winner,
+                                isDraw: engine.isDraw,
+                                isVsAI: engine.isVsAI,
+                                winReason: engine.winReason,
+                                isBattleMode: engine.isBattleMode,
+                                battleLevel: engine.currentBattleLevel,
+                                levelUpMessage: engine.battleLevelUpMessage,
+                                onNextLevel: { engine.startNextBattleLevel() },
+                                onReturnHub: { engine.returnToPlayHub() },
+                                onRestart: { engine.resetGame() }
+                            )
+                        }
+                    }
+                    .offset(x: swipeBackOffset)
+                    .simultaneousGesture(swipeToReturnGesture(screenW: screenW))
+                }
+            }
+            .onChange(of: engine.activeScreen) { _, _ in
+                swipeBackOffset = 0
+                isReturningViaSwipe = false
             }
         }
         .sheet(isPresented: $showRules) {
             RuleGuideView()
+        }
+    }
+
+    /// Supports both left-edge swipe right (standard iOS back) and horizontal left swipe to exit Play/Learning mode back to Play Hub.
+    private func swipeToReturnGesture(screenW: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 20, coordinateSpace: .local)
+            .onChanged { value in
+                guard !isReturningViaSwipe else { return }
+                let dx = value.translation.width
+                let dy = abs(value.translation.height)
+                let isLeftEdgeRightSwipe = value.startLocation.x <= 48 && dx > 0 && dx > dy * 1.2
+                let isHorizontalLeftSwipe = dx < 0 && (-dx) > max(20, dy * 1.25)
+                if isLeftEdgeRightSwipe || isHorizontalLeftSwipe {
+                    swipeBackOffset = dx
+                } else if swipeBackOffset != 0 {
+                    withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
+                        swipeBackOffset = 0
+                    }
+                }
+            }
+            .onEnded { value in
+                guard !isReturningViaSwipe else { return }
+                let dx = value.translation.width
+                let dy = abs(value.translation.height)
+                let predDx = value.predictedEndTranslation.width
+                let validRightSwipe = value.startLocation.x <= 48 && dx > 0 && dx > dy * 1.15
+                    && (dx > max(58, screenW * 0.16) || predDx > max(100, screenW * 0.28))
+                let validLeftSwipe = dx < 0 && (-dx) > dy * 1.2
+                    && ((-dx) > max(58, screenW * 0.16) || (-predDx) > max(100, screenW * 0.28))
+
+                if validRightSwipe {
+                    triggerSwipeReturnToHub(targetOffset: screenW)
+                } else if validLeftSwipe {
+                    triggerSwipeReturnToHub(targetOffset: -screenW)
+                } else if swipeBackOffset != 0 {
+                    withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
+                        swipeBackOffset = 0
+                    }
+                }
+            }
+    }
+
+    private func triggerSwipeReturnToHub(targetOffset: CGFloat) {
+        isReturningViaSwipe = true
+        withAnimation(.easeOut(duration: 0.16)) {
+            swipeBackOffset = targetOffset
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+            if engine.activeScreen != .playHub {
+                engine.returnToPlayHub()
+            }
+            swipeBackOffset = 0
+            isReturningViaSwipe = false
         }
     }
     
