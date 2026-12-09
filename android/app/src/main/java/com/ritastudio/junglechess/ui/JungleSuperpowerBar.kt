@@ -23,6 +23,7 @@ import com.ritastudio.junglechess.model.PlayerColor
 fun JungleSuperpowerBar(
     engine: JungleGameEngine,
     onShowRules: () -> Unit,
+    onOpenCoinsShop: () -> Unit = {},
     lang: JungleLanguageManager = JungleLanguageManager.shared,
     modifier: Modifier = Modifier
 ) {
@@ -160,7 +161,11 @@ fun JungleSuperpowerBar(
                         if (hintUnlockedReady) {
                             engine.executeBestAdvice()
                         } else if (!hintComputing) {
-                            engine.useBattleHintBulb()
+                            if (engine.freeHintBulbsRemaining > 0) {
+                                engine.useBattleHintBulb()
+                            } else {
+                                onOpenCoinsShop()
+                            }
                         }
                     },
                     enabled = !controlsLocked && !hintComputing,

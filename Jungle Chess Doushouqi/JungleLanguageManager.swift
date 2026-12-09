@@ -849,6 +849,18 @@ class JungleLanguageManager: ObservableObject {
         case .de: return "Verstanden, Menü"
         }
     }
+
+    var backToGameCloseBtn: String {
+        switch currentLanguage {
+        case .zhHans: return "我知道了，回到游戏"
+        case .en: return "Got it, Back to Game"
+        case .ja: return "了解・ゲームへ戻る"
+        case .ko: return "확인 · 게임으로"
+        case .es: return "Entendido, Volver"
+        case .fr: return "Compris, Retour"
+        case .de: return "Verstanden, Zurück"
+        }
+    }
     
     var highlightBtn: String {
         switch currentLanguage {
@@ -2406,27 +2418,33 @@ class JungleLanguageManager: ObservableObject {
         }
     }
 
+    func hintBulbFraction(_ count: Int) -> String {
+        return count <= 8 ? "\(count)/8" : "\(count)"
+    }
+
     func freeHintBulbsBanner(_ count: Int) -> String {
+        let frac = hintBulbFraction(count)
         switch currentLanguage {
-        case .zhHans: return "免费灯泡: \(count)/8"
-        case .en: return "Free Bulbs: \(count)/8"
-        case .ja: return "無料電球: \(count)/8"
-        case .ko: return "무료 전구: \(count)/8"
-        case .es: return "Bombillas: \(count)/8"
-        case .fr: return "Ampoules: \(count)/8"
-        case .de: return "Tipps: \(count)/8"
+        case .zhHans: return "免费灯泡: \(frac)"
+        case .en: return "Free Bulbs: \(frac)"
+        case .ja: return "無料電球: \(frac)"
+        case .ko: return "무료 전구: \(frac)"
+        case .es: return "Bombillas: \(frac)"
+        case .fr: return "Ampoules: \(frac)"
+        case .de: return "Tipps: \(frac)"
         }
     }
 
     func battleHintBulbBtn(_ count: Int) -> String {
+        let frac = hintBulbFraction(count)
         switch currentLanguage {
-        case .zhHans: return "💡 帮我走 (\(count)/8)"
-        case .en: return "💡 Hint (\(count)/8)"
-        case .ja: return "💡 ヒント (\(count)/8)"
-        case .ko: return "💡 힌트 (\(count)/8)"
-        case .es: return "💡 Pista (\(count)/8)"
-        case .fr: return "💡 Indice (\(count)/8)"
-        case .de: return "💡 Tipp (\(count)/8)"
+        case .zhHans: return "💡 帮我走 (\(frac))"
+        case .en: return "💡 Hint (\(frac))"
+        case .ja: return "💡 ヒント (\(frac))"
+        case .ko: return "💡 힌트 (\(frac))"
+        case .es: return "💡 Pista (\(frac))"
+        case .fr: return "💡 Indice (\(frac))"
+        case .de: return "💡 Tipp (\(frac))"
         }
     }
 
@@ -2684,6 +2702,381 @@ class JungleLanguageManager: ObservableObject {
         case .es: return "IA \(aiRating) · Dif \(gapStr)"
         case .fr: return "IA \(aiRating) · Écart \(gapStr)"
         case .de: return "KI \(aiRating) · Diff \(gapStr)"
+        }
+    }
+
+    func battleCoinsBarText(total: Int, round: Int, streak: Int = 0) -> String {
+        let streakTag: String = streak >= 3 ? " 🔥×2" : (streak == 2 ? " 🔥×1.5" : "")
+        switch currentLanguage {
+        case .zhHans: return "金币: \(total) · 本局 +\(round)\(streakTag)"
+        case .en: return "Coins: \(total) · +\(round)\(streakTag)"
+        case .ja: return "コイン: \(total) · 今局 +\(round)\(streakTag)"
+        case .ko: return "코인: \(total) · +\(round)\(streakTag)"
+        case .es: return "Monedas: \(total) · +\(round)\(streakTag)"
+        case .fr: return "Pièces : \(total) · +\(round)\(streakTag)"
+        case .de: return "Münzen: \(total) · +\(round)\(streakTag)"
+        }
+    }
+
+    func totalCoinsBadge(_ total: Int) -> String {
+        switch currentLanguage {
+        case .zhHans: return "累计金币 \(total)"
+        case .en: return "Coins \(total)"
+        case .ja: return "コイン \(total)"
+        case .ko: return "코인 \(total)"
+        case .es: return "Monedas \(total)"
+        case .fr: return "Pièces \(total)"
+        case .de: return "Münzen \(total)"
+        }
+    }
+
+    func victoryCoinsSummary(round: Int, total: Int, chestBonus: Int = 0, streak: Int = 0) -> String {
+        let multSuffix = streak >= 3 ? " 🔥×2" : (streak == 2 ? " 🔥×1.5" : "")
+        if chestBonus > 0 {
+            switch currentLanguage {
+            case .zhHans: return "本局 +\(round)（含宝箱 +\(chestBonus)\(multSuffix)）· 余额 \(total)"
+            case .en: return "Round +\(round) (Chest +\(chestBonus)\(multSuffix)) · Coins \(total)"
+            case .ja: return "今局 +\(round)（宝箱 +\(chestBonus)\(multSuffix)）· 所持 \(total)"
+            case .ko: return "이번 판 +\(round) (상자 +\(chestBonus)\(multSuffix)) · 보유 \(total)"
+            case .es: return "Partida +\(round) (Cofre +\(chestBonus)\(multSuffix)) · Total \(total)"
+            case .fr: return "Partie +\(round) (Coffre +\(chestBonus)\(multSuffix)) · Total \(total)"
+            case .de: return "Runde +\(round) (Truhe +\(chestBonus)\(multSuffix)) · Gesamt \(total)"
+            }
+        }
+        switch currentLanguage {
+        case .zhHans: return "本局吃子 +\(round) 金币 · 余额 \(total) 金币"
+        case .en: return "Round +\(round) Coins · Coins \(total)"
+        case .ja: return "今局 +\(round) コイン · 所持 \(total) コイン"
+        case .ko: return "이번 판 +\(round) 코인 · 보유 \(total) 코인"
+        case .es: return "Esta partida +\(round) · Total \(total)"
+        case .fr: return "Cette partie +\(round) · Total \(total)"
+        case .de: return "Diese Runde +\(round) · Gesamt \(total)"
+        }
+    }
+
+    var coinsDialogTitle: String {
+        switch currentLanguage {
+        case .zhHans: return "金币工坊与战绩"
+        case .en: return "Coins Workshop & Stats"
+        case .ja: return "コイン工房・戦績"
+        case .ko: return "코인 공방 & 기록"
+        case .es: return "Taller de Monedas"
+        case .fr: return "Atelier & Pièces"
+        case .de: return "Münzen-Werkstatt"
+        }
+    }
+
+    var totalCoinsLabel: String {
+        switch currentLanguage {
+        case .zhHans: return "当前可用金币"
+        case .en: return "Available Coins"
+        case .ja: return "所持コイン"
+        case .ko: return "보유 코인"
+        case .es: return "Monedas Actuales"
+        case .fr: return "Pièces Disponibles"
+        case .de: return "Verfügbare Münzen"
+        }
+    }
+
+    var roundCoinsLabel: String {
+        switch currentLanguage {
+        case .zhHans: return "本局赚取金币"
+        case .en: return "This Game"
+        case .ja: return "今局の獲得"
+        case .ko: return "이번 판 획득"
+        case .es: return "Esta Partida"
+        case .fr: return "Cette Partie"
+        case .de: return "Diese Runde"
+        }
+    }
+
+    var battleWinsLabel: String {
+        switch currentLanguage {
+        case .zhHans: return "对战累计胜场"
+        case .en: return "Battle Wins"
+        case .ja: return "バトル勝利数"
+        case .ko: return "대전 승리 수"
+        case .es: return "Victorias"
+        case .fr: return "Victoires"
+        case .de: return "Siege"
+        }
+    }
+
+    func streakBadgeText(_ streak: Int) -> String {
+        if streak >= 3 {
+            switch currentLanguage {
+            case .zhHans: return "🔥 \(streak) 连胜（赏金 ×2）"
+            case .en: return "🔥 \(streak) Win Streak (×2 Coins)"
+            case .ja: return "🔥 \(streak) 連勝（報酬 ×2）"
+            case .ko: return "🔥 \(streak)연승 (보상 ×2)"
+            case .es: return "🔥 Racha \(streak) (×2)"
+            case .fr: return "🔥 Série \(streak) (×2)"
+            case .de: return "🔥 \(streak)er Serie (×2)"
+            }
+        } else if streak == 2 {
+            switch currentLanguage {
+            case .zhHans: return "🔥 2 连胜（赏金 ×1.5）"
+            case .en: return "🔥 2 Win Streak (×1.5 Coins)"
+            case .ja: return "🔥 2連勝（報酬 ×1.5）"
+            case .ko: return "🔥 2연승 (보상 ×1.5)"
+            case .es: return "🔥 Racha 2 (×1.5)"
+            case .fr: return "🔥 Série 2 (×1.5)"
+            case .de: return "🔥 2er Serie (×1.5)"
+            }
+        } else {
+            switch currentLanguage {
+            case .zhHans: return "连胜 \(streak)（连胜2局起享 ×1.5～×2 赏金）"
+            case .en: return "Streak \(streak) (2+ wins unlock ×1.5–×2 bonus)"
+            case .ja: return "連勝 \(streak)（2連勝以上で報酬 ×1.5〜×2）"
+            case .ko: return "연승 \(streak) (2연승 시 ×1.5~×2 보너스)"
+            case .es: return "Racha \(streak) (2+ victorias = ×1.5–×2)"
+            case .fr: return "Série \(streak) (2+ victoires = ×1.5–×2)"
+            case .de: return "Serie \(streak) (ab 2 Siegen ×1.5–×2)"
+            }
+        }
+    }
+
+    func wealthTitle(_ tierIndex: Int) -> String {
+        switch tierIndex {
+        case 4:
+            switch currentLanguage {
+            case .zhHans: return "💎 万兽传奇"
+            case .en: return "💎 Beast Legend"
+            case .ja: return "💎 万獣の伝説"
+            case .ko: return "💎 만수의 전설"
+            case .es: return "💎 Leyenda Bestia"
+            case .fr: return "💎 Légende Jungle"
+            case .de: return "💎 Bestien-Legende"
+            }
+        case 3:
+            switch currentLanguage {
+            case .zhHans: return "👑 黄金领主"
+            case .en: return "👑 Gold Lord"
+            case .ja: return "👑 黄金領主"
+            case .ko: return "👑 황금 영주"
+            case .es: return "👑 Señor Dorado"
+            case .fr: return "👑 Seigneur d'Or"
+            case .de: return "👑 Gold-Fürst"
+            }
+        case 2:
+            switch currentLanguage {
+            case .zhHans: return "🦁 赏金狮卫"
+            case .en: return "🦁 Bounty Guard"
+            case .ja: return "🦁 賞金獅子衛"
+            case .ko: return "🦁 현상금 사자"
+            case .es: return "🦁 Guardia León"
+            case .fr: return "🦁 Garde Lion"
+            case .de: return "🦁 Prämien-Löwe"
+            }
+        case 1:
+            switch currentLanguage {
+            case .zhHans: return "🐾 丛林猎手"
+            case .en: return "🐾 Jungle Hunter"
+            case .ja: return "🐾 密林ハンター"
+            case .ko: return "🐾 정글 사냥꾼"
+            case .es: return "🐾 Cazador Selva"
+            case .fr: return "🐾 Chasseur Jungle"
+            case .de: return "🐾 Dschungel-Jäger"
+            }
+        default:
+            switch currentLanguage {
+            case .zhHans: return "🌱 见习小兽"
+            case .en: return "🌱 Scout Novice"
+            case .ja: return "🌱 見習い獣"
+            case .ko: return "🌱 견습 야수"
+            case .es: return "🌱 Aprendiz"
+            case .fr: return "🌱 Apprenti"
+            case .de: return "🌱 Neuling"
+            }
+        }
+    }
+
+    var redeemSectionTitle: String {
+        switch currentLanguage {
+        case .zhHans: return "🎁 金币兑换实用道具"
+        case .en: return "🎁 Redeem Battle Boosts"
+        case .ja: return "🎁 コインでアイテム交換"
+        case .ko: return "🎁 코인 아이템 교환"
+        case .es: return "🎁 Canjear Ventajas"
+        case .fr: return "🎁 Échanger des Bonus"
+        case .de: return "🎁 Extras freischalten"
+        }
+    }
+
+    var redeemBulbTitle: String {
+        switch currentLanguage {
+        case .zhHans: return "💡 提示灯泡 +1"
+        case .en: return "💡 Hint Bulb +1"
+        case .ja: return "💡 ヒント電球 +1"
+        case .ko: return "💡 힌트 전구 +1"
+        case .es: return "💡 Bombilla +1"
+        case .fr: return "💡 Ampoule +1"
+        case .de: return "💡 Tipp-Lampe +1"
+        }
+    }
+
+    func redeemBulbDesc(_ cost: Int) -> String {
+        switch currentLanguage {
+        case .zhHans: return "花 \(cost) 金币增加 1 个「帮我走」提示"
+        case .en: return "Spend \(cost) Coins for 1 extra Hint Bulb"
+        case .ja: return "\(cost)コインでヒント電球を1個追加"
+        case .ko: return "\(cost)코인으로 힌트 전구 1개 추가"
+        case .es: return "Usa \(cost) monedas para +1 bombilla"
+        case .fr: return "\(cost) pièces pour +1 ampoule d'indice"
+        case .de: return "\(cost) Münzen für +1 Tipp-Lampe"
+        }
+    }
+
+    var redeemSkillsTitle: String {
+        switch currentLanguage {
+        case .zhHans: return "⚡ 补满本局三项神技"
+        case .en: return "⚡ Refill 3 Superpowers"
+        case .ja: return "⚡ 今局の3特技を補充"
+        case .ko: return "⚡ 이번 판 3대 스킬 충전"
+        case .es: return "⚡ Recargar 3 Poderes"
+        case .fr: return "⚡ Recharger 3 Pouvoirs"
+        case .de: return "⚡ 3 Kräfte auffüllen"
+        }
+    }
+
+    func redeemSkillsDesc(_ cost: Int) -> String {
+        switch currentLanguage {
+        case .zhHans: return "花 \(cost) 金币将本局 🛡️/✨/❄️ 补满为 1 次"
+        case .en: return "Spend \(cost) Coins to refill 🛡️/✨/❄️ this match"
+        case .ja: return "\(cost)コインで今局の🛡️/✨/❄️を各1回に回復"
+        case .ko: return "\(cost)코인으로 🛡️/✨/❄️ 1회씩 충전"
+        case .es: return "\(cost) monedas para recargar 🛡️/✨/❄️"
+        case .fr: return "\(cost) pièces pour recharger 🛡️/✨/❄️"
+        case .de: return "\(cost) Münzen für 🛡️/✨/❄️ Nachschub"
+        }
+    }
+
+    var themesSectionTitle: String {
+        switch currentLanguage {
+        case .zhHans: return "🎨 丛林棋盘主题皮肤"
+        case .en: return "🎨 Board Themes"
+        case .ja: return "🎨 盤面テーマ"
+        case .ko: return "🎨 보드 테마"
+        case .es: return "🎨 Temas del Tablero"
+        case .fr: return "🎨 Thèmes du Plateau"
+        case .de: return "🎨 Brett-Designs"
+        }
+    }
+
+    func boardThemeName(_ key: String) -> String {
+        switch key {
+        case "moonlightGrove":
+            switch currentLanguage {
+            case .zhHans: return "月夜幽林"
+            case .en: return "Moonlight Grove"
+            case .ja: return "月夜の幽林"
+            case .ko: return "달빛 숲"
+            case .es: return "Bosque Lunar"
+            case .fr: return "Bosquet Lunaire"
+            case .de: return "Mondlicht-Hain"
+            }
+        case "goldenTemple":
+            switch currentLanguage {
+            case .zhHans: return "黄金神殿"
+            case .en: return "Golden Temple"
+            case .ja: return "黄金神殿"
+            case .ko: return "황금 신전"
+            case .es: return "Templo Dorado"
+            case .fr: return "Temple Doré"
+            case .de: return "Goldener Tempel"
+            }
+        case "autumnMaple":
+            switch currentLanguage {
+            case .zhHans: return "秋日枫林"
+            case .en: return "Autumn Maple"
+            case .ja: return "秋の紅葉林"
+            case .ko: return "가을 단풍"
+            case .es: return "Otoño Carmesí"
+            case .fr: return "Érable d'Automne"
+            case .de: return "Herbst-Ahorn"
+            }
+        default:
+            switch currentLanguage {
+            case .zhHans: return "翡翠森境"
+            case .en: return "Emerald Forest"
+            case .ja: return "翡翠の森"
+            case .ko: return "에메랄드 숲"
+            case .es: return "Bosque Esmeralda"
+            case .fr: return "Forêt Émeraude"
+            case .de: return "Smaragd-Wald"
+            }
+        }
+    }
+
+    var themeInUseBadge: String {
+        switch currentLanguage {
+        case .zhHans: return "使用中"
+        case .en: return "Active"
+        case .ja: return "使用中"
+        case .ko: return "적용 중"
+        case .es: return "En uso"
+        case .fr: return "Actif"
+        case .de: return "Aktiv"
+        }
+    }
+
+    var themeUseBtn: String {
+        switch currentLanguage {
+        case .zhHans: return "切换"
+        case .en: return "Equip"
+        case .ja: return "切替"
+        case .ko: return "선택"
+        case .es: return "Usar"
+        case .fr: return "Utiliser"
+        case .de: return "Wählen"
+        }
+    }
+
+    func redeemActionText(_ cost: Int) -> String {
+        switch currentLanguage {
+        case .zhHans: return "兑换 \(cost)"
+        case .en: return "Get \(cost)"
+        case .ja: return "交換 \(cost)"
+        case .ko: return "교환 \(cost)"
+        case .es: return "Canjear \(cost)"
+        case .fr: return "Obtenir \(cost)"
+        case .de: return "Holen \(cost)"
+        }
+    }
+
+    func unlockThemeActionText(_ cost: Int) -> String {
+        switch currentLanguage {
+        case .zhHans: return "解锁 \(cost)"
+        case .en: return "Unlock \(cost)"
+        case .ja: return "解放 \(cost)"
+        case .ko: return "해금 \(cost)"
+        case .es: return "Abrir \(cost)"
+        case .fr: return "Ouvrir \(cost)"
+        case .de: return "Frei \(cost)"
+        }
+    }
+
+    var skillsAlreadyFullMsg: String {
+        switch currentLanguage {
+        case .zhHans: return "技能未消耗"
+        case .en: return "Full"
+        case .ja: return "満タン"
+        case .ko: return "가득 참"
+        case .es: return "Lleno"
+        case .fr: return "Plein"
+        case .de: return "Voll"
+        }
+    }
+
+    var coinsRuleDesc: String {
+        switch currentLanguage {
+        case .zhHans: return "赏金规则：鼠/猫/狗/狼 +1 · 豹/虎/狮 +2 · 象 +3 · 鼠吃象暴击 +5！获胜送通关宝箱，连胜赏金 ×1.5～×2；输棋只清连胜，绝不扣币！"
+        case .en: return "Bounties: Rat–Wolf +1 · Leopard–Lion +2 · Elephant +3 · Rat-eats-Elephant Crit +5! Win chests & up to ×2 streak bonus. Losses never deduct coins!"
+        case .ja: return "報酬：鼠〜狼 +1・豹〜獅 +2・象 +3・鼠が象を撃破で +5！勝利宝箱＆連勝×2倍あり。敗北でもコインは一切減りません！"
+        case .ko: return "보상: 쥐~늑대 +1 · 표범~사자 +2 · 코끼리 +3 · 쥐의 코끼리 격파 +5! 승리 보물상자 & 최대 2배 연승! 패배해도 코인은 깎이지 않습니다!"
+        case .es: return "Recompensas: Rata–Lobo +1 · Leopardo–León +2 · Elefante +3 · ¡Rata vs Elefante +5! Cofres y racha hasta ×2. ¡Perder nunca resta monedas!"
+        case .fr: return "Primes : Rat–Loup +1 · Léopard–Lion +2 · Éléphant +3 · Rat sur Éléphant +5 ! Coffres et série jusqu'à ×2. Aucune perte en cas de défaite !"
+        case .de: return "Belohnung: Ratte–Wolf +1 · Leopard–Löwe +2 · Elefant +3 · Ratte schlägt Elefant +5! Truhen & bis ×2 Serie. Niederlagen kosten nie Münzen!"
         }
     }
 }

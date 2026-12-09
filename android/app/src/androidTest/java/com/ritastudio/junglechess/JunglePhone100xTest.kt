@@ -237,6 +237,17 @@ class JunglePhone100xTest {
                 composeRule.onNodeWithText("对手战力 500 · 分差 -700").assertIsDisplayed()
                 composeRule.onAllNodesWithText(lang.undoBtn).assertCountEquals(0)
                 composeRule.onAllNodesWithText(lang.battleNoUndoBadge).assertCountEquals(0)
+                if (cycle == 1) {
+                    // Tap top-left Lv badge in Play mode -> 38 levels modal with "我知道了，回到游戏"
+                    composeRule.onNodeWithContentDescription(lang.levelSelectTitle).performClick()
+                    composeRule.waitUntil(3000) {
+                        composeRule.onAllNodesWithText("Lv.1").fetchSemanticsNodes().isNotEmpty()
+                    }
+                    composeRule.onNodeWithText("我知道了，回到游戏").assertIsDisplayed().performClick()
+                    composeRule.waitUntil(3000) {
+                        composeRule.onAllNodesWithText("我知道了，回到游戏").fetchSemanticsNodes().isEmpty()
+                    }
+                }
 
                 // Back Home
                 composeRule.onNodeWithContentDescription(lang.backToPlayHubLabel).performClick()

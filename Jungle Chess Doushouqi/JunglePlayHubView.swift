@@ -40,6 +40,7 @@ struct JunglePlayHubView: View {
     @ObservedObject private var lang = JungleLanguageManager.shared
     let onShowRules: () -> Void
     @State private var showLevelGrid = false
+    @State private var showCoinsSheet = false
 
     var body: some View {
         let selectedLevel = engine.currentBattleLevel
@@ -63,6 +64,9 @@ struct JunglePlayHubView: View {
                 showLevelGrid = false
                 engine.enterBattleMode(level: lv, vsAI: true)
             }
+        }
+        .sheet(isPresented: $showCoinsSheet) {
+            JungleCoinsSheet(engine: engine)
         }
     }
 
@@ -174,11 +178,17 @@ struct JunglePlayHubView: View {
                             }
                             .frame(width: 44, height: 4)
 
-                            Text("\(engine.clearedLevelCount)/38")
-                                .font(.system(size: 8.5, weight: .bold))
-                                .foregroundColor(Color(red: 0.65, green: 0.84, blue: 0.65))
-                                .lineLimit(1)
-                                .fixedSize()
+                            HStack(spacing: 3) {
+                                Text("\(engine.clearedLevelCount)/38 ·")
+                                    .font(.system(size: 8.5, weight: .bold))
+                                    .foregroundColor(Color(red: 0.65, green: 0.84, blue: 0.65))
+                                JungleGoldCoinIcon(size: 10.5)
+                                Text("\(engine.totalCoins)")
+                                    .font(.system(size: 8.5, weight: .black, design: .rounded))
+                                    .foregroundColor(Color(red: 1.0, green: 0.88, blue: 0.45))
+                            }
+                            .lineLimit(1)
+                            .fixedSize()
                         }
                     }
                 }
@@ -197,19 +207,22 @@ struct JunglePlayHubView: View {
             Spacer(minLength: 4)
 
             HStack(spacing: 4) {
-                Text("💡 \(engine.freeHintBulbsRemaining)/8")
-                    .font(.system(size: 10.5, weight: .black, design: .rounded))
-                    .foregroundColor(engine.freeHintBulbsRemaining > 0 ? Color(red: 1.0, green: 0.88, blue: 0.51) : Color.gray)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .padding(.horizontal, 7)
-                    .frame(height: 30)
-                    .background(Color(red: 0.11, green: 0.14, blue: 0.09).opacity(0.84))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 13)
-                            .stroke(engine.freeHintBulbsRemaining > 0 ? Color(red: 1.0, green: 0.79, blue: 0.16).opacity(0.8) : Color.gray.opacity(0.45), lineWidth: 1)
-                    )
-                    .cornerRadius(13)
+                Button(action: { showCoinsSheet = true }) {
+                    Text("💡 \(lang.hintBulbFraction(engine.freeHintBulbsRemaining))")
+                        .font(.system(size: 10.5, weight: .black, design: .rounded))
+                        .foregroundColor(engine.freeHintBulbsRemaining > 0 ? Color(red: 1.0, green: 0.88, blue: 0.51) : Color.gray)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.horizontal, 7)
+                        .frame(height: 30)
+                        .background(Color(red: 0.11, green: 0.14, blue: 0.09).opacity(0.84))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 13)
+                                .stroke(engine.freeHintBulbsRemaining > 0 ? Color(red: 1.0, green: 0.79, blue: 0.16).opacity(0.8) : Color.gray.opacity(0.45), lineWidth: 1)
+                        )
+                        .cornerRadius(13)
+                }
+                .buttonStyle(.plain)
 
                 Button(action: { engine.toggleSoundMute() }) {
                     Image(systemName: engine.isSoundMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
@@ -582,6 +595,7 @@ private struct JungleLivingAnimalsStageView: View {
 struct JungleLevelSelectSheet: View {
     @ObservedObject var engine: JungleGameEngine
     @ObservedObject private var lang = JungleLanguageManager.shared
+    var closeButtonTitle: String? = nil
     let onSelectAndPlay: (Int) -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -595,10 +609,23 @@ struct JungleLevelSelectSheet: View {
         NavigationView {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("\(lang.levelClearedCountText(engine.clearedLevelCount)) · \(lang.levelOrderSubtitle(JungleLevelSystem.playerBaseRating))")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(Color(red: 0.33, green: 0.55, blue: 0.18))
-                        .padding(.horizontal, 14)
+                    HStack(spacing: 6) {
+                        Text("\(lang.levelClearedCountText(engine.clearedLevelCount)) · \(lang.levelOrderSubtitle(JungleLevelSystem.playerBaseRating))")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(Color(red: 0.33, green: 0.55, blue: 0.18))
+                        Spacer()
+                        HStack(spacing: 4) {
+                            JungleGoldCoinIcon(size: 12)
+                            Text(lang.totalCoinsBadge(engine.totalCoins))
+                                .font(.system(size: 10.5, weight: .black))
+                                .foregroundColor(Color(red: 0.72, green: 0.43, blue: 0.0))
+                        }
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Color(red: 1.0, green: 0.96, blue: 0.82))
+                        .cornerRadius(6)
+                    }
+                    .padding(.horizontal, 14)
 
                     LazyVGrid(columns: columns, spacing: 8) {
                         ForEach(JungleLevelSystem.minLevel...JungleLevelSystem.maxLevel, id: \.self) { lv in
@@ -616,7 +643,7 @@ struct JungleLevelSelectSheet: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(lang.closeBtn) { dismiss() }
+                    Button(closeButtonTitle ?? lang.closeBtn) { dismiss() }
                 }
             }
         }
@@ -699,5 +726,277 @@ struct JungleLevelSelectSheet: View {
         }
         .disabled(!isUnlocked)
         .buttonStyle(.plain)
+    }
+}
+
+struct JungleGoldCoinIcon: View {
+    var size: CGFloat = 14
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [
+                            Color(red: 1.0, green: 0.96, blue: 0.60),
+                            Color(red: 1.0, green: 0.80, blue: 0.16),
+                            Color(red: 0.84, green: 0.52, blue: 0.02)
+                        ],
+                        center: .topLeading,
+                        startRadius: 1,
+                        endRadius: size
+                    )
+                )
+            Circle()
+                .stroke(Color(red: 0.65, green: 0.36, blue: 0.0), lineWidth: max(0.8, size * 0.08))
+            Circle()
+                .stroke(Color(red: 1.0, green: 0.95, blue: 0.70).opacity(0.8), lineWidth: max(0.5, size * 0.05))
+                .padding(size * 0.16)
+            Text("¥")
+                .font(.system(size: size * 0.56, weight: .black, design: .rounded))
+                .foregroundColor(Color(red: 0.58, green: 0.30, blue: 0.0))
+        }
+        .frame(width: size, height: size)
+        .shadow(color: Color.black.opacity(0.22), radius: 1, y: 0.5)
+    }
+}
+
+struct JungleCoinsSheet: View {
+    @ObservedObject var engine: JungleGameEngine
+    @ObservedObject private var lang = JungleLanguageManager.shared
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let wealthTier = JungleLevelSystem.wealthTierIndex(for: engine.lifetimeCoins)
+        NavigationView {
+            ScrollView {
+                VStack(spacing: 12) {
+                    // 1. 财富总览与称号、连胜徽章
+                    VStack(spacing: 10) {
+                        HStack(spacing: 10) {
+                            JungleGoldCoinIcon(size: 46)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(lang.wealthTitle(wealthTier))
+                                    .font(.system(size: 13, weight: .black))
+                                    .foregroundColor(Color(red: 0.72, green: 0.43, blue: 0.0))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(Color(red: 1.0, green: 0.96, blue: 0.82))
+                                    .cornerRadius(8)
+
+                                Text(lang.streakBadgeText(engine.battleWinStreak))
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundColor(engine.battleWinStreak >= 2 ? Color(red: 0.85, green: 0.28, blue: 0.0) : .secondary)
+                                    .lineLimit(2)
+                            }
+                            Spacer()
+                        }
+
+                        Divider()
+
+                        coinMetricRow(useCoinIcon: true, icon: "", title: lang.totalCoinsLabel, value: "\(engine.totalCoins)", highlight: true)
+                        coinMetricRow(useCoinIcon: false, icon: "⚔️", title: lang.roundCoinsLabel, value: "+\(engine.battleRoundCoins)", highlight: false)
+                        coinMetricRow(useCoinIcon: false, icon: "🏆", title: lang.battleWinsLabel, value: "\(engine.battleWins)", highlight: false)
+                    }
+                    .padding(14)
+                    .background(Color.white)
+                    .cornerRadius(16)
+                    .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
+
+                    // 2. 金币兑换道具（灯泡 + 补满神技）
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(lang.redeemSectionTitle)
+                            .font(.system(size: 13.5, weight: .black))
+                            .foregroundColor(Color(red: 0.12, green: 0.30, blue: 0.17))
+
+                        // 兑换灯泡
+                        let bulbCost = JungleLevelSystem.bulbRedeemCost
+                        let canBuyBulb = engine.totalCoins >= bulbCost && engine.freeHintBulbsRemaining < JungleLevelSystem.maxHintBulbsCap
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(lang.redeemBulbTitle) · 💡\(lang.hintBulbFraction(engine.freeHintBulbsRemaining))")
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundColor(Color(red: 0.12, green: 0.25, blue: 0.16))
+                                Text(lang.redeemBulbDesc(bulbCost))
+                                    .font(.system(size: 10.5))
+                                    .foregroundColor(.secondary)
+                            }
+                            Spacer()
+                            Button(action: { engine.redeemHintBulbWithCoins() }) {
+                                HStack(spacing: 4) {
+                                    JungleGoldCoinIcon(size: 12)
+                                    Text(lang.redeemActionText(bulbCost))
+                                        .font(.system(size: 11.5, weight: .black))
+                                }
+                                .foregroundColor(canBuyBulb ? .white : .secondary)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(canBuyBulb ? Color.orange : Color.gray.opacity(0.22))
+                                .cornerRadius(9)
+                            }
+                            .disabled(!canBuyBulb)
+                            .buttonStyle(.plain)
+                        }
+                        .padding(10)
+                        .background(Color(red: 0.97, green: 0.98, blue: 0.95))
+                        .cornerRadius(10)
+
+                        // 补满本局神技
+                        let skillCost = JungleLevelSystem.skillPackRedeemCost
+                        let active = engine.activeControlPlayer
+                        let missingSkill = (active == .blue)
+                            ? (engine.blueShieldSkillCount == 0 || engine.blueFrenzySkillCount == 0 || engine.blueFreezeSkillCount == 0)
+                            : (engine.redShieldSkillCount == 0 || engine.redFrenzySkillCount == 0 || engine.redFreezeSkillCount == 0)
+                        let canBuySkills = engine.canRedeemSkillPack
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(lang.redeemSkillsTitle)
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundColor(Color(red: 0.12, green: 0.25, blue: 0.16))
+                                Text(lang.redeemSkillsDesc(skillCost))
+                                    .font(.system(size: 10.5))
+                                    .foregroundColor(.secondary)
+                            }
+                            Spacer()
+                            Button(action: { engine.redeemSkillPackWithCoins() }) {
+                                HStack(spacing: 4) {
+                                    if missingSkill && engine.isBattleMode {
+                                        JungleGoldCoinIcon(size: 12)
+                                        Text(lang.redeemActionText(skillCost))
+                                            .font(.system(size: 11.5, weight: .black))
+                                    } else {
+                                        Text(lang.skillsAlreadyFullMsg)
+                                            .font(.system(size: 11, weight: .bold))
+                                    }
+                                }
+                                .foregroundColor(canBuySkills ? .white : .secondary)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(canBuySkills ? Color.indigo : Color.gray.opacity(0.22))
+                                .cornerRadius(9)
+                            }
+                            .disabled(!canBuySkills)
+                            .buttonStyle(.plain)
+                        }
+                        .padding(10)
+                        .background(Color(red: 0.97, green: 0.98, blue: 0.95))
+                        .cornerRadius(10)
+                    }
+                    .padding(14)
+                    .background(Color.white)
+                    .cornerRadius(16)
+                    .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
+
+                    // 3. 金币解锁棋盘主题皮肤
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(lang.themesSectionTitle)
+                            .font(.system(size: 13.5, weight: .black))
+                            .foregroundColor(Color(red: 0.12, green: 0.30, blue: 0.17))
+
+                        ForEach(JungleBoardTheme.allCases) { theme in
+                            let palette = JungleBoardPalette.forTheme(theme)
+                            let isUnlocked = engine.unlockedBoardThemes.contains(theme)
+                            let isActive = engine.activeBoardTheme == theme
+                            let canUnlock = engine.totalCoins >= theme.unlockCost
+
+                            HStack(spacing: 10) {
+                                ZStack {
+                                    Circle()
+                                        .fill(palette.landColor)
+                                        .frame(width: 28, height: 28)
+                                    Circle()
+                                        .fill(palette.pondColors.first ?? palette.landColor)
+                                        .frame(width: 14, height: 14)
+                                }
+                                .overlay(Circle().stroke(palette.borderColor, lineWidth: 1.5))
+
+                                Text(lang.boardThemeName(theme.rawValue))
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundColor(Color(red: 0.12, green: 0.25, blue: 0.16))
+
+                                Spacer()
+
+                                Button(action: { engine.selectOrUnlockBoardTheme(theme) }) {
+                                    HStack(spacing: 4) {
+                                        if isActive {
+                                            Text("✓ \(lang.themeInUseBadge)")
+                                                .font(.system(size: 11, weight: .black))
+                                        } else if isUnlocked {
+                                            Text(lang.themeUseBtn)
+                                                .font(.system(size: 11, weight: .bold))
+                                        } else {
+                                            Text("🔒")
+                                                .font(.system(size: 10))
+                                            JungleGoldCoinIcon(size: 11.5)
+                                            Text(lang.unlockThemeActionText(theme.unlockCost))
+                                                .font(.system(size: 11, weight: .black))
+                                        }
+                                    }
+                                    .foregroundColor(isActive ? Color(red: 0.11, green: 0.45, blue: 0.20) : (isUnlocked || canUnlock ? .white : .secondary))
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background(
+                                        isActive
+                                        ? Color(red: 0.85, green: 0.96, blue: 0.87)
+                                        : (isUnlocked ? Color(red: 0.18, green: 0.49, blue: 0.20)
+                                           : (canUnlock ? Color(red: 0.82, green: 0.49, blue: 0.0) : Color.gray.opacity(0.22)))
+                                    )
+                                    .cornerRadius(9)
+                                }
+                                .disabled(!isUnlocked && !canUnlock)
+                                .buttonStyle(.plain)
+                            }
+                            .padding(9)
+                            .background(Color(red: 0.97, green: 0.98, blue: 0.95))
+                            .cornerRadius(10)
+                        }
+                    }
+                    .padding(14)
+                    .background(Color.white)
+                    .cornerRadius(16)
+                    .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
+
+                    Text(lang.coinsRuleDesc)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundColor(Color(red: 0.15, green: 0.38, blue: 0.22))
+                        .multilineTextAlignment(.center)
+                        .padding(12)
+                        .frame(maxWidth: .infinity)
+                        .background(Color(red: 0.90, green: 0.96, blue: 0.91))
+                        .cornerRadius(12)
+                }
+                .padding(16)
+            }
+            .background(Color(red: 0.96, green: 0.97, blue: 0.94).ignoresSafeArea())
+            .navigationTitle(lang.coinsDialogTitle)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(lang.backToGameCloseBtn) { dismiss() }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func coinMetricRow(useCoinIcon: Bool, icon: String, title: String, value: String, highlight: Bool) -> some View {
+        HStack(spacing: 6) {
+            if useCoinIcon {
+                JungleGoldCoinIcon(size: 17)
+            } else {
+                Text(icon)
+                    .font(.system(size: 14))
+            }
+            Text(title)
+                .font(.system(size: 13.5, weight: .bold))
+                .foregroundColor(Color(red: 0.12, green: 0.25, blue: 0.16))
+            Spacer()
+            Text(value)
+                .font(.system(size: highlight ? 19 : 15, weight: .black, design: .rounded))
+                .foregroundColor(highlight ? Color(red: 0.80, green: 0.45, blue: 0.0) : Color(red: 0.18, green: 0.49, blue: 0.20))
+        }
+        .padding(.vertical, 2)
     }
 }

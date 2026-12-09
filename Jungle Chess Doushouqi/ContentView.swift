@@ -1331,6 +1331,14 @@ class JungleGameEngine: ObservableObject {
     @Published var clearedLevelCount: Int = 0
     @Published var freeHintBulbsRemaining: Int = JungleLevelSystem.initialFreeHintBulbs
     @Published var battleWins: Int = 0
+    @Published var totalCoins: Int = 0
+    @Published var lifetimeCoins: Int = 0
+    @Published var battleRoundCoins: Int = 0
+    @Published var battleWinStreak: Int = 0
+    @Published var lastVictoryChestBonus: Int = 0
+    @Published var lastCoinPopup: CoinPopupEvent? = nil
+    @Published var activeBoardTheme: JungleBoardTheme = .emeraldForest
+    @Published var unlockedBoardThemes: Set<JungleBoardTheme> = [.emeraldForest]
     @Published var battleHintUnlockedThisTurn: Bool = false
     @Published var battleHintBlockedNotice: Bool = false
     @Published var battleLevelUpMessage: String? = nil
@@ -1357,6 +1365,11 @@ class JungleGameEngine: ObservableObject {
         self.clearedLevelCount = store.clearedLevelCount
         self.freeHintBulbsRemaining = store.freeHintBulbs
         self.battleWins = store.battleWins
+        self.totalCoins = store.totalCoins
+        self.lifetimeCoins = store.lifetimeCoins
+        self.battleWinStreak = store.battleWinStreak
+        self.activeBoardTheme = store.activeBoardTheme
+        self.unlockedBoardThemes = store.unlockedBoardThemes
         if CommandLine.arguments.contains("-mockOpponentMove") || CommandLine.arguments.contains("-mockMidGame") {
             self.activeScreen = .learning
         }
@@ -1403,6 +1416,9 @@ class JungleGameEngine: ObservableObject {
         gameEpoch &+= 1
         isThinking = false
         currentBattleLevel = progressStore.selectedLevel
+        battleRoundCoins = 0
+        lastVictoryChestBonus = 0
+        lastCoinPopup = nil
         battleHintUnlockedThisTurn = false
         battleHintBlockedNotice = false
         optimalAdvice = nil
@@ -1425,6 +1441,14 @@ class JungleGameEngine: ObservableObject {
         clearedLevelCount = progressStore.clearedLevelCount
         freeHintBulbsRemaining = progressStore.freeHintBulbs
         battleWins = progressStore.battleWins
+        totalCoins = progressStore.totalCoins
+        lifetimeCoins = progressStore.lifetimeCoins
+        battleWinStreak = progressStore.battleWinStreak
+        activeBoardTheme = progressStore.activeBoardTheme
+        unlockedBoardThemes = progressStore.unlockedBoardThemes
+        battleRoundCoins = 0
+        lastVictoryChestBonus = 0
+        lastCoinPopup = nil
         battleHintUnlockedThisTurn = false
         battleHintBlockedNotice = false
         battleLevelUpMessage = nil
@@ -1477,12 +1501,122 @@ class JungleGameEngine: ObservableObject {
 
         if isBattleMode && isVsAI && victor == .blue {
             recordBattleVictory()
+        } else if isBattleMode && isVsAI && victor == .red {
+            // 败局只清零连胜倍率，绝不扣除已有金币（且永不为负）
+            battleWinStreak = 0
+            progressStore.battleWinStreak = 0
+            lastVictoryChestBonus = 0
         }
+    }
+
+    private func grantEarnedCoins(_ earned: Int) {
+        guard earned > 0 else { return }
+        battleRoundCoins += earned
+        let nextTotal = max(0, totalCoins + earned)
+        totalCoins = nextTotal
+        progressStore.totalCoins = nextTotal
+        let nextLifetime = max(lifetimeCoins + earned, nextTotal)
+        lifetimeCoins = nextLifetime
+        progressStore.lifetimeCoins = nextLifetime
+    }
+
+    /// 阶梯赏金 + 鼠吃象暴击 + 连胜倍率 + 棋盘飘字事件（只在对战模式玩家吃敌子时发放）
+    private func awardCaptureCoinIfEligible(capturedPiece: Piece?, attacker: AnimalType, by mover: Player, at position: Position) {
+        guard isBattleMode, let captured = capturedPiece, captured.owner != mover else { return }
+        guard !isVsAI || mover == .blue else { return }
+        let (baseCoins, isCrit) = JungleLevelSystem.baseCaptureReward(attackerRank: attacker.rawValue, capturedRank: captured.type.rawValue)
+        let earned = JungleLevelSystem.applyStreakMultiplier(baseCoins: baseCoins, streak: battleWinStreak)
+        grantEarnedCoins(earned)
+        lastCoinPopup = CoinPopupEvent(
+            id: UUID(),
+            positionRow: position.row,
+            positionCol: position.col,
+            amount: earned,
+            isCrit: isCrit
+        )
+    }
+
+    /// 用金币兑换 1 个提示灯泡（余额不足时绝不扣为负数）
+    @discardableResult
+    func redeemHintBulbWithCoins() -> Bool {
+        let cost = JungleLevelSystem.bulbRedeemCost
+        guard totalCoins >= cost, freeHintBulbsRemaining < JungleLevelSystem.maxHintBulbsCap else { return false }
+        let nextTotal = max(0, totalCoins - cost)
+        totalCoins = nextTotal
+        progressStore.totalCoins = nextTotal
+        let nextBulbs = min(JungleLevelSystem.maxHintBulbsCap, freeHintBulbsRemaining + 1)
+        freeHintBulbsRemaining = nextBulbs
+        progressStore.freeHintBulbs = nextBulbs
+        battleHintBlockedNotice = false
+        playSound(type: .select)
+        return true
+    }
+
+    var canRedeemSkillPack: Bool {
+        let active = activeControlPlayer
+        let shield = (active == .blue) ? blueShieldSkillCount : redShieldSkillCount
+        let frenzy = (active == .blue) ? blueFrenzySkillCount : redFrenzySkillCount
+        let freeze = (active == .blue) ? blueFreezeSkillCount : redFreezeSkillCount
+        let missingAny = (shield == 0 || frenzy == 0 || freeze == 0)
+        return isBattleMode && winner == nil && !isDraw && !isThinking && missingAny
+            && totalCoins >= JungleLevelSystem.skillPackRedeemCost
+    }
+
+    /// 用金币补满当前对局己方三项神技次数（每项恢复至至少 1 次）
+    @discardableResult
+    func redeemSkillPackWithCoins() -> Bool {
+        guard canRedeemSkillPack else { return false }
+        let cost = JungleLevelSystem.skillPackRedeemCost
+        let nextTotal = max(0, totalCoins - cost)
+        totalCoins = nextTotal
+        progressStore.totalCoins = nextTotal
+        if activeControlPlayer == .blue {
+            blueShieldSkillCount = max(1, blueShieldSkillCount)
+            blueFrenzySkillCount = max(1, blueFrenzySkillCount)
+            blueFreezeSkillCount = max(1, blueFreezeSkillCount)
+        } else {
+            redShieldSkillCount = max(1, redShieldSkillCount)
+            redFrenzySkillCount = max(1, redFrenzySkillCount)
+            redFreezeSkillCount = max(1, redFreezeSkillCount)
+        }
+        playSound(type: .win)
+        return true
+    }
+
+    /// 切换已解锁棋盘主题，或消费金币永久解锁新主题
+    @discardableResult
+    func selectOrUnlockBoardTheme(_ theme: JungleBoardTheme) -> Bool {
+        if unlockedBoardThemes.contains(theme) {
+            activeBoardTheme = theme
+            progressStore.activeBoardTheme = theme
+            playSound(type: .select)
+            return true
+        }
+        let cost = theme.unlockCost
+        guard totalCoins >= cost else { return false }
+        let nextTotal = max(0, totalCoins - cost)
+        totalCoins = nextTotal
+        progressStore.totalCoins = nextTotal
+        var nextUnlocked = unlockedBoardThemes
+        nextUnlocked.insert(theme)
+        unlockedBoardThemes = nextUnlocked
+        progressStore.unlockedBoardThemes = nextUnlocked
+        activeBoardTheme = theme
+        progressStore.activeBoardTheme = theme
+        playSound(type: .win)
+        return true
     }
 
     private func recordBattleVictory() {
         battleWins += 1
         progressStore.battleWins = battleWins
+        let nextStreak = battleWinStreak + 1
+        battleWinStreak = nextStreak
+        progressStore.battleWinStreak = nextStreak
+        let chestBonus = JungleLevelSystem.victoryChestReward(level: currentBattleLevel, winStreak: nextStreak)
+        lastVictoryChestBonus = chestBonus
+        grantEarnedCoins(chestBonus)
+
         if currentBattleLevel > clearedLevelCount {
             clearedLevelCount = currentBattleLevel
             progressStore.clearedLevelCount = clearedLevelCount
@@ -1589,6 +1723,9 @@ class JungleGameEngine: ObservableObject {
         battleHintUnlockedThisTurn = false
         battleHintBlockedNotice = false
         battleLevelUpMessage = nil
+        battleRoundCoins = 0
+        lastVictoryChestBonus = 0
+        lastCoinPopup = nil
         winAdvantagePercent = 50
         currentTurn = .blue
         
@@ -1741,6 +1878,7 @@ class JungleGameEngine: ObservableObject {
         } else {
             board.removeValue(forKey: fromPos)
             board[targetGate] = piece
+            awardCaptureCoinIfEligible(capturedPiece: existing, attacker: piece.type, by: targetPlayer, at: targetGate)
             if fromPos == frozenPiecePos {
                 frozenPiecePos = targetGate
             } else if targetGate == frozenPiecePos {
@@ -1909,6 +2047,7 @@ class JungleGameEngine: ObservableObject {
         board.removeValue(forKey: from)
         board[to] = movingPiece
         nonProgressPlies = (capturedPiece != nil) ? 0 : (nonProgressPlies + 1)
+        awardCaptureCoinIfEligible(capturedPiece: capturedPiece, attacker: movingPiece.type, by: movingPiece.owner, at: to)
         
         if capturedPiece != nil {
             playSound(type: .capture)
@@ -3303,6 +3442,8 @@ struct ContentView: View {
     @StateObject private var engine = JungleGameEngine()
     @ObservedObject private var lang = JungleLanguageManager.shared
     @State private var showRules = CommandLine.arguments.contains("-showRules")
+    @State private var showBattleLevelGrid = false
+    @State private var showCoinsSheet = false
     @State private var swipeBackOffset: CGFloat = 0
     @State private var isReturningViaSwipe = false
     
@@ -3332,8 +3473,9 @@ struct ContentView: View {
 
                 if engine.activeScreen != .playHub {
                     ZStack {
-                        LinearGradient(colors: [Color(red: 0.04, green: 0.15, blue: 0.11), Color(red: 0.06, green: 0.22, blue: 0.16)],
-                                       startPoint: .top, endPoint: .bottom)
+                        themeGameBackdrop(for: engine.activeBoardTheme,
+                                          width: screenW,
+                                          height: screenH)
                             .ignoresSafeArea()
 
                         VStack(spacing: 4) {
@@ -3368,6 +3510,12 @@ struct ContentView: View {
                         }
                         .padding(.vertical, 4)
 
+                        if engine.activeBoardTheme != .emeraldForest {
+                            IOSAmbientThemeParticlesView(theme: engine.activeBoardTheme)
+                                .ignoresSafeArea()
+                                .allowsHitTesting(false)
+                        }
+
                         if engine.winner != nil || engine.isDraw {
                             VictoryOverlay(
                                 winner: engine.winner,
@@ -3376,6 +3524,10 @@ struct ContentView: View {
                                 winReason: engine.winReason,
                                 isBattleMode: engine.isBattleMode,
                                 battleLevel: engine.currentBattleLevel,
+                                roundCoins: engine.battleRoundCoins,
+                                totalCoins: engine.totalCoins,
+                                chestBonus: engine.lastVictoryChestBonus,
+                                winStreak: engine.battleWinStreak,
                                 levelUpMessage: engine.battleLevelUpMessage,
                                 onNextLevel: { engine.startNextBattleLevel() },
                                 onReturnHub: { engine.returnToPlayHub() },
@@ -3387,13 +3539,31 @@ struct ContentView: View {
                     .simultaneousGesture(swipeToReturnGesture(screenW: screenW))
                 }
             }
-            .onChange(of: engine.activeScreen) { _, _ in
+            .onChange(of: engine.activeScreen) { _, newScreen in
                 swipeBackOffset = 0
                 isReturningViaSwipe = false
+                if newScreen == .playHub {
+                    showBattleLevelGrid = false
+                    showCoinsSheet = false
+                }
             }
         }
         .sheet(isPresented: $showRules) {
             RuleGuideView()
+        }
+        .sheet(isPresented: $showBattleLevelGrid) {
+            JungleLevelSelectSheet(
+                engine: engine,
+                closeButtonTitle: lang.backToGameCloseBtn
+            ) { lv in
+                showBattleLevelGrid = false
+                if lv != engine.currentBattleLevel || engine.winner != nil || engine.isDraw {
+                    engine.enterBattleMode(level: lv, vsAI: engine.isVsAI)
+                }
+            }
+        }
+        .sheet(isPresented: $showCoinsSheet) {
+            JungleCoinsSheet(engine: engine)
         }
     }
 
@@ -3466,12 +3636,40 @@ struct ContentView: View {
             .accessibilityLabel(lang.backToPlayHubLabel)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text((engine.isBattleMode && engine.isVsAI) ? "Lv.\(engine.currentBattleLevel) \(lang.levelTitle(engine.currentBattleLevel))" : lang.appTitle)
-                    .font(.system(size: 15.5, weight: .black, design: .rounded))
-                    .foregroundColor(Color(red: 0.91, green: 0.96, blue: 0.91))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.65)
+                if engine.isBattleMode {
+                    Button(action: { showBattleLevelGrid = true }) {
+                        HStack(spacing: 3) {
+                            Text("👑")
+                                .font(.system(size: 11))
+                            Text(engine.isVsAI ? "Lv.\(engine.currentBattleLevel) \(lang.levelTitle(engine.currentBattleLevel))" : "Lv.\(engine.currentBattleLevel) \(lang.battlePvpLabel)")
+                                .font(.system(size: 13.5, weight: .black, design: .rounded))
+                                .foregroundColor(Color(red: 1.0, green: 0.88, blue: 0.51))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.65)
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 8.5, weight: .bold))
+                                .foregroundColor(Color(red: 1.0, green: 0.88, blue: 0.51).opacity(0.85))
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color(red: 0.04, green: 0.15, blue: 0.11).opacity(0.9))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10)
+                                .stroke(Color(red: 1.0, green: 0.84, blue: 0.31).opacity(0.65), lineWidth: 1)
+                        )
+                        .cornerRadius(10)
+                    }
+                    .buttonStyle(.plain)
                     .layoutPriority(1)
+                    .accessibilityLabel(lang.levelSelectTitle)
+                } else {
+                    Text(lang.appTitle)
+                        .font(.system(size: 15.5, weight: .black, design: .rounded))
+                        .foregroundColor(Color(red: 0.91, green: 0.96, blue: 0.91))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                        .layoutPriority(1)
+                }
                 
                 HStack(spacing: 5) {
                     if engine.isVsAI {
@@ -3581,25 +3779,39 @@ struct ContentView: View {
     
     private var battleStatusBar: some View {
         HStack(spacing: 6) {
-            Text(engine.isVsAI ? "⚔️ \(lang.battleAiLabel(engine.currentBattleLevel))" : "⚔️ \(lang.battlePvpLabel)")
-                .font(.system(size: 11, weight: .black))
-                .foregroundColor(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+            Button(action: { showCoinsSheet = true }) {
+                HStack(spacing: 5) {
+                    JungleGoldCoinIcon(size: 15)
+                    Text(lang.battleCoinsBarText(total: engine.totalCoins, round: engine.battleRoundCoins, streak: engine.battleWinStreak))
+                        .font(.system(size: 11.5, weight: .black, design: .rounded))
+                        .foregroundColor(Color(red: 1.0, green: 0.89, blue: 0.45))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 5)
                 .padding(.horizontal, 8)
-                .background(Color(red: 0.11, green: 0.37, blue: 0.13))
+                .background(Color(red: 0.09, green: 0.27, blue: 0.14))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(Color(red: 1.0, green: 0.84, blue: 0.31).opacity(0.6), lineWidth: 1)
+                )
                 .cornerRadius(8)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(lang.coinsDialogTitle)
 
-            Text("💡 \(engine.freeHintBulbsRemaining)/8")
-                .font(.system(size: 10.5, weight: .black))
-                .foregroundColor(engine.freeHintBulbsRemaining > 0 ? .orange : .gray)
-                .lineLimit(1)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(engine.freeHintBulbsRemaining > 0 ? Color.white.opacity(0.92) : Color.gray.opacity(0.25))
-                .cornerRadius(8)
+            Button(action: { showCoinsSheet = true }) {
+                Text("💡 \(lang.hintBulbFraction(engine.freeHintBulbsRemaining))")
+                    .font(.system(size: 10.5, weight: .black))
+                    .foregroundColor(engine.freeHintBulbsRemaining > 0 ? .orange : .gray)
+                    .lineLimit(1)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(engine.freeHintBulbsRemaining > 0 ? Color.white.opacity(0.92) : Color.gray.opacity(0.25))
+                    .cornerRadius(8)
+            }
+            .buttonStyle(.plain)
         }
         .padding(.horizontal, 14)
     }
@@ -3940,7 +4152,11 @@ struct ContentView: View {
                     if hintReady {
                         engine.executeBestAdvice()
                     } else if !hintComputing {
-                        engine.useBattleHintBulb()
+                        if engine.freeHintBulbsRemaining > 0 {
+                            engine.useBattleHintBulb()
+                        } else {
+                            showCoinsSheet = true
+                        }
                     }
                 }) {
                     Text(hintReady ? lang.battleHintActiveBtn : (hintComputing ? "⏳ \(lang.deducingBestMove)" : lang.battleHintBulbBtn(engine.freeHintBulbsRemaining)))
@@ -4013,6 +4229,81 @@ struct ContentView: View {
 
 // MARK: - 4. 棋盘渲染
 
+struct JungleBoardPalette {
+    let boardBg: Color
+    let landColor: Color
+    let borderColor: Color
+    let landStroke: Color
+    let grassPrimary: Color
+    let grassSecondary: Color
+    let pondColors: [Color]
+
+    static func forTheme(_ theme: JungleBoardTheme) -> JungleBoardPalette {
+        switch theme {
+        case .moonlightGrove:
+            return JungleBoardPalette(
+                boardBg: Color(red: 0.04, green: 0.08, blue: 0.17),
+                landColor: Color(red: 0.09, green: 0.14, blue: 0.28),
+                borderColor: Color(red: 0.47, green: 0.53, blue: 0.80).opacity(0.60),
+                landStroke: Color(red: 0.50, green: 0.80, blue: 0.77).opacity(0.22),
+                grassPrimary: Color(red: 0.50, green: 0.80, blue: 0.77).opacity(0.45),
+                grassSecondary: Color(red: 0.62, green: 0.72, blue: 0.96).opacity(0.35),
+                pondColors: [
+                    Color(red: 0.06, green: 0.11, blue: 0.24),
+                    Color(red: 0.11, green: 0.23, blue: 0.44),
+                    Color(red: 0.15, green: 0.30, blue: 0.47),
+                    Color(red: 0.08, green: 0.16, blue: 0.31)
+                ]
+            )
+        case .goldenTemple:
+            return JungleBoardPalette(
+                boardBg: Color(red: 0.13, green: 0.11, blue: 0.05),
+                landColor: Color(red: 0.20, green: 0.17, blue: 0.08),
+                borderColor: Color(red: 1.0, green: 0.84, blue: 0.31).opacity(0.65),
+                landStroke: Color(red: 0.90, green: 0.78, blue: 0.35).opacity(0.24),
+                grassPrimary: Color(red: 0.77, green: 0.88, blue: 0.65).opacity(0.42),
+                grassSecondary: Color(red: 1.0, green: 0.88, blue: 0.45).opacity(0.32),
+                pondColors: [
+                    Color(red: 0.0, green: 0.30, blue: 0.25),
+                    Color(red: 0.0, green: 0.47, blue: 0.42),
+                    Color(red: 0.15, green: 0.65, blue: 0.60),
+                    Color(red: 0.0, green: 0.36, blue: 0.31)
+                ]
+            )
+        case .autumnMaple:
+            return JungleBoardPalette(
+                boardBg: Color(red: 0.15, green: 0.07, blue: 0.05),
+                landColor: Color(red: 0.23, green: 0.11, blue: 0.09),
+                borderColor: Color(red: 1.0, green: 0.54, blue: 0.40).opacity(0.60),
+                landStroke: Color(red: 1.0, green: 0.72, blue: 0.30).opacity(0.22),
+                grassPrimary: Color(red: 1.0, green: 0.72, blue: 0.30).opacity(0.45),
+                grassSecondary: Color(red: 1.0, green: 0.54, blue: 0.40).opacity(0.35),
+                pondColors: [
+                    Color(red: 0.04, green: 0.18, blue: 0.29),
+                    Color(red: 0.07, green: 0.33, blue: 0.47),
+                    Color(red: 0.11, green: 0.43, blue: 0.55),
+                    Color(red: 0.05, green: 0.23, blue: 0.32)
+                ]
+            )
+        case .emeraldForest:
+            return JungleBoardPalette(
+                boardBg: Color(red: 0.04, green: 0.15, blue: 0.11),
+                landColor: Color(red: 0.07, green: 0.23, blue: 0.17),
+                borderColor: Color.green.opacity(0.45),
+                landStroke: Color(red: 0.51, green: 0.78, blue: 0.52).opacity(0.20),
+                grassPrimary: Color.green.opacity(0.45),
+                grassSecondary: Color(red: 0.51, green: 0.78, blue: 0.52).opacity(0.35),
+                pondColors: [
+                    Color(red: 0.0, green: 0.30, blue: 0.28),
+                    Color(red: 0.0, green: 0.43, blue: 0.46),
+                    Color(red: 0.0, green: 0.53, blue: 0.57),
+                    Color(red: 0.0, green: 0.36, blue: 0.36)
+                ]
+            )
+        }
+    }
+}
+
 struct BoardView: View {
     @ObservedObject var engine: JungleGameEngine
     let cellSize: CGFloat
@@ -4021,20 +4312,24 @@ struct BoardView: View {
     var body: some View {
         let boardW = cellSize * 7.0
         let boardH = cellSize * 9.0
+        let palette = JungleBoardPalette.forTheme(engine.activeBoardTheme)
 
         TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
             let naturePhase = (timeline.date.timeIntervalSinceReferenceDate * 1.1)
                 .truncatingRemainder(dividingBy: 2.0 * Double.pi)
 
             ZStack(alignment: .topLeading) {
+                let isScenicTheme = (engine.activeBoardTheme != .emeraldForest)
+                let pondRenderColors = isScenicTheme ? palette.pondColors.map { $0.opacity(0.82) } : palette.pondColors
+
                 // 0. 连续动态双池塘背景（波浪滚动 + 锦鲤/游鱼穿梭游动）
                 ZStack(alignment: .topLeading) {
-                    Color(red: 0.04, green: 0.15, blue: 0.11)
-                    IOSLivingPondView(phase: naturePhase, offsetSeed: 0.0)
+                    (isScenicTheme ? palette.boardBg.opacity(0.42) : palette.boardBg)
+                    IOSLivingPondView(phase: naturePhase, offsetSeed: 0.0, pondColors: pondRenderColors)
                         .frame(width: cellSize * 2.0 - 3, height: cellSize * 3.0 - 3)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                         .offset(x: cellSize * 1.0 + 1.5, y: cellSize * 3.0 + 1.5)
-                    IOSLivingPondView(phase: naturePhase, offsetSeed: 2.4)
+                    IOSLivingPondView(phase: naturePhase, offsetSeed: 2.4, pondColors: pondRenderColors)
                         .frame(width: cellSize * 2.0 - 3, height: cellSize * 3.0 - 3)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                         .offset(x: cellSize * 4.0 + 1.5, y: cellSize * 3.0 + 1.5)
@@ -4042,7 +4337,7 @@ struct BoardView: View {
                 .frame(width: boardW, height: boardH)
                 .cornerRadius(12)
 
-                // 1. 底层棋盘网格（陆地配墨绿色+小草随风飘动；河道格保持透明让鱼群清晰游过）
+                // 1. 底层棋盘网格（支持金币解锁的 4 套丛林主题 + 小草随风飘动；河道格保持透明让鱼群清晰游过）
                 VStack(spacing: 0) {
                     ForEach(0..<9, id: \.self) { r in
                         HStack(spacing: 0) {
@@ -4068,6 +4363,8 @@ struct BoardView: View {
                                          row: r,
                                          col: c,
                                          naturePhase: naturePhase,
+                                         palette: palette,
+                                         isScenicTheme: isScenicTheme,
                                          isValidTarget: engine.validMoves.contains(pos),
                                          isDangerous: engine.dangerousMoves.contains(pos),
                                          actionBadgeText: actionBadge,
@@ -4087,7 +4384,7 @@ struct BoardView: View {
                 .cornerRadius(12)
                 .overlay(
                     RoundedRectangle(cornerRadius: 12)
-                        .stroke(Color.green.opacity(0.45), lineWidth: 2)
+                        .stroke(palette.borderColor, lineWidth: 2)
                 )
                 
                 // 2. 棋子层（使用稳定 Piece ID 渲染，移动时实现丝滑飞跃/滑动过渡且无尺寸缩放）
@@ -4118,6 +4415,14 @@ struct BoardView: View {
                             engine.handleTileTap(at: pos)
                         }
                 }
+
+                // 3. 吃子爆金币飘字特效
+                if let popup = engine.lastCoinPopup {
+                    FloatingCoinBurstView(popup: popup, cellSize: cellSize)
+                        .id(popup.id)
+                        .zIndex(30)
+                        .allowsHitTesting(false)
+                }
             }
             .frame(width: boardW, height: boardH)
         }
@@ -4129,9 +4434,56 @@ struct BoardView: View {
     }
 }
 
+private struct FloatingCoinBurstView: View {
+    let popup: CoinPopupEvent
+    let cellSize: CGFloat
+    @State private var floatUp: Bool = false
+    @State private var fadeOut: Bool = false
+
+    var body: some View {
+        let baseX = min(cellSize * 6.3, max(cellSize * 0.7, (CGFloat(popup.positionCol) + 0.5) * cellSize))
+        let baseY = max(cellSize * 0.55, (CGFloat(popup.positionRow) + 0.28) * cellSize)
+
+        HStack(spacing: 3) {
+            if popup.isCrit {
+                Text("⚡")
+                    .font(.system(size: 11))
+            }
+            JungleGoldCoinIcon(size: 14)
+            Text("+\(popup.amount)")
+                .font(.system(size: 13, weight: .black, design: .rounded))
+                .foregroundColor(popup.isCrit ? .white : Color(red: 1.0, green: 0.92, blue: 0.45))
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(
+            popup.isCrit
+            ? LinearGradient(colors: [Color(red: 0.96, green: 0.32, blue: 0.05), Color(red: 0.90, green: 0.56, blue: 0.0)], startPoint: .leading, endPoint: .trailing)
+            : LinearGradient(colors: [Color(red: 0.09, green: 0.25, blue: 0.14).opacity(0.95), Color(red: 0.15, green: 0.36, blue: 0.18).opacity(0.95)], startPoint: .leading, endPoint: .trailing)
+        )
+        .overlay(
+            Capsule().stroke(Color(red: 1.0, green: 0.84, blue: 0.31), lineWidth: 1.2)
+        )
+        .clipShape(Capsule())
+        .shadow(color: .black.opacity(0.35), radius: 4, y: 2)
+        .scaleEffect(floatUp ? 1.12 : 0.72)
+        .opacity(fadeOut ? 0 : 1)
+        .position(x: baseX, y: baseY - (floatUp ? 28 : 0))
+        .onAppear {
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.65)) {
+                floatUp = true
+            }
+            withAnimation(.easeOut(duration: 0.45).delay(0.55)) {
+                fadeOut = true
+            }
+        }
+    }
+}
+
 private struct IOSLivingPondView: View {
     let phase: Double
     let offsetSeed: Double
+    let pondColors: [Color]
 
     var body: some View {
         Canvas { context, size in
@@ -4141,12 +4493,7 @@ private struct IOSLivingPondView: View {
             context.fill(
                 Path(CGRect(origin: .zero, size: size)),
                 with: .linearGradient(
-                    Gradient(colors: [
-                        Color(red: 0.0, green: 0.30, blue: 0.28),
-                        Color(red: 0.0, green: 0.43, blue: 0.46),
-                        Color(red: 0.0, green: 0.53, blue: 0.57),
-                        Color(red: 0.0, green: 0.36, blue: 0.36)
-                    ]),
+                    Gradient(colors: pondColors),
                     startPoint: .zero,
                     endPoint: CGPoint(x: 0, y: h)
                 )
@@ -4210,6 +4557,7 @@ private struct IOSLivingPondView: View {
 private struct IOSSwayingGrassView: View {
     let phase: Double
     let seed: Double
+    let palette: JungleBoardPalette
 
     var body: some View {
         Canvas { context, size in
@@ -4223,14 +4571,14 @@ private struct IOSSwayingGrassView: View {
             leftTuft.addQuadCurve(to: CGPoint(x: w * 0.08 + sway, y: h * 0.70), control: CGPoint(x: w * 0.12 + sway, y: h * 0.76))
             leftTuft.move(to: CGPoint(x: w * 0.18, y: h * 0.90))
             leftTuft.addQuadCurve(to: CGPoint(x: w * 0.24 + sway, y: h * 0.68), control: CGPoint(x: w * 0.20 + sway, y: h * 0.75))
-            context.stroke(leftTuft, with: .color(Color.green.opacity(0.45)), lineWidth: 1.5)
+            context.stroke(leftTuft, with: .color(palette.grassPrimary), lineWidth: 1.5)
 
             var rightTuft = Path()
             rightTuft.move(to: CGPoint(x: w * 0.78, y: h * 0.26))
             rightTuft.addQuadCurve(to: CGPoint(x: w * 0.72 + swayAlt, y: h * 0.12), control: CGPoint(x: w * 0.76 + swayAlt, y: h * 0.17))
             rightTuft.move(to: CGPoint(x: w * 0.83, y: h * 0.27))
             rightTuft.addQuadCurve(to: CGPoint(x: w * 0.88 + swayAlt, y: h * 0.13), control: CGPoint(x: w * 0.85 + swayAlt, y: h * 0.18))
-            context.stroke(rightTuft, with: .color(Color(red: 0.51, green: 0.78, blue: 0.52).opacity(0.35)), lineWidth: 1.3)
+            context.stroke(rightTuft, with: .color(palette.grassSecondary), lineWidth: 1.3)
         }
     }
 }
@@ -4241,6 +4589,8 @@ struct TileView: View {
     var row: Int = 0
     var col: Int = 0
     var naturePhase: Double = 0.0
+    var palette: JungleBoardPalette = JungleBoardPalette.forTheme(.emeraldForest)
+    var isScenicTheme: Bool = false
     let isValidTarget: Bool
     let isDangerous: Bool
     let actionBadgeText: String?
@@ -4254,12 +4604,12 @@ struct TileView: View {
             Rectangle()
                 .fill(tileBackgroundColor)
                 .border(
-                    tileTypeIsRiver ? Color(red: 0.30, green: 0.82, blue: 0.88).opacity(0.20) : Color(red: 0.51, green: 0.78, blue: 0.52).opacity(0.20),
+                    tileTypeIsRiver ? Color(red: 0.30, green: 0.82, blue: 0.88).opacity(0.20) : palette.landStroke,
                     width: 0.6
                 )
 
             if case .land = tileType {
-                IOSSwayingGrassView(phase: naturePhase, seed: Double(row) * 0.9 + Double(col) * 0.7)
+                IOSSwayingGrassView(phase: naturePhase, seed: Double(row) * 0.9 + Double(col) * 0.7, palette: palette)
             }
             
             switch tileType {
@@ -4371,13 +4721,19 @@ struct TileView: View {
 
     var tileBackgroundColor: Color {
         if isOpponentSource {
-            return Color(red: 0.24, green: 0.12, blue: 0.14)
+            let base = Color(red: 0.24, green: 0.12, blue: 0.14)
+            return isScenicTheme ? base.opacity(0.78) : base
         }
         switch tileType {
         case .river: return Color.clear
-        case .trap(let owner): return owner == .red ? Color(red: 0.20, green: 0.11, blue: 0.14) : Color(red: 0.07, green: 0.18, blue: 0.25)
-        case .den(let owner): return owner == .red ? Color(red: 0.29, green: 0.10, blue: 0.13) : Color(red: 0.07, green: 0.21, blue: 0.33)
-        case .land: return Color(red: 0.07, green: 0.23, blue: 0.17)
+        case .trap(let owner):
+            let base = owner == .red ? Color(red: 0.20, green: 0.11, blue: 0.14) : Color(red: 0.07, green: 0.18, blue: 0.25)
+            return isScenicTheme ? base.opacity(0.76) : base
+        case .den(let owner):
+            let base = owner == .red ? Color(red: 0.29, green: 0.10, blue: 0.13) : Color(red: 0.07, green: 0.21, blue: 0.33)
+            return isScenicTheme ? base.opacity(0.80) : base
+        case .land:
+            return isScenicTheme ? palette.landColor.opacity(0.46) : palette.landColor
         }
     }
 }
@@ -4522,6 +4878,10 @@ struct VictoryOverlay: View {
     let winReason: WinReason?
     var isBattleMode: Bool = false
     var battleLevel: Int = 1
+    var roundCoins: Int = 0
+    var totalCoins: Int = 0
+    var chestBonus: Int = 0
+    var winStreak: Int = 0
     var levelUpMessage: String? = nil
     var onNextLevel: (() -> Void)? = nil
     var onReturnHub: (() -> Void)? = nil
@@ -4572,6 +4932,20 @@ struct VictoryOverlay: View {
                     .font(.system(size: 13, weight: .medium))
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
+
+                if isBattleMode {
+                    HStack(spacing: 5) {
+                        JungleGoldCoinIcon(size: 14)
+                        Text(lang.victoryCoinsSummary(round: roundCoins, total: totalCoins, chestBonus: chestBonus, streak: winStreak))
+                            .font(.system(size: 12, weight: .black, design: .rounded))
+                            .foregroundColor(Color(red: 0.72, green: 0.43, blue: 0.0))
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .frame(maxWidth: .infinity)
+                    .background(Color(red: 1.0, green: 0.96, blue: 0.82))
+                    .cornerRadius(10)
+                }
 
                 if let msg = levelUpMessage {
                     Text(msg)
@@ -4625,6 +4999,286 @@ struct VictoryOverlay: View {
             .shadow(radius: 12)
             .padding(.horizontal, 30)
         }
+    }
+}
+
+// MARK: - 主题实景背景与轻量氛围粒子（萤火虫 / 缓慢流星 / 飘落枫叶）
+
+@ViewBuilder
+private func themeGameBackdrop(for theme: JungleBoardTheme, width: CGFloat, height: CGFloat) -> some View {
+    let imageName: String? = {
+        switch theme {
+        case .moonlightGrove: return "bg_theme_moonlight"
+        case .goldenTemple: return "bg_theme_golden"
+        case .autumnMaple: return "bg_theme_autumn"
+        case .emeraldForest: return nil
+        }
+    }()
+
+    if let imageName {
+        ZStack {
+            Image(imageName)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .frame(width: width, height: height)
+                .clipped()
+
+            LinearGradient(
+                colors: [
+                    Color.black.opacity(0.24),
+                    Color.black.opacity(0.12),
+                    Color.black.opacity(0.26)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+    } else {
+        LinearGradient(
+            colors: [Color(red: 0.04, green: 0.15, blue: 0.11), Color(red: 0.06, green: 0.22, blue: 0.16)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+}
+
+/// 主题稀疏意境粒子层（严格控制数量，柔和点缀背景而不喧宾夺主）
+struct IOSAmbientThemeParticlesView: View {
+    let theme: JungleBoardTheme
+
+    private struct FireflySpec {
+        let bx: Double
+        let by: Double
+        let driftX: Double
+        let driftY: Double
+        let speed: Double
+        let blinkSpeed: Double
+        let phase: Double
+        let radius: Double
+    }
+
+    private struct MeteorSpec {
+        let startX: Double
+        let startY: Double
+        let endX: Double
+        let endY: Double
+        let period: Double
+        let phaseOffset: Double
+        let lengthRatio: Double
+    }
+
+    private struct LeafSpec {
+        let startX: Double
+        let period: Double
+        let phaseOffset: Double
+        let swayAmp: Double
+        let swaySpeed: Double
+        let rotSpeed: Double
+        let size: Double
+        let paletteIdx: Int
+    }
+
+    private static let fireflies: [FireflySpec] = [
+        FireflySpec(bx: 0.11, by: 0.14, driftX: 0.032, driftY: 0.022, speed: 0.42, blinkSpeed: 1.35, phase: 0.4, radius: 14),
+        FireflySpec(bx: 0.87, by: 0.17, driftX: 0.028, driftY: 0.026, speed: 0.36, blinkSpeed: 1.15, phase: 1.7, radius: 13),
+        FireflySpec(bx: 0.18, by: 0.35, driftX: 0.024, driftY: 0.030, speed: 0.48, blinkSpeed: 1.55, phase: 2.9, radius: 12),
+        FireflySpec(bx: 0.83, by: 0.46, driftX: 0.030, driftY: 0.020, speed: 0.34, blinkSpeed: 1.25, phase: 4.1, radius: 14),
+        FireflySpec(bx: 0.10, by: 0.67, driftX: 0.026, driftY: 0.025, speed: 0.40, blinkSpeed: 1.45, phase: 5.2, radius: 12),
+        FireflySpec(bx: 0.89, by: 0.74, driftX: 0.025, driftY: 0.022, speed: 0.38, blinkSpeed: 1.20, phase: 0.9, radius: 13),
+        FireflySpec(bx: 0.52, by: 0.19, driftX: 0.035, driftY: 0.018, speed: 0.32, blinkSpeed: 1.10, phase: 3.4, radius: 11)
+    ]
+
+    private static let meteors: [MeteorSpec] = [
+        MeteorSpec(startX: 0.90, startY: 0.06, endX: 0.16, endY: 0.25, period: 7.2, phaseOffset: 0.12, lengthRatio: 0.16),
+        MeteorSpec(startX: 0.96, startY: 0.21, endX: 0.24, endY: 0.42, period: 8.4, phaseOffset: 0.48, lengthRatio: 0.18),
+        MeteorSpec(startX: 0.72, startY: 0.04, endX: 0.06, endY: 0.20, period: 7.8, phaseOffset: 0.82, lengthRatio: 0.14)
+    ]
+
+    private static let leaves: [LeafSpec] = [
+        LeafSpec(startX: 0.12, period: 13.5, phaseOffset: 0.08, swayAmp: 0.045, swaySpeed: 0.65, rotSpeed: 0.55, size: 13, paletteIdx: 0),
+        LeafSpec(startX: 0.88, period: 15.0, phaseOffset: 0.24, swayAmp: 0.040, swaySpeed: 0.55, rotSpeed: -0.48, size: 12, paletteIdx: 1),
+        LeafSpec(startX: 0.34, period: 16.5, phaseOffset: 0.43, swayAmp: 0.050, swaySpeed: 0.60, rotSpeed: 0.42, size: 11, paletteIdx: 2),
+        LeafSpec(startX: 0.74, period: 14.2, phaseOffset: 0.59, swayAmp: 0.038, swaySpeed: 0.70, rotSpeed: -0.58, size: 14, paletteIdx: 0),
+        LeafSpec(startX: 0.20, period: 17.5, phaseOffset: 0.76, swayAmp: 0.042, swaySpeed: 0.50, rotSpeed: 0.50, size: 12, paletteIdx: 1),
+        LeafSpec(startX: 0.91, period: 15.8, phaseOffset: 0.91, swayAmp: 0.036, swaySpeed: 0.62, rotSpeed: -0.45, size: 11, paletteIdx: 2)
+    ]
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            Canvas { context, size in
+                switch theme {
+                case .moonlightGrove:
+                    drawFireflies(context: &context, size: size, t: t)
+                case .goldenTemple:
+                    drawGoldenMeteors(context: &context, size: size, t: t)
+                case .autumnMaple:
+                    drawFallingMapleLeaves(context: &context, size: size, t: t)
+                case .emeraldForest:
+                    break
+                }
+            }
+        }
+    }
+
+    private func drawFireflies(context: inout GraphicsContext, size: CGSize, t: TimeInterval) {
+        let w = size.width
+        let h = size.height
+        for spec in Self.fireflies {
+            let cx = w * (spec.bx + sin(t * spec.speed + spec.phase) * spec.driftX)
+            let cy = h * (spec.by + cos(t * spec.speed * 0.82 + spec.phase * 1.3) * spec.driftY)
+            let blink = 0.34 + 0.66 * (0.5 + 0.5 * sin(t * spec.blinkSpeed + spec.phase))
+
+            let haloRadius = spec.radius * (0.92 + 0.16 * blink)
+            let haloRect = CGRect(
+                x: cx - haloRadius,
+                y: cy - haloRadius,
+                width: haloRadius * 2,
+                height: haloRadius * 2
+            )
+            context.fill(
+                Path(ellipseIn: haloRect),
+                with: .radialGradient(
+                    Gradient(colors: [
+                        Color(red: 0.78, green: 1.0, blue: 0.45).opacity(0.45 * blink),
+                        Color(red: 0.55, green: 0.95, blue: 0.35).opacity(0.14 * blink),
+                        Color.clear
+                    ]),
+                    center: CGPoint(x: cx, y: cy),
+                    startRadius: 0,
+                    endRadius: haloRadius
+                )
+            )
+
+            let coreRadius = 2.6
+            let coreRect = CGRect(
+                x: cx - coreRadius,
+                y: cy - coreRadius,
+                width: coreRadius * 2,
+                height: coreRadius * 2
+            )
+            context.fill(
+                Path(ellipseIn: coreRect),
+                with: .color(Color(red: 1.0, green: 0.98, blue: 0.72).opacity(0.95 * blink))
+            )
+        }
+    }
+
+    private func drawGoldenMeteors(context: inout GraphicsContext, size: CGSize, t: TimeInterval) {
+        let w = size.width
+        let h = size.height
+        let activeSpan = 0.82
+        for spec in Self.meteors {
+            let cycle = (t / spec.period + spec.phaseOffset).truncatingRemainder(dividingBy: 1.0)
+            guard cycle <= activeSpan else { continue }
+            let p = cycle / activeSpan
+            let envelope = sin(Double.pi * p)
+            guard envelope > 0.02 else { continue }
+
+            let headX = w * (spec.startX + (spec.endX - spec.startX) * p)
+            let headY = h * (spec.startY + (spec.endY - spec.startY) * p)
+            let tailProgress = max(0.0, p - spec.lengthRatio)
+            let tailX = w * (spec.startX + (spec.endX - spec.startX) * tailProgress)
+            let tailY = h * (spec.startY + (spec.endY - spec.startY) * tailProgress)
+
+            var trailPath = Path()
+            trailPath.move(to: CGPoint(x: tailX, y: tailY))
+            trailPath.addLine(to: CGPoint(x: headX, y: headY))
+
+            let twinkle = 0.78 + 0.22 * sin(t * 7.5 + spec.phaseOffset * 10.0)
+            let alpha = envelope * twinkle
+
+            context.stroke(
+                trailPath,
+                with: .linearGradient(
+                    Gradient(colors: [
+                        Color.clear,
+                        Color(red: 1.0, green: 0.78, blue: 0.25).opacity(0.32 * alpha),
+                        Color(red: 1.0, green: 0.95, blue: 0.68).opacity(0.85 * alpha)
+                    ]),
+                    startPoint: CGPoint(x: tailX, y: tailY),
+                    endPoint: CGPoint(x: headX, y: headY)
+                ),
+                style: StrokeStyle(lineWidth: 2.8, lineCap: .round)
+            )
+
+            let glowRadius = 11.0
+            context.fill(
+                Path(ellipseIn: CGRect(x: headX - glowRadius, y: headY - glowRadius, width: glowRadius * 2, height: glowRadius * 2)),
+                with: .radialGradient(
+                    Gradient(colors: [
+                        Color(red: 1.0, green: 0.97, blue: 0.78).opacity(0.90 * alpha),
+                        Color(red: 1.0, green: 0.76, blue: 0.22).opacity(0.32 * alpha),
+                        Color.clear
+                    ]),
+                    center: CGPoint(x: headX, y: headY),
+                    startRadius: 0,
+                    endRadius: glowRadius
+                )
+            )
+
+            let starR = 2.4
+            context.fill(
+                Path(ellipseIn: CGRect(x: headX - starR, y: headY - starR, width: starR * 2, height: starR * 2)),
+                with: .color(Color(red: 1.0, green: 0.99, blue: 0.88).opacity(0.95 * alpha))
+            )
+        }
+    }
+
+    private func drawFallingMapleLeaves(context: inout GraphicsContext, size: CGSize, t: TimeInterval) {
+        let w = size.width
+        let h = size.height
+        let leafColors: [Color] = [
+            Color(red: 0.88, green: 0.24, blue: 0.18),
+            Color(red: 0.94, green: 0.42, blue: 0.14),
+            Color(red: 0.96, green: 0.66, blue: 0.16)
+        ]
+
+        for spec in Self.leaves {
+            let p = (t / spec.period + spec.phaseOffset).truncatingRemainder(dividingBy: 1.0)
+            let yNorm = -0.04 + p * 1.08
+            let xNorm = spec.startX + sin(t * spec.swaySpeed + spec.phaseOffset * 9.0) * spec.swayAmp
+            let fadeIn = min(1.0, p / 0.08)
+            let fadeOut = min(1.0, (1.0 - p) / 0.10)
+            let alpha = 0.82 * min(fadeIn, fadeOut)
+            guard alpha > 0.02 else { continue }
+
+            let cx = w * xNorm
+            let cy = h * yNorm
+            let angle = Angle.radians(sin(t * spec.rotSpeed + spec.phaseOffset * 6.0) * 0.55)
+            let leafColor = leafColors[spec.paletteIdx % leafColors.count].opacity(alpha)
+            let leafPath = mapleLeafPath(scale: spec.size)
+
+            context.drawLayer { layer in
+                layer.translateBy(x: cx, y: cy)
+                layer.rotate(by: angle)
+                layer.fill(leafPath, with: .color(leafColor))
+                layer.stroke(leafPath, with: .color(Color(red: 0.45, green: 0.12, blue: 0.05).opacity(0.35 * alpha)), lineWidth: 0.7)
+            }
+        }
+    }
+
+    private func mapleLeafPath(scale s: Double) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: 0, y: -s))
+        path.addLine(to: CGPoint(x: s * 0.16, y: -s * 0.42))
+        path.addLine(to: CGPoint(x: s * 0.58, y: -s * 0.62))
+        path.addLine(to: CGPoint(x: s * 0.38, y: -s * 0.18))
+        path.addLine(to: CGPoint(x: s * 0.88, y: -s * 0.08))
+        path.addLine(to: CGPoint(x: s * 0.42, y: s * 0.24))
+        path.addLine(to: CGPoint(x: s * 0.56, y: s * 0.52))
+        path.addLine(to: CGPoint(x: s * 0.12, y: s * 0.42))
+        path.addLine(to: CGPoint(x: 0.04 * s, y: s * 0.84))
+        path.addLine(to: CGPoint(x: -0.04 * s, y: s * 0.84))
+        path.addLine(to: CGPoint(x: -s * 0.12, y: s * 0.42))
+        path.addLine(to: CGPoint(x: -s * 0.56, y: s * 0.52))
+        path.addLine(to: CGPoint(x: -s * 0.42, y: s * 0.24))
+        path.addLine(to: CGPoint(x: -s * 0.88, y: -s * 0.08))
+        path.addLine(to: CGPoint(x: -s * 0.38, y: -s * 0.18))
+        path.addLine(to: CGPoint(x: -s * 0.58, y: -s * 0.62))
+        path.addLine(to: CGPoint(x: -s * 0.16, y: -s * 0.42))
+        path.closeSubpath()
+        return path
     }
 }
 

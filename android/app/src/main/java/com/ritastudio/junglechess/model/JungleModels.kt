@@ -132,3 +132,22 @@ enum class StrategicDoctrine {
     ELEPHANT_PUSH,
     PACK_HUNT
 }
+
+enum class JungleBoardTheme(val storageKey: String, val unlockCost: Int) {
+    EMERALD_FOREST("emeraldForest", 0),
+    MOONLIGHT_GROVE("moonlightGrove", 30),
+    GOLDEN_TEMPLE("goldenTemple", 80),
+    AUTUMN_MAPLE("autumnMaple", 150);
+
+    companion object {
+        fun fromKey(key: String?): JungleBoardTheme =
+            entries.find { it.storageKey == key } ?: EMERALD_FOREST
+    }
+}
+
+data class CoinPopupEvent(
+    val id: Long,
+    val position: Position,
+    val amount: Int,
+    val isCrit: Boolean
+)

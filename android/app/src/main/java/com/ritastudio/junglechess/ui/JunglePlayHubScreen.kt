@@ -12,6 +12,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
@@ -35,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -51,6 +54,8 @@ import com.ritastudio.junglechess.engine.JungleGameEngine
 import com.ritastudio.junglechess.engine.JungleLevelSystem
 import com.ritastudio.junglechess.localization.JungleLanguage
 import com.ritastudio.junglechess.localization.JungleLanguageManager
+import com.ritastudio.junglechess.model.JungleBoardTheme
+import com.ritastudio.junglechess.model.PlayerColor
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -105,6 +110,7 @@ fun JunglePlayHubScreen(
 ) {
     var showLanguageMenu by remember { mutableStateOf(false) }
     var showLevelGrid by remember { mutableStateOf(false) }
+    var showCoinsDialog by remember { mutableStateOf(false) }
 
     val selectedLevel = engine.currentBattleLevel
     val tier = JungleLevelSystem.tierFor(selectedLevel)
@@ -140,20 +146,19 @@ fun JunglePlayHubScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        // 2. 前景：同屏无滚动 UI（左上角现有等级 + 右上角语言/音效/规则 + 中央百兽世界舞台 + 底部游戏模式操作坞）
-        Column(
+        // 2. 前景：同屏比例定位（左上角等级+右上角工具栏；动物世界舞台浮动在屏幕 2/5 处；学习模式条框在屏幕 4/5 处）
+        Layout(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(contentPadding)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            // ── TOP BAR: 左上角现有等级徽章 & 右上角语言/灯泡/音效/规则 ──
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
+            content = {
+                // Child 0: ── TOP BAR: 左上角现有等级徽章 & 右上角语言/灯泡/音效/规则 ──
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
                 // 左上角：现有段位等级战牌（可点开全部 38 关地图）
                 Surface(
                     onClick = { showLevelGrid = true },
@@ -219,13 +224,26 @@ fun JunglePlayHubScreen(
                                     color = Color(0xFFFFD54F),
                                     trackColor = Color.White.copy(alpha = 0.2f)
                                 )
-                                Text(
-                                    text = "${engine.clearedLevelCount}/38",
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFA5D6A7),
-                                    maxLines = 1
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text(
+                                        text = "${engine.clearedLevelCount}/38 ·",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFA5D6A7),
+                                        maxLines = 1
+                                    )
+                                    JungleGoldCoinIcon(size = 10.dp)
+                                    Text(
+                                        text = "${engine.totalCoins}",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color(0xFFFFE082),
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
@@ -239,6 +257,7 @@ fun JunglePlayHubScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
+                        onClick = { showCoinsDialog = true },
                         shape = RoundedCornerShape(14.dp),
                         color = Color(0xCC1B2418),
                         border = BorderStroke(
@@ -252,7 +271,7 @@ fun JunglePlayHubScreen(
                             modifier = Modifier.padding(horizontal = 8.dp)
                         ) {
                             Text(
-                                text = "💡 ${engine.freeHintBulbsRemaining}/8",
+                                text = "💡 ${lang.hintBulbFraction(engine.freeHintBulbsRemaining)}",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Black,
                                 color = if (engine.freeHintBulbsRemaining > 0) Color(0xFFFFE082) else Color(0xFFB0BEC5)
@@ -366,123 +385,143 @@ fun JunglePlayHubScreen(
                 }
             }
 
-            // ── CENTER STAGE: 宏大动物世界标题 + 灵动百兽神殿舞台 ──
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                // 游戏徽章标语
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color(0x99071A13),
-                    border = BorderStroke(1.dp, Color(0xFFFFD54F).copy(alpha = 0.45f))
+                // Child 1: ── CENTER STAGE: 宏大动物世界标题 + 灵动百兽神殿舞台（整体浮动在屏幕 2/5 处）──
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    // 游戏徽章标语
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color(0x99071A13),
+                        border = BorderStroke(1.dp, Color(0xFFFFD54F).copy(alpha = 0.45f))
+                    ) {
+                        Text(
+                            text = lang.playHubSubtitle,
+                            fontSize = if (isCompactHeight) 10.sp else 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFFFECB3),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(if (isCompactHeight) 4.dp else 8.dp))
+
+                    // 主标题（游戏工作室质感金色投影大标题）
                     Text(
-                        text = lang.playHubSubtitle,
-                        fontSize = if (isCompactHeight) 10.sp else 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFFFECB3),
+                        text = lang.appTitle,
+                        fontSize = if (isCompactHeight) 24.sp else 28.sp,
+                        fontWeight = FontWeight.Black,
+                        textAlign = TextAlign.Center,
+                        color = Color.White,
+                        style = TextStyle(
+                            shadow = Shadow(
+                                color = Color(0xCC04140D),
+                                offset = Offset(0f, 4f),
+                                blurRadius = 12f
+                            )
+                        ),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Spacer(modifier = Modifier.height(if (isCompactHeight) 6.dp else 10.dp))
+
+                    // 灵动动物世界舞台：八兽齐聚丛林祭坛；点击中央狮王 🦁 直接进入人机对决
+                    JungleLivingAnimalsStage(
+                        ambientPhase = ambientPhase,
+                        heroPulse = heroPulse,
+                        compact = isCompactHeight,
+                        selectedLevel = selectedLevel,
+                        playPrompt = "${lang.playNowBtn} · Lv.$selectedLevel",
+                        battleAccessibilityLabel = lang.battleModeTitle,
+                        onLionClick = { engine.enterBattleMode(level = selectedLevel, vsAI = true) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = if (isCompactHeight) 185.dp else 235.dp, max = 300.dp)
                     )
                 }
 
-                Spacer(modifier = Modifier.height(if (isCompactHeight) 4.dp else 8.dp))
-
-                // 主标题（游戏工作室质感金色投影大标题）
-                Text(
-                    text = lang.appTitle,
-                    fontSize = if (isCompactHeight) 24.sp else 28.sp,
-                    fontWeight = FontWeight.Black,
-                    textAlign = TextAlign.Center,
-                    color = Color.White,
-                    style = TextStyle(
-                        shadow = Shadow(
-                            color = Color(0xCC04140D),
-                            offset = Offset(0f, 4f),
-                            blurRadius = 12f
-                        )
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Spacer(modifier = Modifier.height(if (isCompactHeight) 8.dp else 14.dp))
-
-                // 灵动动物世界舞台：八兽齐聚丛林祭坛；点击中央狮王 🦁 直接进入人机对决
-                JungleLivingAnimalsStage(
-                    ambientPhase = ambientPhase,
-                    heroPulse = heroPulse,
-                    compact = isCompactHeight,
-                    selectedLevel = selectedLevel,
-                    playPrompt = "${lang.playNowBtn} · Lv.$selectedLevel",
-                    battleAccessibilityLabel = lang.battleModeTitle,
-                    onLionClick = { engine.enterBattleMode(level = selectedLevel, vsAI = true) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = if (isCompactHeight) 185.dp else 235.dp, max = 310.dp)
-                )
-            }
-
-            // ── BOTTOM ACTION DOCK: 正下方仅保留「学习模式」按钮（选用首页背景同色系墨绿色） ──
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = if (isCompactHeight) 4.dp else 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
+                // Child 2: ── LEARN DOCK: 「学习模式」条框位于屏幕 4/5 处 ──
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.76f)
-                        .shadow(10.dp, RoundedCornerShape(18.dp))
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Color(0xFF071D15)) // 3D 墨绿立体底边
-                        .padding(bottom = 4.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Column(
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(17.dp))
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color(0xFF1A523B),
-                                        Color(0xFF0E392C) // 取自首页背景的沉稳墨绿色
+                            .fillMaxWidth(0.76f)
+                            .shadow(10.dp, RoundedCornerShape(18.dp))
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Color(0xFF071D15)) // 3D 墨绿立体底边
+                            .padding(bottom = 4.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(17.dp))
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color(0xFF1A523B),
+                                            Color(0xFF0E392C) // 取自首页背景的沉稳墨绿色
+                                        )
                                     )
                                 )
+                                .border(
+                                    width = 1.2.dp,
+                                    color = Color(0xFF66BB6A).copy(alpha = 0.55f),
+                                    shape = RoundedCornerShape(17.dp)
+                                )
+                                .clickable { engine.enterLearningMode() }
+                                .padding(horizontal = 16.dp, vertical = if (isCompactHeight) 11.dp else 13.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = lang.learningModeTitle,
+                                fontSize = if (isCompactHeight) 15.sp else 16.5.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFFE8F5E9),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                            .border(
-                                width = 1.2.dp,
-                                color = Color(0xFF66BB6A).copy(alpha = 0.55f),
-                                shape = RoundedCornerShape(17.dp)
+                            Text(
+                                text = lang.learningModeDesc,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color(0xFFA5D6A7),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                            .clickable { engine.enterLearningMode() }
-                            .padding(horizontal = 16.dp, vertical = if (isCompactHeight) 11.dp else 13.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = lang.learningModeTitle,
-                            fontSize = if (isCompactHeight) 15.sp else 16.5.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Color(0xFFE8F5E9),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = lang.learningModeDesc,
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color(0xFFA5D6A7),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        }
                     }
                 }
+            }
+        ) { measurables, constraints ->
+            val loose = constraints.copy(minWidth = 0, minHeight = 0)
+            val topBar = measurables[0].measure(loose)
+            val stage = measurables[1].measure(loose)
+            val dock = measurables[2].measure(loose)
+            val totalW = constraints.maxWidth
+            val totalH = constraints.maxHeight
+
+            // 学习模式条框中心位于屏幕 4/5 (0.80) 处，同时保证不超出底部安全范围
+            val desiredDockY = (totalH * 0.80f - dock.height / 2f).toInt()
+            val maxDockY = (totalH - dock.height).coerceAtLeast(0)
+            val dockY = desiredDockY.coerceIn(topBar.height + 12, maxDockY)
+
+            // 小狮子及其他动物舞台框中心浮动在屏幕 2/5 (0.40) 处，且与顶部/底部留足安全间距
+            val desiredStageY = (totalH * 0.40f - stage.height / 2f).toInt()
+            val minStageY = topBar.height + 8
+            val maxStageY = (dockY - stage.height - 8).coerceAtLeast(minStageY)
+            val stageY = desiredStageY.coerceIn(minStageY, maxStageY)
+
+            layout(totalW, totalH) {
+                topBar.placeRelative(0, 0)
+                stage.placeRelative(0, stageY)
+                dock.placeRelative(0, dockY)
             }
         }
     }
@@ -496,6 +535,14 @@ fun JunglePlayHubScreen(
                 engine.enterBattleMode(level = lv, vsAI = true)
             },
             onDismiss = { showLevelGrid = false }
+        )
+    }
+
+    if (showCoinsDialog) {
+        JungleCoinsDialog(
+            engine = engine,
+            lang = lang,
+            onDismiss = { showCoinsDialog = false }
         )
     }
 }
@@ -834,6 +881,7 @@ private fun FloatingAnimalAvatar(
 fun JungleLevelSelectDialog(
     engine: JungleGameEngine,
     lang: JungleLanguageManager,
+    dismissButtonText: String = lang.closeBtn,
     onSelectAndPlay: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -867,13 +915,37 @@ fun JungleLevelSelectDialog(
                             fontWeight = FontWeight.Black,
                             color = Color(0xFF1B5E20)
                         )
-                        Text(
-                            text = "${lang.levelClearedCountText(engine.clearedLevelCount)} · ${lang.levelOrderSubtitle(JungleLevelSystem.PLAYER_BASE_RATING)}",
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF558B2F),
-                            maxLines = 2
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "${lang.levelClearedCountText(engine.clearedLevelCount)} · ${lang.levelOrderSubtitle(JungleLevelSystem.PLAYER_BASE_RATING)}",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF558B2F),
+                                maxLines = 2,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = Color(0xFFFFF8E1)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    JungleGoldCoinIcon(size = 12.dp)
+                                    Text(
+                                        text = lang.totalCoinsBadge(engine.totalCoins),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color(0xFFB76E00)
+                                    )
+                                }
+                            }
+                        }
                     }
                     Button(
                         onClick = onDismiss,
@@ -882,7 +954,7 @@ fun JungleLevelSelectDialog(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                         modifier = Modifier.height(32.dp)
                     ) {
-                        Text(lang.closeBtn, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(dismissButtonText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -1017,5 +1089,436 @@ fun JungleLevelSelectDialog(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun JungleGoldCoinIcon(size: Dp = 14.dp, modifier: Modifier = Modifier) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFFFF59D),
+                        Color(0xFFFFCA28),
+                        Color(0xFFE68A00)
+                    )
+                )
+            )
+            .border(width = (size.value * 0.08f).coerceAtLeast(0.8f).dp, color = Color(0xFF9E5800), shape = CircleShape)
+    ) {
+        Text(
+            text = "¥",
+            fontSize = (size.value * 0.54f).sp,
+            fontWeight = FontWeight.Black,
+            color = Color(0xFF7A3E00),
+            lineHeight = (size.value * 0.6f).sp
+        )
+    }
+}
+
+@Composable
+fun JungleCoinsDialog(
+    engine: JungleGameEngine,
+    lang: JungleLanguageManager,
+    onDismiss: () -> Unit
+) {
+    val wealthTier = JungleLevelSystem.wealthTierIndex(engine.lifetimeCoins)
+    val scrollState = rememberScrollState()
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Card(
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFF6FAF4)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .fillMaxHeight(0.84f)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = lang.coinsDialogTitle,
+                        fontSize = 16.5.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color(0xFF1B5E20)
+                    )
+                    Button(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        modifier = Modifier.height(32.dp)
+                    ) {
+                        Text(lang.backToGameCloseBtn, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                HorizontalDivider()
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(scrollState)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // 1. 财富称号、连胜与统计卡片
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White,
+                        shadowElevation = 2.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                JungleGoldCoinIcon(size = 44.dp)
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Surface(
+                                        shape = RoundedCornerShape(7.dp),
+                                        color = Color(0xFFFFF8E1)
+                                    ) {
+                                        Text(
+                                            text = lang.wealthTitle(wealthTier),
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = Color(0xFFB76E00),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = lang.streakBadgeText(engine.battleWinStreak),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (engine.battleWinStreak >= 2) Color(0xFFD84315) else Color(0xFF607D8B)
+                                    )
+                                }
+                            }
+
+                            HorizontalDivider()
+
+                            CoinStatRow(useCoinIcon = true, emoji = "", title = lang.totalCoinsLabel, value = "${engine.totalCoins}", highlight = true)
+                            CoinStatRow(useCoinIcon = false, emoji = "⚔️", title = lang.roundCoinsLabel, value = "+${engine.battleRoundCoins}", highlight = false)
+                            CoinStatRow(useCoinIcon = false, emoji = "🏆", title = lang.battleWinsLabel, value = "${engine.battleWins}", highlight = false)
+                        }
+                    }
+
+                    // 2. 金币兑换实用道具
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White,
+                        shadowElevation = 2.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = lang.redeemSectionTitle,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFF1B5E20)
+                            )
+
+                            val bulbCost = JungleLevelSystem.BULB_REDEEM_COST
+                            val canBuyBulb = engine.totalCoins >= bulbCost && engine.freeHintBulbsRemaining < JungleLevelSystem.MAX_HINT_BULBS_CAP
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFFF6FAF4),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.padding(10.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${lang.redeemBulbTitle} · 💡${lang.hintBulbFraction(engine.freeHintBulbsRemaining)}",
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF1B3A24)
+                                        )
+                                        Text(
+                                            text = lang.redeemBulbDesc(bulbCost),
+                                            fontSize = 10.5.sp,
+                                            color = Color(0xFF607D8B)
+                                        )
+                                    }
+                                    Button(
+                                        onClick = { engine.redeemHintBulbWithCoins() },
+                                        enabled = canBuyBulb,
+                                        shape = RoundedCornerShape(9.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color(0xFFF57C00),
+                                            disabledContainerColor = Color(0xFFE0E0E0)
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier.height(32.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            JungleGoldCoinIcon(size = 12.dp)
+                                            Text(
+                                                text = lang.redeemActionText(bulbCost),
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = if (canBuyBulb) Color.White else Color.Gray
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            val skillCost = JungleLevelSystem.SKILL_PACK_REDEEM_COST
+                            val active = engine.activeControlPlayer
+                            val missingSkill = if (active == PlayerColor.BLUE) {
+                                engine.blueShieldSkillCount == 0 || engine.blueFrenzySkillCount == 0 || engine.blueFreezeSkillCount == 0
+                            } else {
+                                engine.redShieldSkillCount == 0 || engine.redFrenzySkillCount == 0 || engine.redFreezeSkillCount == 0
+                            }
+                            val canBuySkills = engine.canRedeemSkillPack
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFFF6FAF4),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.padding(10.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = lang.redeemSkillsTitle,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF1B3A24)
+                                        )
+                                        Text(
+                                            text = lang.redeemSkillsDesc(skillCost),
+                                            fontSize = 10.5.sp,
+                                            color = Color(0xFF607D8B)
+                                        )
+                                    }
+                                    Button(
+                                        onClick = { engine.redeemSkillPackWithCoins() },
+                                        enabled = canBuySkills,
+                                        shape = RoundedCornerShape(9.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color(0xFF3949AB),
+                                            disabledContainerColor = Color(0xFFE0E0E0)
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier.height(32.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            if (missingSkill && engine.isBattleMode) {
+                                                JungleGoldCoinIcon(size = 12.dp)
+                                                Text(
+                                                    text = lang.redeemActionText(skillCost),
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    color = if (canBuySkills) Color.White else Color.Gray
+                                                )
+                                            } else {
+                                                Text(
+                                                    text = lang.skillsAlreadyFullMsg,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.Gray
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 3. 金币解锁棋盘主题皮肤
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White,
+                        shadowElevation = 2.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = lang.themesSectionTitle,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFF1B5E20)
+                            )
+
+                            JungleBoardTheme.entries.forEach { theme ->
+                                val palette = JungleBoardPalette.forTheme(theme)
+                                val isUnlocked = engine.unlockedBoardThemes.contains(theme)
+                                val isActive = engine.activeBoardTheme == theme
+                                val canUnlock = engine.totalCoins >= theme.unlockCost
+
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = Color(0xFFF6FAF4),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(CircleShape)
+                                                .background(palette.landBottom)
+                                                .border(1.5.dp, palette.borderColor, CircleShape)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(13.dp)
+                                                    .clip(CircleShape)
+                                                    .background(palette.pondColors.first())
+                                            )
+                                        }
+
+                                        Text(
+                                            text = lang.boardThemeName(theme.storageKey),
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF1B3A24),
+                                            modifier = Modifier.weight(1f)
+                                        )
+
+                                        Button(
+                                            onClick = { engine.selectOrUnlockBoardTheme(theme) },
+                                            enabled = isUnlocked || canUnlock,
+                                            shape = RoundedCornerShape(9.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = when {
+                                                    isActive -> Color(0xFFD7F2DC)
+                                                    isUnlocked -> Color(0xFF2E7D32)
+                                                    else -> Color(0xFFD07D00)
+                                                },
+                                                disabledContainerColor = Color(0xFFE0E0E0)
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            modifier = Modifier.height(30.dp)
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                when {
+                                                    isActive -> Text(
+                                                        text = "✓ ${lang.themeInUseBadge}",
+                                                        fontSize = 10.5.sp,
+                                                        fontWeight = FontWeight.Black,
+                                                        color = Color(0xFF1B6D2E)
+                                                    )
+                                                    isUnlocked -> Text(
+                                                        text = lang.themeUseBtn,
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color.White
+                                                    )
+                                                    else -> {
+                                                        Text("🔒", fontSize = 10.sp)
+                                                        JungleGoldCoinIcon(size = 11.dp)
+                                                        Text(
+                                                            text = lang.unlockThemeActionText(theme.unlockCost),
+                                                            fontSize = 10.5.sp,
+                                                            fontWeight = FontWeight.Black,
+                                                            color = if (canUnlock) Color.White else Color.Gray
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFE8F5E9),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = lang.coinsRuleDesc,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color(0xFF1B5E20),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoinStatRow(useCoinIcon: Boolean, emoji: String, title: String, value: String, highlight: Boolean) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (useCoinIcon) {
+                JungleGoldCoinIcon(size = 16.dp)
+            } else {
+                Text(text = emoji, fontSize = 14.sp)
+            }
+            Text(
+                text = title,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF1B3A24)
+            )
+        }
+        Text(
+            text = value,
+            fontSize = if (highlight) 19.sp else 15.5.sp,
+            fontWeight = FontWeight.Black,
+            color = if (highlight) Color(0xFFCC7200) else Color(0xFF2E7D32)
+        )
     }
 }

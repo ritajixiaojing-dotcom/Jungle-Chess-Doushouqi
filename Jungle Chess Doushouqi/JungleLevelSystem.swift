@@ -20,6 +20,32 @@ nonisolated enum BattleTier: Sendable {
     case king      // Lv.36 - Lv.38
 }
 
+nonisolated enum JungleBoardTheme: String, CaseIterable, Identifiable, Sendable {
+    case emeraldForest = "emeraldForest"
+    case moonlightGrove = "moonlightGrove"
+    case goldenTemple = "goldenTemple"
+    case autumnMaple = "autumnMaple"
+
+    var id: String { rawValue }
+
+    var unlockCost: Int {
+        switch self {
+        case .emeraldForest: return 0
+        case .moonlightGrove: return 30
+        case .goldenTemple: return 80
+        case .autumnMaple: return 150
+        }
+    }
+}
+
+nonisolated struct CoinPopupEvent: Equatable, Sendable {
+    let id: UUID
+    let positionRow: Int
+    let positionCol: Int
+    let amount: Int
+    let isCrit: Bool
+}
+
 nonisolated struct LevelSearchConfig: Sendable {
     let level: Int
     let aiRating: Int
@@ -40,7 +66,47 @@ nonisolated enum JungleLevelSystem {
     static let minLevel = 1
     static let maxLevel = 38
     static let initialFreeHintBulbs = 8
+    static let maxHintBulbsCap = 99
+    static let bulbRedeemCost = 6
+    static let skillPackRedeemCost = 15
     static let playerBaseRating = 1200
+
+    static func baseCaptureReward(attackerRank: Int, capturedRank: Int) -> (coins: Int, isCrit: Bool) {
+        if attackerRank == 1 && capturedRank == 8 {
+            return (5, true) // 鼠吃象以弱胜强暴击
+        }
+        if capturedRank >= 8 { return (3, false) }
+        if capturedRank >= 5 { return (2, false) }
+        return (1, false)
+    }
+
+    static func streakMultiplierNumerator(for streak: Int) -> Int {
+        if streak >= 3 { return 4 } // x2.0
+        if streak == 2 { return 3 } // x1.5
+        return 2                    // x1.0
+    }
+
+    static func applyStreakMultiplier(baseCoins: Int, streak: Int) -> Int {
+        guard baseCoins > 0 else { return 0 }
+        let num = streakMultiplierNumerator(for: streak)
+        return max(baseCoins, (baseCoins * num + 1) / 2)
+    }
+
+    static func victoryChestReward(level: Int, winStreak: Int) -> Int {
+        let lv = clampLevel(level)
+        let baseChest = 5 + (lv - 1) / 3
+        return applyStreakMultiplier(baseCoins: baseChest, streak: winStreak)
+    }
+
+    static func wealthTierIndex(for lifetimeCoins: Int) -> Int {
+        switch lifetimeCoins {
+        case 300...: return 4
+        case 150..<300: return 3
+        case 60..<150: return 2
+        case 20..<60: return 1
+        default: return 0
+        }
+    }
 
     private static let levelRatings: [Int] = [
         // BRONZE 1..7
@@ -153,12 +219,22 @@ final class JungleProgressStore {
     private var memClearedLevelCount: Int = 0
     private var memFreeHintBulbs: Int = JungleLevelSystem.initialFreeHintBulbs
     private var memBattleWins: Int = 0
+    private var memTotalCoins: Int = 0
+    private var memLifetimeCoins: Int = 0
+    private var memBattleWinStreak: Int = 0
+    private var memActiveBoardTheme: JungleBoardTheme = .emeraldForest
+    private var memUnlockedThemes: Set<JungleBoardTheme> = [.emeraldForest]
 
     private static let keyMaxUnlocked = "jungle_v2_max_unlocked_level"
     private static let keySelectedLevel = "jungle_v2_selected_level"
     private static let keyClearedCount = "jungle_v2_cleared_level_count"
     private static let keyFreeBulbs = "jungle_v2_free_hint_bulbs"
     private static let keyBattleWins = "jungle_v2_battle_wins"
+    private static let keyTotalCoins = "jungle_v2_total_coins"
+    private static let keyLifetimeCoins = "jungle_v2_lifetime_coins"
+    private static let keyWinStreak = "jungle_v2_battle_win_streak"
+    private static let keyActiveTheme = "jungle_v2_active_board_theme"
+    private static let keyUnlockedThemes = "jungle_v2_unlocked_board_themes"
 
     init(defaults: UserDefaults? = UserDefaults.standard) {
         self.defaults = defaults
@@ -211,10 +287,10 @@ final class JungleProgressStore {
     var freeHintBulbs: Int {
         get {
             let raw = defaults?.object(forKey: Self.keyFreeBulbs) as? Int ?? memFreeHintBulbs
-            return max(0, min(JungleLevelSystem.initialFreeHintBulbs, raw))
+            return max(0, min(JungleLevelSystem.maxHintBulbsCap, raw))
         }
         set {
-            let clamped = max(0, min(JungleLevelSystem.initialFreeHintBulbs, newValue))
+            let clamped = max(0, min(JungleLevelSystem.maxHintBulbsCap, newValue))
             memFreeHintBulbs = clamped
             defaults?.set(clamped, forKey: Self.keyFreeBulbs)
         }
@@ -232,16 +308,95 @@ final class JungleProgressStore {
         }
     }
 
+    var totalCoins: Int {
+        get {
+            let raw = defaults?.object(forKey: Self.keyTotalCoins) as? Int ?? memTotalCoins
+            return max(0, raw)
+        }
+        set {
+            let safe = max(0, newValue)
+            memTotalCoins = safe
+            defaults?.set(safe, forKey: Self.keyTotalCoins)
+        }
+    }
+
+    var lifetimeCoins: Int {
+        get {
+            let raw = defaults?.object(forKey: Self.keyLifetimeCoins) as? Int ?? max(memLifetimeCoins, totalCoins)
+            return max(totalCoins, raw)
+        }
+        set {
+            let safe = max(totalCoins, newValue)
+            memLifetimeCoins = safe
+            defaults?.set(safe, forKey: Self.keyLifetimeCoins)
+        }
+    }
+
+    var battleWinStreak: Int {
+        get {
+            let raw = defaults?.object(forKey: Self.keyWinStreak) as? Int ?? memBattleWinStreak
+            return max(0, raw)
+        }
+        set {
+            let safe = max(0, newValue)
+            memBattleWinStreak = safe
+            defaults?.set(safe, forKey: Self.keyWinStreak)
+        }
+    }
+
+    var activeBoardTheme: JungleBoardTheme {
+        get {
+            if let raw = defaults?.string(forKey: Self.keyActiveTheme),
+               let parsed = JungleBoardTheme(rawValue: raw) {
+                return parsed
+            }
+            return memActiveBoardTheme
+        }
+        set {
+            memActiveBoardTheme = newValue
+            defaults?.set(newValue.rawValue, forKey: Self.keyActiveTheme)
+        }
+    }
+
+    var unlockedBoardThemes: Set<JungleBoardTheme> {
+        get {
+            if let arr = defaults?.stringArray(forKey: Self.keyUnlockedThemes) {
+                var parsed = Set(arr.compactMap { JungleBoardTheme(rawValue: $0) })
+                parsed.insert(.emeraldForest)
+                return parsed
+            }
+            var s = memUnlockedThemes
+            s.insert(.emeraldForest)
+            return s
+        }
+        set {
+            var normalized = newValue
+            normalized.insert(.emeraldForest)
+            memUnlockedThemes = normalized
+            defaults?.set(normalized.map { $0.rawValue }, forKey: Self.keyUnlockedThemes)
+        }
+    }
+
     func resetAllForTesting() {
         memMaxUnlockedLevel = JungleLevelSystem.minLevel
         memSelectedLevel = JungleLevelSystem.minLevel
         memClearedLevelCount = 0
         memFreeHintBulbs = JungleLevelSystem.initialFreeHintBulbs
         memBattleWins = 0
+        memTotalCoins = 0
+        memLifetimeCoins = 0
+        memBattleWinStreak = 0
+        memActiveBoardTheme = .emeraldForest
+        memUnlockedThemes = [.emeraldForest]
         defaults?.set(JungleLevelSystem.minLevel, forKey: Self.keyMaxUnlocked)
         defaults?.set(JungleLevelSystem.minLevel, forKey: Self.keySelectedLevel)
         defaults?.set(0, forKey: Self.keyClearedCount)
         defaults?.set(JungleLevelSystem.initialFreeHintBulbs, forKey: Self.keyFreeBulbs)
         defaults?.set(0, forKey: Self.keyBattleWins)
+        defaults?.set(0, forKey: Self.keyTotalCoins)
+        defaults?.set(0, forKey: Self.keyLifetimeCoins)
+        defaults?.set(0, forKey: Self.keyWinStreak)
+        defaults?.set(JungleBoardTheme.emeraldForest.rawValue, forKey: Self.keyActiveTheme)
+        defaults?.set([JungleBoardTheme.emeraldForest.rawValue], forKey: Self.keyUnlockedThemes)
     }
 }

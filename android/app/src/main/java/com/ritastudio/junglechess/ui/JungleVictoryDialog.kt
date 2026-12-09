@@ -24,6 +24,10 @@ fun JungleVictoryDialog(
     isVsAI: Boolean,
     isBattleMode: Boolean = false,
     battleLevel: Int = 1,
+    roundCoins: Int = 0,
+    totalCoins: Int = 0,
+    chestBonus: Int = 0,
+    winStreak: Int = 0,
     levelUpMessage: String? = null,
     onNextLevel: (() -> Unit)? = null,
     onReturnHub: (() -> Unit)? = null,
@@ -83,6 +87,30 @@ fun JungleVictoryDialog(
                     color = Color.DarkGray,
                     textAlign = TextAlign.Center
                 )
+
+                if (isBattleMode) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFFFF8E1),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                        ) {
+                            JungleGoldCoinIcon(size = 14.dp)
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = lang.victoryCoinsSummary(roundCoins, totalCoins, chestBonus, winStreak),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFFB76E00),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
 
                 if (levelUpMessage != null) {
                     Surface(

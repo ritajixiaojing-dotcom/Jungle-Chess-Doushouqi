@@ -11,9 +11,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,14 +28,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.ritastudio.junglechess.engine.JungleGameEngine
 import com.ritastudio.junglechess.localization.JungleLanguageManager
 import com.ritastudio.junglechess.model.*
+import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -72,12 +79,20 @@ fun JungleBoardView(
         label = "naturePhase"
     )
 
+    val palette = JungleBoardPalette.forTheme(engine.activeBoardTheme)
+    val isScenicTheme = engine.activeBoardTheme != JungleBoardTheme.EMERALD_FOREST
+    val pondRenderColors = remember(palette, isScenicTheme) {
+        if (isScenicTheme) palette.pondColors.map { it.copy(alpha = 0.82f) } else palette.pondColors
+    }
+
     Card(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.5.dp, Color(0xFF4CAF50).copy(alpha = 0.45f)),
-        colors = CardDefaults.cardColors(containerColor = BoardWoodBackground),
-        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+        border = BorderStroke(1.5.dp, palette.borderColor),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isScenicTheme) palette.boardBg.copy(alpha = 0.42f) else palette.boardBg
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isScenicTheme) 0.dp else 6.dp)
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -91,6 +106,7 @@ fun JungleBoardView(
             LivingPondCanvas(
                 phase = naturePhase,
                 offsetSeed = 0f,
+                pondColors = pondRenderColors,
                 modifier = Modifier
                     .offset(x = cellW * 1f, y = cellH * 3f)
                     .size(width = cellW * 2f, height = cellH * 3f)
@@ -100,6 +116,7 @@ fun JungleBoardView(
             LivingPondCanvas(
                 phase = naturePhase,
                 offsetSeed = 2.4f,
+                pondColors = pondRenderColors,
                 modifier = Modifier
                     .offset(x = cellW * 4f, y = cellH * 3f)
                     .size(width = cellW * 2f, height = cellH * 3f)
@@ -162,6 +179,8 @@ fun JungleBoardView(
                                     pulseAlpha = pulseAlpha,
                                     opponentGlowAlpha = opponentGlowAlpha,
                                     naturePhase = naturePhase,
+                                    palette = palette,
+                                    isScenicTheme = isScenicTheme,
                                     lang = lang,
                                     onClick = { engine.handleTileTap(pos) }
                                 )
@@ -169,7 +188,66 @@ fun JungleBoardView(
                         }
                     }
                 }
+            } // end Column
+
+            // 吃子爆金币飘字动画层
+            val coinPopup = engine.lastCoinPopup
+            if (coinPopup != null) {
+                key(coinPopup.id) {
+                    FloatingCoinBurstOverlay(
+                        popup = coinPopup,
+                        cellW = cellW,
+                        cellH = cellH
+                    )
+                }
             }
+        } // end BoxWithConstraints
+    }
+}
+
+@Composable
+private fun FloatingCoinBurstOverlay(
+    popup: CoinPopupEvent,
+    cellW: Dp,
+    cellH: Dp
+) {
+    val t = remember(popup.id) { Animatable(0f) }
+    val alpha = remember(popup.id) { Animatable(1f) }
+    LaunchedEffect(popup.id) {
+        t.animateTo(1f, animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing))
+        delay(120L)
+        alpha.animateTo(0f, animationSpec = tween(durationMillis = 420))
+    }
+
+    val colClamped = popup.position.col.toFloat().coerceIn(0.45f, 5.55f)
+    val rowClamped = popup.position.row.toFloat().coerceAtLeast(0.35f)
+    val xPos = cellW * colClamped
+    val yPos = cellH * rowClamped - (26f * t.value).dp
+
+    Surface(
+        shape = CircleShape,
+        color = if (popup.isCrit) Color(0xFFE64A19) else Color(0xEE174523),
+        border = BorderStroke(1.2.dp, Color(0xFFFFD54F).copy(alpha = alpha.value)),
+        shadowElevation = 6.dp,
+        modifier = Modifier
+            .offset(x = xPos, y = yPos)
+            .zIndex(20f)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+        ) {
+            if (popup.isCrit) {
+                Text(text = "⚡", fontSize = 11.sp, color = Color.White.copy(alpha = alpha.value))
+            }
+            JungleGoldCoinIcon(size = 14.dp)
+            Text(
+                text = "+${popup.amount}",
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Black,
+                color = (if (popup.isCrit) Color.White else Color(0xFFFFEB7A)).copy(alpha = alpha.value)
+            )
         }
     }
 }
@@ -178,6 +256,7 @@ fun JungleBoardView(
 private fun LivingPondCanvas(
     phase: Float,
     offsetSeed: Float,
+    pondColors: List<Color>,
     modifier: Modifier = Modifier
 ) {
     val wavePath = remember { Path() }
@@ -188,16 +267,7 @@ private fun LivingPondCanvas(
         val h = size.height
 
         // 1. 清澈渐层碧波池水底色
-        drawRect(
-            brush = Brush.verticalGradient(
-                listOf(
-                    Color(0xFF004D47),
-                    Color(0xFF006D75),
-                    Color(0xFF008891),
-                    Color(0xFF005B5C)
-                )
-            )
-        )
+        drawRect(brush = Brush.verticalGradient(pondColors))
 
         // 2. 持续横向滚动的柔光水波纹
         val p = phase + offsetSeed
@@ -268,6 +338,7 @@ private fun LivingPondCanvas(
 private fun SwayingGrassTileCanvas(
     phase: Float,
     seed: Float,
+    palette: JungleBoardPalette,
     modifier: Modifier = Modifier
 ) {
     val grassPath = remember { Path() }
@@ -276,8 +347,8 @@ private fun SwayingGrassTileCanvas(
         val h = size.height
         val sway = sin(phase + seed) * 3.0f
         val swayAlt = sin(phase * 1.2f + seed + 1.4f) * 2.5f
-        val bladeColor = Color(0xFF4CAF50).copy(alpha = 0.44f)
-        val bladeLight = Color(0xFF81C784).copy(alpha = 0.34f)
+        val bladeColor = palette.grassPrimary
+        val bladeLight = palette.grassSecondary
 
         // 左下草丛
         grassPath.reset()
@@ -314,16 +385,24 @@ fun TileCellView(
     pulseAlpha: Float,
     opponentGlowAlpha: Float,
     naturePhase: Float,
+    palette: JungleBoardPalette = JungleBoardPalette.forTheme(JungleBoardTheme.EMERALD_FOREST),
+    isScenicTheme: Boolean = false,
     lang: JungleLanguageManager,
     onClick: () -> Unit
 ) {
     val tileType = engine.getTileType(pos)
 
     val tileBgColor = when (tileType) {
-        is TileType.Land -> LandColor
+        is TileType.Land -> if (isScenicTheme) palette.landBottom.copy(alpha = 0.46f) else palette.landBottom
         is TileType.River -> Color.Transparent
-        is TileType.Trap -> if (tileType.owner == PlayerColor.RED) TrapColorRed else TrapColorBlue
-        is TileType.Den -> if (tileType.owner == PlayerColor.RED) DenColorRed else DenColorBlue
+        is TileType.Trap -> {
+            val base = if (tileType.owner == PlayerColor.RED) TrapColorRed else TrapColorBlue
+            if (isScenicTheme) base.copy(alpha = 0.76f) else base
+        }
+        is TileType.Den -> {
+            val base = if (tileType.owner == PlayerColor.RED) DenColorRed else DenColorBlue
+            if (isScenicTheme) base.copy(alpha = 0.80f) else base
+        }
     }
 
     val cellBorderColor = when {
@@ -333,7 +412,7 @@ fun TileCellView(
         isOpponentSource -> Color(0xAAFF5252)
         isValidMove -> Color(0xFF69F0AE).copy(alpha = 0.85f)
         tileType is TileType.River -> Color(0x334DD0E1)
-        else -> Color(0x3081C784)
+        else -> palette.landStroke
     }
 
     val cellBorderWidth = when {
@@ -353,8 +432,16 @@ fun TileCellView(
                 when {
                     tileType is TileType.River -> Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
                     isRecommendedTarget && piece == null -> Brush.verticalGradient(listOf(Color(0xFF1B5E20), Color(0xFF2E7D32)))
-                    isOpponentSource && piece == null -> Brush.verticalGradient(listOf(Color(0xFF3E1E24), Color(0xFF2D151B)))
-                    tileType is TileType.Land -> Brush.verticalGradient(listOf(LandSheenColor, LandColor))
+                    isOpponentSource && piece == null -> {
+                        val c1 = if (isScenicTheme) Color(0xFF3E1E24).copy(alpha = 0.78f) else Color(0xFF3E1E24)
+                        val c2 = if (isScenicTheme) Color(0xFF2D151B).copy(alpha = 0.78f) else Color(0xFF2D151B)
+                        Brush.verticalGradient(listOf(c1, c2))
+                    }
+                    tileType is TileType.Land -> {
+                        val top = if (isScenicTheme) palette.landTop.copy(alpha = 0.46f) else palette.landTop
+                        val bot = if (isScenicTheme) palette.landBottom.copy(alpha = 0.46f) else palette.landBottom
+                        Brush.verticalGradient(listOf(top, bot))
+                    }
                     else -> Brush.verticalGradient(listOf(tileBgColor, tileBgColor))
                 }
             )
@@ -371,6 +458,7 @@ fun TileCellView(
             SwayingGrassTileCanvas(
                 phase = naturePhase,
                 seed = pos.row * 0.9f + pos.col * 0.7f,
+                palette = palette,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -661,6 +749,211 @@ fun TileCellView(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+        }
+    }
+}
+
+private data class FireflySpec(
+    val bx: Float, val by: Float, val driftX: Float, val driftY: Float,
+    val speed: Float, val blinkSpeed: Float, val phase: Float, val radiusDp: Float
+)
+
+private data class MeteorSpec(
+    val startX: Float, val startY: Float, val endX: Float, val endY: Float,
+    val period: Float, val phaseOffset: Float, val lengthRatio: Float
+)
+
+private data class MapleLeafSpec(
+    val startX: Float, val period: Float, val phaseOffset: Float,
+    val swayAmp: Float, val swaySpeed: Float, val rotSpeed: Float,
+    val sizeDp: Float, val paletteIdx: Int
+)
+
+private val THEME_FIREFLIES = listOf(
+    FireflySpec(0.11f, 0.14f, 0.032f, 0.022f, 0.42f, 1.35f, 0.4f, 14f),
+    FireflySpec(0.87f, 0.17f, 0.028f, 0.026f, 0.36f, 1.15f, 1.7f, 13f),
+    FireflySpec(0.18f, 0.35f, 0.024f, 0.030f, 0.48f, 1.55f, 2.9f, 12f),
+    FireflySpec(0.83f, 0.46f, 0.030f, 0.020f, 0.34f, 1.25f, 4.1f, 14f),
+    FireflySpec(0.10f, 0.67f, 0.026f, 0.025f, 0.40f, 1.45f, 5.2f, 12f),
+    FireflySpec(0.89f, 0.74f, 0.025f, 0.022f, 0.38f, 1.20f, 0.9f, 13f),
+    FireflySpec(0.52f, 0.19f, 0.035f, 0.018f, 0.32f, 1.10f, 3.4f, 11f)
+)
+
+private val THEME_METEORS = listOf(
+    MeteorSpec(0.90f, 0.06f, 0.16f, 0.25f, 7.2f, 0.12f, 0.16f),
+    MeteorSpec(0.96f, 0.21f, 0.24f, 0.42f, 8.4f, 0.48f, 0.18f),
+    MeteorSpec(0.72f, 0.04f, 0.06f, 0.20f, 7.8f, 0.82f, 0.14f)
+)
+
+private val THEME_MAPLE_LEAVES = listOf(
+    MapleLeafSpec(0.12f, 13.5f, 0.08f, 0.045f, 0.65f, 0.55f, 13f, 0),
+    MapleLeafSpec(0.88f, 15.0f, 0.24f, 0.040f, 0.55f, -0.48f, 12f, 1),
+    MapleLeafSpec(0.34f, 16.5f, 0.43f, 0.050f, 0.60f, 0.42f, 11f, 2),
+    MapleLeafSpec(0.74f, 14.2f, 0.59f, 0.038f, 0.70f, -0.58f, 14f, 0),
+    MapleLeafSpec(0.20f, 17.5f, 0.76f, 0.042f, 0.50f, 0.50f, 12f, 1),
+    MapleLeafSpec(0.91f, 15.8f, 0.91f, 0.036f, 0.62f, -0.45f, 11f, 2)
+)
+
+@Composable
+fun AmbientThemeParticlesOverlay(
+    theme: JungleBoardTheme,
+    modifier: Modifier = Modifier
+) {
+    if (theme == JungleBoardTheme.EMERALD_FOREST) return
+
+    val infiniteTransition = rememberInfiniteTransition(label = "themeParticles")
+    val elapsedSec by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 120f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 120_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "themeElapsedSec"
+    )
+    val leafPath = remember { Path() }
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val t = elapsedSec
+
+        when (theme) {
+            JungleBoardTheme.MOONLIGHT_GROVE -> {
+                for (spec in THEME_FIREFLIES) {
+                    val cx = w * (spec.bx + sin(t * spec.speed + spec.phase) * spec.driftX)
+                    val cy = h * (spec.by + kotlin.math.cos(t * spec.speed * 0.82f + spec.phase * 1.3f) * spec.driftY)
+                    val blink = 0.34f + 0.66f * (0.5f + 0.5f * sin(t * spec.blinkSpeed + spec.phase))
+                    val haloR = spec.radiusDp.dp.toPx() * (0.92f + 0.16f * blink)
+
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFFC7FF73).copy(alpha = 0.45f * blink),
+                                Color(0xFF8CF259).copy(alpha = 0.14f * blink),
+                                Color.Transparent
+                            ),
+                            center = Offset(cx, cy),
+                            radius = haloR
+                        ),
+                        radius = haloR,
+                        center = Offset(cx, cy)
+                    )
+                    drawCircle(
+                        color = Color(0xFFFFFAB8).copy(alpha = 0.95f * blink),
+                        radius = 2.6.dp.toPx(),
+                        center = Offset(cx, cy)
+                    )
+                }
+            }
+
+            JungleBoardTheme.GOLDEN_TEMPLE -> {
+                val activeSpan = 0.82f
+                for (spec in THEME_METEORS) {
+                    val cycle = ((t / spec.period + spec.phaseOffset) % 1f + 1f) % 1f
+                    if (cycle > activeSpan) continue
+                    val p = cycle / activeSpan
+                    val envelope = sin(PI.toFloat() * p)
+                    if (envelope <= 0.02f) continue
+
+                    val headX = w * (spec.startX + (spec.endX - spec.startX) * p)
+                    val headY = h * (spec.startY + (spec.endY - spec.startY) * p)
+                    val tailP = (p - spec.lengthRatio).coerceAtLeast(0f)
+                    val tailX = w * (spec.startX + (spec.endX - spec.startX) * tailP)
+                    val tailY = h * (spec.startY + (spec.endY - spec.startY) * tailP)
+                    val twinkle = 0.78f + 0.22f * sin(t * 7.5f + spec.phaseOffset * 10f)
+                    val alpha = envelope * twinkle
+
+                    drawLine(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color(0xFFFFC740).copy(alpha = 0.32f * alpha),
+                                Color(0xFFFFF2AD).copy(alpha = 0.85f * alpha)
+                            ),
+                            start = Offset(tailX, tailY),
+                            end = Offset(headX, headY)
+                        ),
+                        start = Offset(tailX, tailY),
+                        end = Offset(headX, headY),
+                        strokeWidth = 2.8.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+
+                    val glowR = 11.dp.toPx()
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFFFFF7C7).copy(alpha = 0.90f * alpha),
+                                Color(0xFFFFC238).copy(alpha = 0.32f * alpha),
+                                Color.Transparent
+                            ),
+                            center = Offset(headX, headY),
+                            radius = glowR
+                        ),
+                        radius = glowR,
+                        center = Offset(headX, headY)
+                    )
+                    drawCircle(
+                        color = Color(0xFFFFFDE0).copy(alpha = 0.95f * alpha),
+                        radius = 2.4.dp.toPx(),
+                        center = Offset(headX, headY)
+                    )
+                }
+            }
+
+            JungleBoardTheme.AUTUMN_MAPLE -> {
+                val leafColors = listOf(Color(0xFFE03D2E), Color(0xFFF06B24), Color(0xFFF5A829))
+                for (spec in THEME_MAPLE_LEAVES) {
+                    val p = ((t / spec.period + spec.phaseOffset) % 1f + 1f) % 1f
+                    val yNorm = -0.04f + p * 1.08f
+                    val xNorm = spec.startX + sin(t * spec.swaySpeed + spec.phaseOffset * 9f) * spec.swayAmp
+                    val fadeIn = (p / 0.08f).coerceAtMost(1f)
+                    val fadeOut = ((1f - p) / 0.10f).coerceAtMost(1f)
+                    val alpha = 0.82f * minOf(fadeIn, fadeOut)
+                    if (alpha <= 0.02f) continue
+
+                    val cx = w * xNorm
+                    val cy = h * yNorm
+                    val deg = sin(t * spec.rotSpeed + spec.phaseOffset * 6f) * 32f
+                    val s = spec.sizeDp.dp.toPx()
+                    val color = leafColors[spec.paletteIdx % leafColors.size].copy(alpha = alpha)
+
+                    leafPath.reset()
+                    leafPath.moveTo(0f, -s)
+                    leafPath.lineTo(s * 0.16f, -s * 0.42f)
+                    leafPath.lineTo(s * 0.58f, -s * 0.62f)
+                    leafPath.lineTo(s * 0.38f, -s * 0.18f)
+                    leafPath.lineTo(s * 0.88f, -s * 0.08f)
+                    leafPath.lineTo(s * 0.42f, s * 0.24f)
+                    leafPath.lineTo(s * 0.56f, s * 0.52f)
+                    leafPath.lineTo(s * 0.12f, s * 0.42f)
+                    leafPath.lineTo(s * 0.04f, s * 0.84f)
+                    leafPath.lineTo(-s * 0.04f, s * 0.84f)
+                    leafPath.lineTo(-s * 0.12f, s * 0.42f)
+                    leafPath.lineTo(-s * 0.56f, s * 0.52f)
+                    leafPath.lineTo(-s * 0.42f, s * 0.24f)
+                    leafPath.lineTo(-s * 0.88f, -s * 0.08f)
+                    leafPath.lineTo(-s * 0.38f, -s * 0.18f)
+                    leafPath.lineTo(-s * 0.58f, -s * 0.62f)
+                    leafPath.lineTo(-s * 0.16f, -s * 0.42f)
+                    leafPath.close()
+
+                    withTransform({
+                        translate(left = cx, top = cy)
+                        rotate(degrees = deg, pivot = Offset.Zero)
+                    }) {
+                        drawPath(path = leafPath, color = color)
+                        drawPath(
+                            path = leafPath,
+                            color = Color(0xFF731F0D).copy(alpha = 0.35f * alpha),
+                            style = Stroke(width = 0.7.dp.toPx())
+                        )
+                    }
+                }
+            }
+
+            JungleBoardTheme.EMERALD_FOREST -> Unit
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.ritastudio.junglechess.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -15,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -31,6 +33,8 @@ import com.ritastudio.junglechess.model.PlayerColor
 fun JungleHeaderBar(
     engine: JungleGameEngine,
     lang: JungleLanguageManager = JungleLanguageManager.shared,
+    onShowLevelSelect: () -> Unit = {},
+    onShowCoinsInfo: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showLanguageMenu by remember { mutableStateOf(false) }
@@ -69,14 +73,47 @@ fun JungleHeaderBar(
                     }
                 }
 
-                Text(
-                    text = if (engine.isBattleMode && engine.isVsAI) "Lv.${engine.currentBattleLevel} ${lang.levelTitle(engine.currentBattleLevel)}" else lang.appTitle,
-                    fontSize = 14.5.sp,
-                    fontWeight = FontWeight.Black,
-                    color = Color(0xFFE8F5E9),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (engine.isBattleMode) {
+                    Surface(
+                        onClick = onShowLevelSelect,
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFF0A261C),
+                        border = BorderStroke(1.dp, Color(0xAAFFD54F)),
+                        modifier = Modifier.semantics { contentDescription = lang.levelSelectTitle }
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text(text = "👑", fontSize = 11.sp)
+                            Text(
+                                text = if (engine.isVsAI) "Lv.${engine.currentBattleLevel} ${lang.levelTitle(engine.currentBattleLevel)}" else "Lv.${engine.currentBattleLevel} ${lang.battlePvpLabel}",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFFFFE082),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Icon(
+                                imageVector = Icons.Default.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = Color(0xFFFFE082),
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = lang.appTitle,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color(0xFFE8F5E9),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             Row(
@@ -268,23 +305,31 @@ fun JungleHeaderBar(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
+                Surface(
+                    onClick = onShowCoinsInfo,
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xFF174523),
+                    border = BorderStroke(1.dp, Color(0x99FFD54F)),
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF1B5E20)),
-                    contentAlignment = Alignment.Center
+                        .semantics { contentDescription = lang.coinsDialogTitle }
                 ) {
-                    Text(
-                        text = if (engine.isVsAI) "⚔️ ${lang.battleAiLabel(engine.currentBattleLevel)}" else "⚔️ ${lang.battlePvpLabel}",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 6.dp)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    ) {
+                        JungleGoldCoinIcon(size = 15.dp)
+                        Text(
+                            text = lang.battleCoinsBarText(engine.totalCoins, engine.battleRoundCoins, engine.battleWinStreak),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color(0xFFFFE082),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
                 Box(
@@ -292,11 +337,12 @@ fun JungleHeaderBar(
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (engine.freeHintBulbsRemaining > 0) Color(0xFFFFF8E1) else Color(0xFFEEEEEE))
+                        .clickable { onShowCoinsInfo() }
                         .padding(horizontal = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "💡 ${engine.freeHintBulbsRemaining}/8",
+                        text = "💡 ${lang.hintBulbFraction(engine.freeHintBulbsRemaining)}",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Black,
                         color = if (engine.freeHintBulbsRemaining > 0) Color(0xFFE65100) else Color.Gray,

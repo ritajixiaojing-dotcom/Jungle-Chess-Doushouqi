@@ -795,6 +795,17 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.DE -> "Verstanden, Menü"
         }
     }
+
+    val backToGameCloseBtn: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "我知道了，回到游戏"
+            JungleLanguage.EN -> "Got it, Back to Game"
+            JungleLanguage.JA -> "了解・ゲームへ戻る"
+            JungleLanguage.KO -> "확인 · 게임으로"
+            JungleLanguage.ES -> "Entendido, Volver"
+            JungleLanguage.FR -> "Compris, Retour"
+            JungleLanguage.DE -> "Verstanden, Zurück"
+        }
     
     val highlightBtn: String
         get() {
@@ -2403,24 +2414,32 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.DE -> "Aktiv"
         }
 
-    fun freeHintBulbsBanner(count: Int): String = when (currentLanguage) {
-        JungleLanguage.ZH_HANS -> "免费灯泡: $count/8"
-        JungleLanguage.EN -> "Free Bulbs: $count/8"
-        JungleLanguage.JA -> "無料電球: $count/8"
-        JungleLanguage.KO -> "무료 전구: $count/8"
-        JungleLanguage.ES -> "Bombillas: $count/8"
-        JungleLanguage.FR -> "Ampoules: $count/8"
-        JungleLanguage.DE -> "Tipps: $count/8"
+    fun hintBulbFraction(count: Int): String = if (count <= 8) "$count/8" else "$count"
+
+    fun freeHintBulbsBanner(count: Int): String {
+        val frac = hintBulbFraction(count)
+        return when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "免费灯泡: $frac"
+            JungleLanguage.EN -> "Free Bulbs: $frac"
+            JungleLanguage.JA -> "無料電球: $frac"
+            JungleLanguage.KO -> "무료 전구: $frac"
+            JungleLanguage.ES -> "Bombillas: $frac"
+            JungleLanguage.FR -> "Ampoules: $frac"
+            JungleLanguage.DE -> "Tipps: $frac"
+        }
     }
 
-    fun battleHintBulbBtn(count: Int): String = when (currentLanguage) {
-        JungleLanguage.ZH_HANS -> "💡 帮我走 ($count/8)"
-        JungleLanguage.EN -> "💡 Hint ($count/8)"
-        JungleLanguage.JA -> "💡 ヒント ($count/8)"
-        JungleLanguage.KO -> "💡 힌트 ($count/8)"
-        JungleLanguage.ES -> "💡 Pista ($count/8)"
-        JungleLanguage.FR -> "💡 Indice ($count/8)"
-        JungleLanguage.DE -> "💡 Tipp ($count/8)"
+    fun battleHintBulbBtn(count: Int): String {
+        val frac = hintBulbFraction(count)
+        return when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "💡 帮我走 ($frac)"
+            JungleLanguage.EN -> "💡 Hint ($frac)"
+            JungleLanguage.JA -> "💡 ヒント ($frac)"
+            JungleLanguage.KO -> "💡 힌트 ($frac)"
+            JungleLanguage.ES -> "💡 Pista ($frac)"
+            JungleLanguage.FR -> "💡 Indice ($frac)"
+            JungleLanguage.DE -> "💡 Tipp ($frac)"
+        }
     }
 
     val battleHintActiveBtn: String
@@ -2665,5 +2684,349 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.DE -> "KI $aiRating · Diff $gapStr"
         }
     }
+
+    fun battleCoinsBarText(total: Int, round: Int, streak: Int = 0): String {
+        val streakTag = when {
+            streak >= 3 -> " 🔥×2"
+            streak == 2 -> " 🔥×1.5"
+            else -> ""
+        }
+        return when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "金币: $total · 本局 +$round$streakTag"
+            JungleLanguage.EN -> "Coins: $total · +$round$streakTag"
+            JungleLanguage.JA -> "コイン: $total · 今局 +$round$streakTag"
+            JungleLanguage.KO -> "코인: $total · +$round$streakTag"
+            JungleLanguage.ES -> "Monedas: $total · +$round$streakTag"
+            JungleLanguage.FR -> "Pièces : $total · +$round$streakTag"
+            JungleLanguage.DE -> "Münzen: $total · +$round$streakTag"
+        }
+    }
+
+    fun totalCoinsBadge(total: Int): String = when (currentLanguage) {
+        JungleLanguage.ZH_HANS -> "累计金币 $total"
+        JungleLanguage.EN -> "Coins $total"
+        JungleLanguage.JA -> "コイン $total"
+        JungleLanguage.KO -> "코인 $total"
+        JungleLanguage.ES -> "Monedas $total"
+        JungleLanguage.FR -> "Pièces $total"
+        JungleLanguage.DE -> "Münzen $total"
+    }
+
+    fun victoryCoinsSummary(round: Int, total: Int, chestBonus: Int = 0, streak: Int = 0): String {
+        val multSuffix = when {
+            streak >= 3 -> " 🔥×2"
+            streak == 2 -> " 🔥×1.5"
+            else -> ""
+        }
+        if (chestBonus > 0) {
+            return when (currentLanguage) {
+                JungleLanguage.ZH_HANS -> "本局 +$round（含宝箱 +$chestBonus$multSuffix）· 余额 $total"
+                JungleLanguage.EN -> "Round +$round (Chest +$chestBonus$multSuffix) · Coins $total"
+                JungleLanguage.JA -> "今局 +$round（宝箱 +$chestBonus$multSuffix）· 所持 $total"
+                JungleLanguage.KO -> "이번 판 +$round (상자 +$chestBonus$multSuffix) · 보유 $total"
+                JungleLanguage.ES -> "Partida +$round (Cofre +$chestBonus$multSuffix) · Total $total"
+                JungleLanguage.FR -> "Partie +$round (Coffre +$chestBonus$multSuffix) · Total $total"
+                JungleLanguage.DE -> "Runde +$round (Truhe +$chestBonus$multSuffix) · Gesamt $total"
+            }
+        }
+        return when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "本局吃子 +$round 金币 · 余额 $total 金币"
+            JungleLanguage.EN -> "Round +$round Coins · Coins $total"
+            JungleLanguage.JA -> "今局 +$round コイン · 所持 $total コイン"
+            JungleLanguage.KO -> "이번 판 +$round 코인 · 보유 $total 코인"
+            JungleLanguage.ES -> "Esta partida +$round · Total $total"
+            JungleLanguage.FR -> "Cette partie +$round · Total $total"
+            JungleLanguage.DE -> "Diese Runde +$round · Gesamt $total"
+        }
+    }
+
+    val coinsDialogTitle: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "金币工坊与战绩"
+            JungleLanguage.EN -> "Coins Workshop & Stats"
+            JungleLanguage.JA -> "コイン工房・戦績"
+            JungleLanguage.KO -> "코인 공방 & 기록"
+            JungleLanguage.ES -> "Taller de Monedas"
+            JungleLanguage.FR -> "Atelier & Pièces"
+            JungleLanguage.DE -> "Münzen-Werkstatt"
+        }
+
+    val totalCoinsLabel: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "当前可用金币"
+            JungleLanguage.EN -> "Available Coins"
+            JungleLanguage.JA -> "所持コイン"
+            JungleLanguage.KO -> "보유 코인"
+            JungleLanguage.ES -> "Monedas Actuales"
+            JungleLanguage.FR -> "Pièces Disponibles"
+            JungleLanguage.DE -> "Verfügbare Münzen"
+        }
+
+    val roundCoinsLabel: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "本局赚取金币"
+            JungleLanguage.EN -> "This Game"
+            JungleLanguage.JA -> "今局の獲得"
+            JungleLanguage.KO -> "이번 판 획득"
+            JungleLanguage.ES -> "Esta Partida"
+            JungleLanguage.FR -> "Cette Partie"
+            JungleLanguage.DE -> "Diese Runde"
+        }
+
+    val battleWinsLabel: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "对战累计胜场"
+            JungleLanguage.EN -> "Battle Wins"
+            JungleLanguage.JA -> "バトル勝利数"
+            JungleLanguage.KO -> "대전 승리 수"
+            JungleLanguage.ES -> "Victorias"
+            JungleLanguage.FR -> "Victoires"
+            JungleLanguage.DE -> "Siege"
+        }
+
+    fun streakBadgeText(streak: Int): String = when {
+        streak >= 3 -> when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "🔥 $streak 连胜（赏金 ×2）"
+            JungleLanguage.EN -> "🔥 $streak Win Streak (×2 Coins)"
+            JungleLanguage.JA -> "🔥 $streak 連勝（報酬 ×2）"
+            JungleLanguage.KO -> "🔥 ${streak}연승 (보상 ×2)"
+            JungleLanguage.ES -> "🔥 Racha $streak (×2)"
+            JungleLanguage.FR -> "🔥 Série $streak (×2)"
+            JungleLanguage.DE -> "🔥 ${streak}er Serie (×2)"
+        }
+        streak == 2 -> when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "🔥 2 连胜（赏金 ×1.5）"
+            JungleLanguage.EN -> "🔥 2 Win Streak (×1.5 Coins)"
+            JungleLanguage.JA -> "🔥 2連勝（報酬 ×1.5）"
+            JungleLanguage.KO -> "🔥 2연승 (보상 ×1.5)"
+            JungleLanguage.ES -> "🔥 Racha 2 (×1.5)"
+            JungleLanguage.FR -> "🔥 Série 2 (×1.5)"
+            JungleLanguage.DE -> "🔥 2er Serie (×1.5)"
+        }
+        else -> when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "连胜 $streak（连胜2局起享 ×1.5～×2 赏金）"
+            JungleLanguage.EN -> "Streak $streak (2+ wins unlock ×1.5–×2 bonus)"
+            JungleLanguage.JA -> "連勝 $streak（2連勝以上で報酬 ×1.5〜×2）"
+            JungleLanguage.KO -> "연승 $streak (2연승 시 ×1.5~×2 보너스)"
+            JungleLanguage.ES -> "Racha $streak (2+ victorias = ×1.5–×2)"
+            JungleLanguage.FR -> "Série $streak (2+ victoires = ×1.5–×2)"
+            JungleLanguage.DE -> "Serie $streak (ab 2 Siegen ×1.5–×2)"
+        }
+    }
+
+    fun wealthTitle(tierIndex: Int): String = when (tierIndex) {
+        4 -> when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "💎 万兽传奇"
+            JungleLanguage.EN -> "💎 Beast Legend"
+            JungleLanguage.JA -> "💎 万獣の伝説"
+            JungleLanguage.KO -> "💎 만수의 전설"
+            JungleLanguage.ES -> "💎 Leyenda Bestia"
+            JungleLanguage.FR -> "💎 Légende Jungle"
+            JungleLanguage.DE -> "💎 Bestien-Legende"
+        }
+        3 -> when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "👑 黄金领主"
+            JungleLanguage.EN -> "👑 Gold Lord"
+            JungleLanguage.JA -> "👑 黄金領主"
+            JungleLanguage.KO -> "👑 황금 영주"
+            JungleLanguage.ES -> "👑 Señor Dorado"
+            JungleLanguage.FR -> "👑 Seigneur d'Or"
+            JungleLanguage.DE -> "👑 Gold-Fürst"
+        }
+        2 -> when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "🦁 赏金狮卫"
+            JungleLanguage.EN -> "🦁 Bounty Guard"
+            JungleLanguage.JA -> "🦁 賞金獅子衛"
+            JungleLanguage.KO -> "🦁 현상금 사자"
+            JungleLanguage.ES -> "🦁 Guardia León"
+            JungleLanguage.FR -> "🦁 Garde Lion"
+            JungleLanguage.DE -> "🦁 Prämien-Löwe"
+        }
+        1 -> when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "🐾 丛林猎手"
+            JungleLanguage.EN -> "🐾 Jungle Hunter"
+            JungleLanguage.JA -> "🐾 密林ハンター"
+            JungleLanguage.KO -> "🐾 정글 사냥꾼"
+            JungleLanguage.ES -> "🐾 Cazador Selva"
+            JungleLanguage.FR -> "🐾 Chasseur Jungle"
+            JungleLanguage.DE -> "🐾 Dschungel-Jäger"
+        }
+        else -> when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "🌱 见习小兽"
+            JungleLanguage.EN -> "🌱 Scout Novice"
+            JungleLanguage.JA -> "🌱 見習い獣"
+            JungleLanguage.KO -> "🌱 견습 야수"
+            JungleLanguage.ES -> "🌱 Aprendiz"
+            JungleLanguage.FR -> "🌱 Apprenti"
+            JungleLanguage.DE -> "🌱 Neuling"
+        }
+    }
+
+    val redeemSectionTitle: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "🎁 金币兑换实用道具"
+            JungleLanguage.EN -> "🎁 Redeem Battle Boosts"
+            JungleLanguage.JA -> "🎁 コインでアイテム交換"
+            JungleLanguage.KO -> "🎁 코인 아이템 교환"
+            JungleLanguage.ES -> "🎁 Canjear Ventajas"
+            JungleLanguage.FR -> "🎁 Échanger des Bonus"
+            JungleLanguage.DE -> "🎁 Extras freischalten"
+        }
+
+    val redeemBulbTitle: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "💡 提示灯泡 +1"
+            JungleLanguage.EN -> "💡 Hint Bulb +1"
+            JungleLanguage.JA -> "💡 ヒント電球 +1"
+            JungleLanguage.KO -> "💡 힌트 전구 +1"
+            JungleLanguage.ES -> "💡 Bombilla +1"
+            JungleLanguage.FR -> "💡 Ampoule +1"
+            JungleLanguage.DE -> "💡 Tipp-Lampe +1"
+        }
+
+    fun redeemBulbDesc(cost: Int): String = when (currentLanguage) {
+        JungleLanguage.ZH_HANS -> "花 $cost 金币增加 1 个「帮我走」提示"
+        JungleLanguage.EN -> "Spend $cost Coins for 1 extra Hint Bulb"
+        JungleLanguage.JA -> "${cost}コインでヒント電球を1個追加"
+        JungleLanguage.KO -> "${cost}코인으로 힌트 전구 1개 추가"
+        JungleLanguage.ES -> "Usa $cost monedas para +1 bombilla"
+        JungleLanguage.FR -> "$cost pièces pour +1 ampoule d'indice"
+        JungleLanguage.DE -> "$cost Münzen für +1 Tipp-Lampe"
+    }
+
+    val redeemSkillsTitle: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "⚡ 补满本局三项神技"
+            JungleLanguage.EN -> "⚡ Refill 3 Superpowers"
+            JungleLanguage.JA -> "⚡ 今局の3特技を補充"
+            JungleLanguage.KO -> "⚡ 이번 판 3대 스킬 충전"
+            JungleLanguage.ES -> "⚡ Recargar 3 Poderes"
+            JungleLanguage.FR -> "⚡ Recharger 3 Pouvoirs"
+            JungleLanguage.DE -> "⚡ 3 Kräfte auffüllen"
+        }
+
+    fun redeemSkillsDesc(cost: Int): String = when (currentLanguage) {
+        JungleLanguage.ZH_HANS -> "花 $cost 金币将本局 🛡️/✨/❄️ 补满为 1 次"
+        JungleLanguage.EN -> "Spend $cost Coins to refill 🛡️/✨/❄️ this match"
+        JungleLanguage.JA -> "${cost}コインで今局の🛡️/✨/❄️を各1回に回復"
+        JungleLanguage.KO -> "${cost}코인으로 🛡️/✨/❄️ 1회씩 충전"
+        JungleLanguage.ES -> "$cost monedas para recargar 🛡️/✨/❄️"
+        JungleLanguage.FR -> "$cost pièces pour recharger 🛡️/✨/❄️"
+        JungleLanguage.DE -> "$cost Münzen für 🛡️/✨/❄️ Nachschub"
+    }
+
+    val themesSectionTitle: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "🎨 丛林棋盘主题皮肤"
+            JungleLanguage.EN -> "🎨 Board Themes"
+            JungleLanguage.JA -> "🎨 盤面テーマ"
+            JungleLanguage.KO -> "🎨 보드 테마"
+            JungleLanguage.ES -> "🎨 Temas del Tablero"
+            JungleLanguage.FR -> "🎨 Thèmes du Plateau"
+            JungleLanguage.DE -> "🎨 Brett-Designs"
+        }
+
+    fun boardThemeName(key: String): String = when (key) {
+        "moonlightGrove" -> when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "月夜幽林"
+            JungleLanguage.EN -> "Moonlight Grove"
+            JungleLanguage.JA -> "月夜の幽林"
+            JungleLanguage.KO -> "달빛 숲"
+            JungleLanguage.ES -> "Bosque Lunar"
+            JungleLanguage.FR -> "Bosquet Lunaire"
+            JungleLanguage.DE -> "Mondlicht-Hain"
+        }
+        "goldenTemple" -> when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "黄金神殿"
+            JungleLanguage.EN -> "Golden Temple"
+            JungleLanguage.JA -> "黄金神殿"
+            JungleLanguage.KO -> "황금 신전"
+            JungleLanguage.ES -> "Templo Dorado"
+            JungleLanguage.FR -> "Temple Doré"
+            JungleLanguage.DE -> "Goldener Tempel"
+        }
+        "autumnMaple" -> when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "秋日枫林"
+            JungleLanguage.EN -> "Autumn Maple"
+            JungleLanguage.JA -> "秋の紅葉林"
+            JungleLanguage.KO -> "가을 단풍"
+            JungleLanguage.ES -> "Otoño Carmesí"
+            JungleLanguage.FR -> "Érable d'Automne"
+            JungleLanguage.DE -> "Herbst-Ahorn"
+        }
+        else -> when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "翡翠森境"
+            JungleLanguage.EN -> "Emerald Forest"
+            JungleLanguage.JA -> "翡翠の森"
+            JungleLanguage.KO -> "에메랄드 숲"
+            JungleLanguage.ES -> "Bosque Esmeralda"
+            JungleLanguage.FR -> "Forêt Émeraude"
+            JungleLanguage.DE -> "Smaragd-Wald"
+        }
+    }
+
+    val themeInUseBadge: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "使用中"
+            JungleLanguage.EN -> "Active"
+            JungleLanguage.JA -> "使用中"
+            JungleLanguage.KO -> "적용 중"
+            JungleLanguage.ES -> "En uso"
+            JungleLanguage.FR -> "Actif"
+            JungleLanguage.DE -> "Aktiv"
+        }
+
+    val themeUseBtn: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "切换"
+            JungleLanguage.EN -> "Equip"
+            JungleLanguage.JA -> "切替"
+            JungleLanguage.KO -> "선택"
+            JungleLanguage.ES -> "Usar"
+            JungleLanguage.FR -> "Utiliser"
+            JungleLanguage.DE -> "Wählen"
+        }
+
+    fun redeemActionText(cost: Int): String = when (currentLanguage) {
+        JungleLanguage.ZH_HANS -> "兑换 $cost"
+        JungleLanguage.EN -> "Get $cost"
+        JungleLanguage.JA -> "交換 $cost"
+        JungleLanguage.KO -> "교환 $cost"
+        JungleLanguage.ES -> "Canjear $cost"
+        JungleLanguage.FR -> "Obtenir $cost"
+        JungleLanguage.DE -> "Holen $cost"
+    }
+
+    fun unlockThemeActionText(cost: Int): String = when (currentLanguage) {
+        JungleLanguage.ZH_HANS -> "解锁 $cost"
+        JungleLanguage.EN -> "Unlock $cost"
+        JungleLanguage.JA -> "解放 $cost"
+        JungleLanguage.KO -> "해금 $cost"
+        JungleLanguage.ES -> "Abrir $cost"
+        JungleLanguage.FR -> "Ouvrir $cost"
+        JungleLanguage.DE -> "Frei $cost"
+    }
+
+    val skillsAlreadyFullMsg: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "技能未消耗"
+            JungleLanguage.EN -> "Full"
+            JungleLanguage.JA -> "満タン"
+            JungleLanguage.KO -> "가득 참"
+            JungleLanguage.ES -> "Lleno"
+            JungleLanguage.FR -> "Plein"
+            JungleLanguage.DE -> "Voll"
+        }
+
+    val coinsRuleDesc: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "赏金规则：鼠/猫/狗/狼 +1 · 豹/虎/狮 +2 · 象 +3 · 鼠吃象暴击 +5！获胜送通关宝箱，连胜赏金 ×1.5～×2；输棋只清连胜，绝不扣币！"
+            JungleLanguage.EN -> "Bounties: Rat–Wolf +1 · Leopard–Lion +2 · Elephant +3 · Rat-eats-Elephant Crit +5! Win chests & up to ×2 streak bonus. Losses never deduct coins!"
+            JungleLanguage.JA -> "報酬：鼠〜狼 +1・豹〜獅 +2・象 +3・鼠が象を撃破で +5！勝利宝箱＆連勝×2倍あり。敗北でもコインは一切減りません！"
+            JungleLanguage.KO -> "보상: 쥐~늑대 +1 · 표범~사자 +2 · 코끼리 +3 · 쥐의 코끼리 격파 +5! 승리 보물상자 & 최대 2배 연승! 패배해도 코인은 깎이지 않습니다!"
+            JungleLanguage.ES -> "Recompensas: Rata–Lobo +1 · Leopardo–León +2 · Elefante +3 · ¡Rata vs Elefante +5! Cofres y racha hasta ×2. ¡Perder nunca resta monedas!"
+            JungleLanguage.FR -> "Primes : Rat–Loup +1 · Léopard–Lion +2 · Éléphant +3 · Rat sur Éléphant +5 ! Coffres et série jusqu'à ×2. Aucune perte en cas de défaite !"
+            JungleLanguage.DE -> "Belohnung: Ratte–Wolf +1 · Leopard–Löwe +2 · Elefant +3 · Ratte schlägt Elefant +5! Truhen & bis ×2 Serie. Niederlagen kosten nie Münzen!"
+        }
 
 }

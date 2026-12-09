@@ -1061,6 +1061,12 @@ class JungleChessTest {
             assertTrue(JungleLanguageManager.shared.levelOrderSubtitle(JungleLevelSystem.PLAYER_BASE_RATING).isNotBlank())
             assertTrue(JungleLanguageManager.shared.levelPowerShortBadge(lv1.aiRating, lv1.scoreGap).isNotBlank())
             assertTrue(JungleLanguageManager.shared.battlePowerDeltaBadge(lv38.aiRating, lv38.scoreGap).isNotBlank())
+            assertTrue(JungleLanguageManager.shared.closeBtn.isNotBlank())
+            assertTrue(JungleLanguageManager.shared.backToGameCloseBtn.isNotBlank())
+            if (lang == JungleLanguage.ZH_HANS) {
+                assertEquals("我知道了，回到首页", JungleLanguageManager.shared.closeBtn)
+                assertEquals("我知道了，回到游戏", JungleLanguageManager.shared.backToGameCloseBtn)
+            }
         }
         JungleLanguageManager.shared.setLanguage(JungleLanguage.ZH_HANS)
     }
@@ -1330,5 +1336,216 @@ class JungleChessTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun testBattleCaptureCoins_PerCaptureAndAccumulatedAcrossRounds() {
+        val engine = JungleGameEngine()
+        engine.resetBattleProgressForTesting()
+        assertEquals(0, engine.totalCoins)
+        assertEquals(0, engine.battleRoundCoins)
+
+        // Round 1: Battle vs AI -> non-capture adds 0, Blue capture adds +1 each, Red capture adds 0
+        engine.enterBattleMode(level = 1, vsAI = true)
+        engine.board = mapOf(
+            Position(5, 0) to Piece(type = AnimalType.TIGER, owner = PlayerColor.BLUE),
+            Position(4, 0) to Piece(type = AnimalType.CAT, owner = PlayerColor.RED),
+            Position(3, 2) to Piece(type = AnimalType.ELEPHANT, owner = PlayerColor.RED),
+            Position(4, 2) to Piece(type = AnimalType.DOG, owner = PlayerColor.BLUE),
+            Position(7, 3) to Piece(type = AnimalType.WOLF, owner = PlayerColor.RED),
+            Position(8, 0) to Piece(type = AnimalType.LION, owner = PlayerColor.BLUE)
+        )
+        engine.currentTurn = PlayerColor.BLUE
+
+        // Blue non-capture move -> 0 coins
+        engine.makeMove(Position(8, 0), Position(7, 0))
+        assertEquals(0, engine.battleRoundCoins)
+        assertEquals(0, engine.totalCoins)
+
+        // Red AI captures Blue Dog -> player gets 0 coins
+        engine.currentTurn = PlayerColor.RED
+        engine.makeMove(Position(3, 2), Position(4, 2))
+        assertEquals(0, engine.battleRoundCoins)
+        assertEquals(0, engine.totalCoins)
+
+        // Blue captures Red Cat -> +1 coin
+        engine.currentTurn = PlayerColor.BLUE
+        engine.makeMove(Position(5, 0), Position(4, 0))
+        assertEquals(1, engine.battleRoundCoins)
+        assertEquals(1, engine.totalCoins)
+
+        // Blue activates Shield Teleport capturing Red Wolf on Blue Den gate (7,3) -> +1 coin
+        engine.currentTurn = PlayerColor.BLUE
+        engine.isThinking = false
+        engine.activateShieldRecallSkill(PlayerColor.BLUE, preferredDefender = Position(7, 0))
+        assertEquals(2, engine.battleRoundCoins)
+        assertEquals(2, engine.totalCoins)
+
+        // Round 2: Restart / Next round resets battleRoundCoins to 0 while totalCoins keeps accumulating
+        engine.resetGame()
+        assertEquals(0, engine.battleRoundCoins)
+        assertEquals(2, engine.totalCoins)
+
+        engine.board = mapOf(
+            Position(5, 0) to Piece(type = AnimalType.LION, owner = PlayerColor.BLUE),
+            Position(4, 0) to Piece(type = AnimalType.DOG, owner = PlayerColor.RED),
+            Position(0, 6) to Piece(type = AnimalType.RAT, owner = PlayerColor.RED)
+        )
+        engine.currentTurn = PlayerColor.BLUE
+        engine.makeMove(Position(5, 0), Position(4, 0))
+        assertEquals(1, engine.battleRoundCoins)
+        assertEquals(3, engine.totalCoins)
+
+        // Learning mode captures must NOT alter Battle coins
+        engine.enterLearningMode()
+        engine.board = mapOf(
+            Position(5, 0) to Piece(type = AnimalType.LION, owner = PlayerColor.BLUE),
+            Position(4, 0) to Piece(type = AnimalType.DOG, owner = PlayerColor.RED),
+            Position(0, 6) to Piece(type = AnimalType.RAT, owner = PlayerColor.RED)
+        )
+        engine.currentTurn = PlayerColor.BLUE
+        engine.makeMove(Position(5, 0), Position(4, 0))
+        assertEquals(3, engine.totalCoins)
+
+        // All 7 languages provide localized coin UI strings
+        for (lang in JungleLanguage.entries) {
+            JungleLanguageManager.shared.setLanguage(lang)
+            assertTrue(JungleLanguageManager.shared.battleCoinsBarText(3, 1, 2).contains("3"))
+            assertTrue(JungleLanguageManager.shared.victoryCoinsSummary(1, 3, 5, 2).contains("5"))
+            assertTrue(JungleLanguageManager.shared.coinsDialogTitle.isNotBlank())
+            assertTrue(JungleLanguageManager.shared.boardThemeName("moonlightGrove").isNotBlank())
+        }
+        JungleLanguageManager.shared.setLanguage(JungleLanguage.ZH_HANS)
+    }
+
+    @Test
+    fun testCoinsEngagementSystem_BountiesStreaksVictoryChestAndWorkshop() {
+        val engine = JungleGameEngine()
+        engine.resetBattleProgressForTesting()
+        engine.enterBattleMode(level = 1, vsAI = true)
+
+        // 1. Tiered Bounties + Rat-eats-Elephant Crit (+5) + Capture Popup Event
+        engine.board = mapOf(
+            Position(5, 0) to Piece(type = AnimalType.RAT, owner = PlayerColor.BLUE),
+            Position(4, 0) to Piece(type = AnimalType.ELEPHANT, owner = PlayerColor.RED),
+            Position(5, 3) to Piece(type = AnimalType.LION, owner = PlayerColor.BLUE),
+            Position(4, 3) to Piece(type = AnimalType.TIGER, owner = PlayerColor.RED),
+            Position(1, 3) to Piece(type = AnimalType.LION, owner = PlayerColor.BLUE),
+            Position(0, 0) to Piece(type = AnimalType.RAT, owner = PlayerColor.RED),
+            Position(8, 0) to Piece(type = AnimalType.DOG, owner = PlayerColor.BLUE)
+        )
+        engine.currentTurn = PlayerColor.BLUE
+        engine.makeMove(Position(5, 0), Position(4, 0)) // Rat eats Elephant -> +5 Crit!
+        assertEquals(5, engine.battleRoundCoins)
+        assertEquals(5, engine.totalCoins)
+        assertTrue(engine.lastCoinPopup?.isCrit == true)
+        assertEquals(5, engine.lastCoinPopup?.amount)
+        assertEquals(Position(4, 0), engine.lastCoinPopup?.position)
+
+        // Lion eats Tiger -> +2
+        engine.currentTurn = PlayerColor.BLUE
+        engine.isThinking = false
+        engine.makeMove(Position(5, 3), Position(4, 3))
+        assertEquals(7, engine.battleRoundCoins)
+        assertEquals(7, engine.totalCoins)
+        assertFalse(engine.lastCoinPopup?.isCrit == true)
+
+        // 2. Victory Chest + Win Streak Progression (win 1: x1 +5 chest; win 2: x1.5 +8 chest -> 2x capture)
+        engine.currentTurn = PlayerColor.BLUE
+        engine.isThinking = false
+        engine.makeMove(Position(1, 3), Position(0, 3)) // Blue enters Red Den -> Victory!
+        assertEquals(1, engine.battleWinStreak)
+        assertEquals(5, engine.lastVictoryChestBonus)
+        assertEquals(12, engine.totalCoins)
+        assertEquals(12, engine.lifetimeCoins)
+
+        // Win 2 (Lv.2): streak becomes 2 -> x1.5 chest (+8)
+        engine.enterBattleMode(level = 2, vsAI = true)
+        engine.board = mapOf(
+            Position(1, 3) to Piece(type = AnimalType.CAT, owner = PlayerColor.BLUE),
+            Position(0, 0) to Piece(type = AnimalType.RAT, owner = PlayerColor.RED),
+            Position(8, 6) to Piece(type = AnimalType.LION, owner = PlayerColor.BLUE)
+        )
+        engine.currentTurn = PlayerColor.BLUE
+        engine.makeMove(Position(1, 3), Position(0, 3))
+        assertEquals(2, engine.battleWinStreak)
+        assertEquals(8, engine.lastVictoryChestBonus)
+        assertEquals(20, engine.totalCoins)
+
+        // Streak x1.5 capture multiplier active at start of next match
+        engine.enterBattleMode(level = 3, vsAI = true)
+        engine.board = mapOf(
+            Position(5, 0) to Piece(type = AnimalType.LION, owner = PlayerColor.BLUE),
+            Position(4, 0) to Piece(type = AnimalType.TIGER, owner = PlayerColor.RED),
+            Position(7, 3) to Piece(type = AnimalType.CAT, owner = PlayerColor.RED),
+            Position(8, 6) to Piece(type = AnimalType.DOG, owner = PlayerColor.BLUE)
+        )
+        engine.currentTurn = PlayerColor.BLUE
+        engine.makeMove(Position(5, 0), Position(4, 0)) // base 2 * 1.5 = +3
+        assertEquals(23, engine.totalCoins)
+
+        // 3. Defeat resets winStreak to 0, NEVER deducts any coins & never goes negative!
+        engine.currentTurn = PlayerColor.RED
+        engine.isThinking = false
+        engine.makeMove(Position(7, 3), Position(8, 3)) // Red enters Blue Den -> Blue loses
+        assertEquals(0, engine.battleWinStreak)
+        assertEquals(23, engine.totalCoins)
+
+        // 4. Workshop Redemption: Buy Bulb (6c), Buy Skill Pack (15c -> refused if insufficient/full, accepted if eligible), Buy Board Theme (30c)
+        engine.enterBattleMode(level = 1, vsAI = true)
+        assertTrue(engine.redeemHintBulbWithCoins()) // 23 - 6 = 17, bulbs 8 -> 9
+        assertEquals(17, engine.totalCoins)
+        assertEquals(23, engine.lifetimeCoins) // lifetimeCoins preserved!
+        assertEquals(9, engine.freeHintBulbsRemaining)
+        assertTrue(engine.redeemHintBulbWithCoins()) // 17 - 6 = 11, bulbs 9 -> 10
+        assertEquals(11, engine.totalCoins)
+        assertEquals(10, engine.freeHintBulbsRemaining)
+
+        // Deplete a skill so skill pack becomes redeemable
+        engine.activateShieldRecallSkill(PlayerColor.BLUE)
+        assertEquals(0, engine.blueShieldSkillCount)
+        assertFalse(engine.redeemSkillPackWithCoins()) // Only 11 < 15 -> blocked cleanly without negative balance!
+        assertEquals(11, engine.totalCoins)
+
+        // Earn enough coins -> Buy Skill Pack (15c) & Unlock Moonlight Theme (30c)
+        engine.board = mapOf(
+            Position(1, 3) to Piece(type = AnimalType.LION, owner = PlayerColor.BLUE),
+            Position(0, 0) to Piece(type = AnimalType.RAT, owner = PlayerColor.RED)
+        )
+        engine.currentTurn = PlayerColor.BLUE
+        engine.makeMove(Position(1, 3), Position(0, 3)) // +5 chest -> 16c
+        assertTrue(engine.totalCoins >= 16)
+
+        engine.enterBattleMode(level = 1, vsAI = true)
+        engine.activateFreezeSkill(PlayerColor.BLUE)
+        assertTrue(engine.redeemSkillPackWithCoins()) // 16 - 15 = 1c, freeze restored to 1!
+        assertEquals(1, engine.totalCoins)
+        assertEquals(1, engine.blueFreezeSkillCount)
+        assertTrue("Total coins must never go negative", engine.totalCoins >= 0)
+
+        // Insufficient coins cannot unlock 30-coin theme
+        assertFalse(engine.selectOrUnlockBoardTheme(JungleBoardTheme.MOONLIGHT_GROVE))
+        assertEquals(JungleBoardTheme.EMERALD_FOREST, engine.activeBoardTheme)
+
+        // Win enough chests to unlock Moonlight Grove (30c) and verify free equip toggle back & forth
+        repeat(6) {
+            engine.enterBattleMode(level = 1, vsAI = true)
+            engine.board = mapOf(
+                Position(1, 3) to Piece(type = AnimalType.LION, owner = PlayerColor.BLUE),
+                Position(0, 0) to Piece(type = AnimalType.RAT, owner = PlayerColor.RED)
+            )
+            engine.currentTurn = PlayerColor.BLUE
+            engine.makeMove(Position(1, 3), Position(0, 3))
+        }
+        assertTrue(engine.totalCoins >= 30)
+        val coinsBeforeUnlock = engine.totalCoins
+        assertTrue(engine.selectOrUnlockBoardTheme(JungleBoardTheme.MOONLIGHT_GROVE))
+        assertEquals(coinsBeforeUnlock - 30, engine.totalCoins)
+        assertEquals(JungleBoardTheme.MOONLIGHT_GROVE, engine.activeBoardTheme)
+        assertTrue(engine.unlockedBoardThemes.contains(JungleBoardTheme.MOONLIGHT_GROVE))
+        // Switching themes costs 0 once unlocked
+        assertTrue(engine.selectOrUnlockBoardTheme(JungleBoardTheme.EMERALD_FOREST))
+        assertEquals(coinsBeforeUnlock - 30, engine.totalCoins)
+        assertEquals(JungleBoardTheme.EMERALD_FOREST, engine.activeBoardTheme)
     }
 }

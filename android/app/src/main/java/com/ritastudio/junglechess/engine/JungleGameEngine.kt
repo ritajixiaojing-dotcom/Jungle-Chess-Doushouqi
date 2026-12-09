@@ -100,6 +100,14 @@ class JungleGameEngine(
     var clearedLevelCount by mutableStateOf(progressStore.clearedLevelCount)
     var freeHintBulbsRemaining by mutableStateOf(progressStore.freeHintBulbs)
     var battleWins by mutableStateOf(progressStore.battleWins)
+    var totalCoins by mutableStateOf(progressStore.totalCoins)
+    var lifetimeCoins by mutableStateOf(progressStore.lifetimeCoins)
+    var battleRoundCoins by mutableStateOf(0)
+    var battleWinStreak by mutableStateOf(progressStore.battleWinStreak)
+    var lastVictoryChestBonus by mutableStateOf(0)
+    var lastCoinPopup by mutableStateOf<CoinPopupEvent?>(null)
+    var activeBoardTheme by mutableStateOf(progressStore.activeBoardTheme)
+    var unlockedBoardThemes by mutableStateOf(progressStore.unlockedBoardThemes)
     var battleHintUnlockedThisTurn by mutableStateOf(false)
     var battleHintBlockedNotice by mutableStateOf(false)
     var battleLevelUpMessage by mutableStateOf<String?>(null)
@@ -119,6 +127,11 @@ class JungleGameEngine(
         clearedLevelCount = progressStore.clearedLevelCount
         freeHintBulbsRemaining = progressStore.freeHintBulbs
         battleWins = progressStore.battleWins
+        totalCoins = progressStore.totalCoins
+        lifetimeCoins = progressStore.lifetimeCoins
+        battleWinStreak = progressStore.battleWinStreak
+        activeBoardTheme = progressStore.activeBoardTheme
+        unlockedBoardThemes = progressStore.unlockedBoardThemes
     }
 
     fun selectBattleLevel(level: Int) {
@@ -150,6 +163,9 @@ class JungleGameEngine(
         cancelBackgroundWork()
         isThinking = false
         currentBattleLevel = progressStore.selectedLevel
+        battleRoundCoins = 0
+        lastVictoryChestBonus = 0
+        lastCoinPopup = null
         battleHintUnlockedThisTurn = false
         battleHintBlockedNotice = false
         optimalAdvice = null
@@ -172,6 +188,14 @@ class JungleGameEngine(
         clearedLevelCount = progressStore.clearedLevelCount
         freeHintBulbsRemaining = progressStore.freeHintBulbs
         battleWins = progressStore.battleWins
+        totalCoins = progressStore.totalCoins
+        lifetimeCoins = progressStore.lifetimeCoins
+        battleWinStreak = progressStore.battleWinStreak
+        activeBoardTheme = progressStore.activeBoardTheme
+        unlockedBoardThemes = progressStore.unlockedBoardThemes
+        battleRoundCoins = 0
+        lastVictoryChestBonus = 0
+        lastCoinPopup = null
         battleHintUnlockedThisTurn = false
         battleHintBlockedNotice = false
         battleLevelUpMessage = null
@@ -224,12 +248,126 @@ class JungleGameEngine(
 
         if (isBattleMode && isVsAI && victor == PlayerColor.BLUE) {
             recordBattleVictory()
+        } else if (isBattleMode && isVsAI && victor == PlayerColor.RED) {
+            // 败局只归零连胜倍率，绝不倒扣已有金币
+            battleWinStreak = 0
+            progressStore.battleWinStreak = 0
+            lastVictoryChestBonus = 0
         }
+    }
+
+    private fun grantEarnedCoins(earned: Int) {
+        if (earned <= 0) return
+        battleRoundCoins += earned
+        val nextTotal = (totalCoins + earned).coerceAtLeast(0)
+        totalCoins = nextTotal
+        progressStore.totalCoins = nextTotal
+        val nextLifetime = (lifetimeCoins + earned).coerceAtLeast(nextTotal)
+        lifetimeCoins = nextLifetime
+        progressStore.lifetimeCoins = nextLifetime
+    }
+
+    /** 阶梯赏金 + 鼠吃象暴击 + 连胜倍率 + 棋盘飘字事件（仅对战模式玩家吃子增加，永不为负） */
+    private var coinPopupCounter = 0L
+
+    private fun awardCaptureCoinIfEligible(
+        capturedPiece: Piece?,
+        attacker: AnimalType,
+        mover: PlayerColor,
+        at: Position
+    ) {
+        if (!isBattleMode || capturedPiece == null || capturedPiece.owner == mover) return
+        if (isVsAI && mover != PlayerColor.BLUE) return
+        val (baseCoins, isCrit) = JungleLevelSystem.baseCaptureReward(attacker.rank, capturedPiece.type.rank)
+        val earned = JungleLevelSystem.applyStreakMultiplier(baseCoins, battleWinStreak)
+        grantEarnedCoins(earned)
+        coinPopupCounter++
+        lastCoinPopup = CoinPopupEvent(
+            id = coinPopupCounter,
+            position = at,
+            amount = earned,
+            isCrit = isCrit
+        )
+    }
+
+    /** 金币兑换 +1 提示灯泡 */
+    fun redeemHintBulbWithCoins(): Boolean {
+        val cost = JungleLevelSystem.BULB_REDEEM_COST
+        if (totalCoins < cost || freeHintBulbsRemaining >= JungleLevelSystem.MAX_HINT_BULBS_CAP) return false
+        val nextTotal = (totalCoins - cost).coerceAtLeast(0)
+        totalCoins = nextTotal
+        progressStore.totalCoins = nextTotal
+        val nextBulbs = (freeHintBulbsRemaining + 1).coerceAtMost(JungleLevelSystem.MAX_HINT_BULBS_CAP)
+        freeHintBulbsRemaining = nextBulbs
+        progressStore.freeHintBulbs = nextBulbs
+        battleHintBlockedNotice = false
+        JungleSoundManager.getOrNull()?.playSelect()
+        return true
+    }
+
+    val canRedeemSkillPack: Boolean
+        get() {
+            val active = activeControlPlayer
+            val shield = if (active == PlayerColor.BLUE) blueShieldSkillCount else redShieldSkillCount
+            val frenzy = if (active == PlayerColor.BLUE) blueFrenzySkillCount else redFrenzySkillCount
+            val freeze = if (active == PlayerColor.BLUE) blueFreezeSkillCount else redFreezeSkillCount
+            val missingAny = (shield == 0 || frenzy == 0 || freeze == 0)
+            return isBattleMode && winner == null && !isDraw && !isThinking && missingAny &&
+                totalCoins >= JungleLevelSystem.SKILL_PACK_REDEEM_COST
+        }
+
+    /** 金币补满本局三项神技（护盾/越级/冰冻） */
+    fun redeemSkillPackWithCoins(): Boolean {
+        if (!canRedeemSkillPack) return false
+        val cost = JungleLevelSystem.SKILL_PACK_REDEEM_COST
+        val nextTotal = (totalCoins - cost).coerceAtLeast(0)
+        totalCoins = nextTotal
+        progressStore.totalCoins = nextTotal
+        if (activeControlPlayer == PlayerColor.BLUE) {
+            blueShieldSkillCount = max(1, blueShieldSkillCount)
+            blueFrenzySkillCount = max(1, blueFrenzySkillCount)
+            blueFreezeSkillCount = max(1, blueFreezeSkillCount)
+        } else {
+            redShieldSkillCount = max(1, redShieldSkillCount)
+            redFrenzySkillCount = max(1, redFrenzySkillCount)
+            redFreezeSkillCount = max(1, redFreezeSkillCount)
+        }
+        JungleSoundManager.getOrNull()?.playWin()
+        return true
+    }
+
+    /** 切换已解锁棋盘皮肤或花费金币永久解锁新皮肤 */
+    fun selectOrUnlockBoardTheme(theme: JungleBoardTheme): Boolean {
+        if (unlockedBoardThemes.contains(theme)) {
+            activeBoardTheme = theme
+            progressStore.activeBoardTheme = theme
+            JungleSoundManager.getOrNull()?.playSelect()
+            return true
+        }
+        val cost = theme.unlockCost
+        if (totalCoins < cost) return false
+        val nextTotal = (totalCoins - cost).coerceAtLeast(0)
+        totalCoins = nextTotal
+        progressStore.totalCoins = nextTotal
+        val nextUnlocked = unlockedBoardThemes + theme
+        unlockedBoardThemes = nextUnlocked
+        progressStore.unlockedBoardThemes = nextUnlocked
+        activeBoardTheme = theme
+        progressStore.activeBoardTheme = theme
+        JungleSoundManager.getOrNull()?.playWin()
+        return true
     }
 
     private fun recordBattleVictory() {
         battleWins += 1
         progressStore.battleWins = battleWins
+        val nextStreak = battleWinStreak + 1
+        battleWinStreak = nextStreak
+        progressStore.battleWinStreak = nextStreak
+        val chestBonus = JungleLevelSystem.victoryChestReward(currentBattleLevel, nextStreak)
+        lastVictoryChestBonus = chestBonus
+        grantEarnedCoins(chestBonus)
+
         if (currentBattleLevel > clearedLevelCount) {
             clearedLevelCount = currentBattleLevel
             progressStore.clearedLevelCount = clearedLevelCount
@@ -314,6 +452,9 @@ class JungleGameEngine(
         battleHintUnlockedThisTurn = false
         battleHintBlockedNotice = false
         battleLevelUpMessage = null
+        battleRoundCoins = 0
+        lastVictoryChestBonus = 0
+        lastCoinPopup = null
         currentTurn = PlayerColor.BLUE
 
         blueShieldSkillCount = 1
@@ -468,6 +609,7 @@ class JungleGameEngine(
                 frozenTurns = 0
             }
             board = newBoard
+            awardCaptureCoinIfEligible(existing, bestPiece.type, player, targetGate)
             if (existing != null && checkWin(afterMoveTo = targetGate, by = player)) {
                 gameEpoch++
         adviceJob?.cancel()
@@ -633,6 +775,7 @@ class JungleGameEngine(
         newBoard[to] = movingPiece
         board = newBoard
         nonProgressPlies = if (capturedPiece != null) 0 else nonProgressPlies + 1
+        awardCaptureCoinIfEligible(capturedPiece, movingPiece.type, movingPiece.owner, to)
 
         gameEpoch++
         adviceJob?.cancel()

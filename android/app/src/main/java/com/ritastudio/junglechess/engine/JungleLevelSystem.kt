@@ -2,6 +2,7 @@ package com.ritastudio.junglechess.engine
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.ritastudio.junglechess.model.JungleBoardTheme
 
 /**
  * 38 关渐进式搜索与 AI 参数配置
@@ -39,7 +40,43 @@ object JungleLevelSystem {
     const val MIN_LEVEL = 1
     const val MAX_LEVEL = 38
     const val INITIAL_FREE_HINT_BULBS = 8
+    const val MAX_HINT_BULBS_CAP = 99
+    const val BULB_REDEEM_COST = 6
+    const val SKILL_PACK_REDEEM_COST = 15
     const val PLAYER_BASE_RATING = 1200
+
+    fun baseCaptureReward(attackerRank: Int, capturedRank: Int): Pair<Int, Boolean> {
+        if (attackerRank == 1 && capturedRank == 8) return 5 to true // 鼠吃象暴击
+        if (capturedRank >= 8) return 3 to false
+        if (capturedRank >= 5) return 2 to false
+        return 1 to false
+    }
+
+    fun streakMultiplierNumerator(streak: Int): Int = when {
+        streak >= 3 -> 4 // x2.0
+        streak == 2 -> 3 // x1.5
+        else -> 2        // x1.0
+    }
+
+    fun applyStreakMultiplier(baseCoins: Int, streak: Int): Int {
+        if (baseCoins <= 0) return 0
+        val num = streakMultiplierNumerator(streak)
+        return ((baseCoins * num + 1) / 2).coerceAtLeast(baseCoins)
+    }
+
+    fun victoryChestReward(level: Int, winStreak: Int): Int {
+        val lv = clampLevel(level)
+        val baseChest = 5 + (lv - 1) / 3
+        return applyStreakMultiplier(baseChest, winStreak)
+    }
+
+    fun wealthTierIndex(lifetimeCoins: Int): Int = when {
+        lifetimeCoins >= 300 -> 4
+        lifetimeCoins >= 150 -> 3
+        lifetimeCoins >= 60 -> 2
+        lifetimeCoins >= 20 -> 1
+        else -> 0
+    }
 
     private val LEVEL_RATINGS = intArrayOf(
         // BRONZE Lv.1..7 (弱于我方基准 1200，方便新手渐进通关)
@@ -211,6 +248,11 @@ class JungleProgressStore(context: Context? = null) {
     private var memClearedLevelCount: Int = 0
     private var memFreeHintBulbs: Int = JungleLevelSystem.INITIAL_FREE_HINT_BULBS
     private var memBattleWins: Int = 0
+    private var memTotalCoins: Int = 0
+    private var memLifetimeCoins: Int = 0
+    private var memBattleWinStreak: Int = 0
+    private var memActiveBoardTheme: JungleBoardTheme = JungleBoardTheme.EMERALD_FOREST
+    private var memUnlockedThemes: Set<JungleBoardTheme> = setOf(JungleBoardTheme.EMERALD_FOREST)
 
     var maxUnlockedLevel: Int
         get() = (prefs?.getInt(KEY_MAX_UNLOCKED_LEVEL, JungleLevelSystem.MIN_LEVEL) ?: memMaxUnlockedLevel)
@@ -241,9 +283,9 @@ class JungleProgressStore(context: Context? = null) {
 
     var freeHintBulbs: Int
         get() = (prefs?.getInt(KEY_FREE_HINT_BULBS, JungleLevelSystem.INITIAL_FREE_HINT_BULBS)
-            ?: memFreeHintBulbs).coerceIn(0, JungleLevelSystem.INITIAL_FREE_HINT_BULBS)
+            ?: memFreeHintBulbs).coerceIn(0, JungleLevelSystem.MAX_HINT_BULBS_CAP)
         set(value) {
-            val clamped = value.coerceIn(0, JungleLevelSystem.INITIAL_FREE_HINT_BULBS)
+            val clamped = value.coerceIn(0, JungleLevelSystem.MAX_HINT_BULBS_CAP)
             memFreeHintBulbs = clamped
             prefs?.edit()?.putInt(KEY_FREE_HINT_BULBS, clamped)?.apply()
         }
@@ -256,12 +298,69 @@ class JungleProgressStore(context: Context? = null) {
             prefs?.edit()?.putInt(KEY_BATTLE_WINS, safe)?.apply()
         }
 
+    var totalCoins: Int
+        get() = (prefs?.getInt(KEY_TOTAL_COINS, 0) ?: memTotalCoins).coerceAtLeast(0)
+        set(value) {
+            val safe = value.coerceAtLeast(0)
+            memTotalCoins = safe
+            prefs?.edit()?.putInt(KEY_TOTAL_COINS, safe)?.apply()
+        }
+
+    var lifetimeCoins: Int
+        get() = (prefs?.getInt(KEY_LIFETIME_COINS, memLifetimeCoins.coerceAtLeast(totalCoins))
+            ?: memLifetimeCoins).coerceAtLeast(totalCoins)
+        set(value) {
+            val safe = value.coerceAtLeast(totalCoins)
+            memLifetimeCoins = safe
+            prefs?.edit()?.putInt(KEY_LIFETIME_COINS, safe)?.apply()
+        }
+
+    var battleWinStreak: Int
+        get() = (prefs?.getInt(KEY_WIN_STREAK, 0) ?: memBattleWinStreak).coerceAtLeast(0)
+        set(value) {
+            val safe = value.coerceAtLeast(0)
+            memBattleWinStreak = safe
+            prefs?.edit()?.putInt(KEY_WIN_STREAK, safe)?.apply()
+        }
+
+    var activeBoardTheme: JungleBoardTheme
+        get() {
+            val raw = prefs?.getString(KEY_ACTIVE_THEME, memActiveBoardTheme.storageKey)
+            return JungleBoardTheme.fromKey(raw)
+        }
+        set(value) {
+            memActiveBoardTheme = value
+            prefs?.edit()?.putString(KEY_ACTIVE_THEME, value.storageKey)?.apply()
+        }
+
+    var unlockedBoardThemes: Set<JungleBoardTheme>
+        get() {
+            val saved = prefs?.getString(KEY_UNLOCKED_THEMES, null)
+            val parsed = if (saved != null) {
+                saved.split(",").filter { it.isNotBlank() }.map { JungleBoardTheme.fromKey(it) }.toMutableSet()
+            } else {
+                memUnlockedThemes.toMutableSet()
+            }
+            parsed.add(JungleBoardTheme.EMERALD_FOREST)
+            return parsed
+        }
+        set(value) {
+            val normalized = (value + JungleBoardTheme.EMERALD_FOREST).toSet()
+            memUnlockedThemes = normalized
+            prefs?.edit()?.putString(KEY_UNLOCKED_THEMES, normalized.joinToString(",") { it.storageKey })?.apply()
+        }
+
     fun resetAllForTesting() {
         memMaxUnlockedLevel = JungleLevelSystem.MIN_LEVEL
         memSelectedLevel = JungleLevelSystem.MIN_LEVEL
         memClearedLevelCount = 0
         memFreeHintBulbs = JungleLevelSystem.INITIAL_FREE_HINT_BULBS
         memBattleWins = 0
+        memTotalCoins = 0
+        memLifetimeCoins = 0
+        memBattleWinStreak = 0
+        memActiveBoardTheme = JungleBoardTheme.EMERALD_FOREST
+        memUnlockedThemes = setOf(JungleBoardTheme.EMERALD_FOREST)
         prefs?.edit()?.clear()?.apply()
     }
 
@@ -272,5 +371,10 @@ class JungleProgressStore(context: Context? = null) {
         private const val KEY_CLEARED_LEVEL_COUNT = "cleared_level_count"
         private const val KEY_FREE_HINT_BULBS = "free_hint_bulbs"
         private const val KEY_BATTLE_WINS = "battle_wins"
+        private const val KEY_TOTAL_COINS = "total_coins"
+        private const val KEY_LIFETIME_COINS = "lifetime_coins"
+        private const val KEY_WIN_STREAK = "battle_win_streak"
+        private const val KEY_ACTIVE_THEME = "active_board_theme"
+        private const val KEY_UNLOCKED_THEMES = "unlocked_board_themes"
     }
 }
