@@ -3491,7 +3491,6 @@ struct ContentView: View {
     @State private var showRules = CommandLine.arguments.contains("-showRules")
     @State private var showBattleLevelGrid = false
     @State private var showCoinsSheet = false
-    @State private var showLanguagePicker = false
     @State private var swipeBackOffset: CGFloat = 0
     @State private var isReturningViaSwipe = false
     
@@ -3617,14 +3616,6 @@ struct ContentView: View {
         .sheet(isPresented: $showCoinsSheet) {
             JungleCoinsSheet(engine: engine)
                 .environment(\.layoutDirection, lang.currentLanguage.isRTL ? .rightToLeft : .leftToRight)
-        }
-        .sheet(isPresented: $showLanguagePicker) {
-            JungleLanguagePickerSheet {
-                if !engine.isBattleMode || engine.battleHintUnlockedThisTurn {
-                    engine.computePlayerOptimalMove()
-                }
-            }
-            .environment(\.layoutDirection, lang.currentLanguage.isRTL ? .rightToLeft : .leftToRight)
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
@@ -3779,9 +3770,35 @@ struct ContentView: View {
             }
             .accessibilityLabel(lang.soundToggleAccessibility)
             
-            Button(action: {
-                showLanguagePicker = true
-            }) {
+            Menu {
+                Button(action: {
+                    lang.setFollowSystem()
+                    if !engine.isBattleMode || engine.battleHintUnlockedThisTurn {
+                        engine.computePlayerOptimalMove()
+                    }
+                }) {
+                    if lang.isFollowingSystem {
+                        Label(lang.systemDefaultText, systemImage: "checkmark")
+                    } else {
+                        Text(lang.systemDefaultText)
+                    }
+                }
+                Divider()
+                ForEach(JungleLanguage.allCases) { item in
+                    Button(action: {
+                        lang.setLanguage(item)
+                        if !engine.isBattleMode || engine.battleHintUnlockedThisTurn {
+                            engine.computePlayerOptimalMove()
+                        }
+                    }) {
+                        if !lang.isFollowingSystem && lang.currentLanguage == item {
+                            Label(item.displayName, systemImage: "checkmark")
+                        } else {
+                            Text(item.displayName)
+                        }
+                    }
+                }
+            } label: {
                 HStack(spacing: 3) {
                     Text(lang.currentLanguage.flag)
                     Image(systemName: "globe")
@@ -3792,8 +3809,9 @@ struct ContentView: View {
                 .background(Color.white)
                 .cornerRadius(16)
                 .shadow(color: .black.opacity(0.06), radius: 2)
+                .contentShape(RoundedRectangle(cornerRadius: 16))
             }
-            .buttonStyle(.plain)
+            .menuStyle(.borderlessButton)
             .accessibilityLabel(lang.languagePickerTitle)
             
             Button(action: {

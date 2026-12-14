@@ -241,21 +241,17 @@ class JungleLanguageManager: ObservableObject {
     }
     
     func setLanguage(_ lang: JungleLanguage) {
-        withAnimation(.easeInOut(duration: 0.2)) {
-            isFollowingSystem = false
-            UserDefaults.standard.set(true, forKey: manualOverrideKey)
-            UserDefaults.standard.set(lang.rawValue, forKey: languageKey)
-            currentLanguage = lang
-        }
+        isFollowingSystem = false
+        UserDefaults.standard.set(true, forKey: manualOverrideKey)
+        UserDefaults.standard.set(lang.rawValue, forKey: languageKey)
+        currentLanguage = lang
     }
     
     func setFollowSystem() {
-        withAnimation(.easeInOut(duration: 0.2)) {
-            isFollowingSystem = true
-            UserDefaults.standard.set(false, forKey: manualOverrideKey)
-            UserDefaults.standard.removeObject(forKey: languageKey)
-            currentLanguage = JungleLanguageManager.detectSystemLanguage()
-        }
+        isFollowingSystem = true
+        UserDefaults.standard.set(false, forKey: manualOverrideKey)
+        UserDefaults.standard.removeObject(forKey: languageKey)
+        currentLanguage = JungleLanguageManager.detectSystemLanguage()
     }
 
     func refreshSystemLanguageIfFollowing() {

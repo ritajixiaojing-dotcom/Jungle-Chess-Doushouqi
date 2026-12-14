@@ -41,7 +41,6 @@ struct JunglePlayHubView: View {
     let onShowRules: () -> Void
     @State private var showLevelGrid = false
     @State private var showCoinsSheet = false
-    @State private var showLanguagePicker = false
 
     var body: some View {
         let selectedLevel = engine.currentBattleLevel
@@ -81,10 +80,6 @@ struct JunglePlayHubView: View {
         }
         .sheet(isPresented: $showCoinsSheet) {
             JungleCoinsSheet(engine: engine)
-                .environment(\.layoutDirection, lang.currentLanguage.isRTL ? .rightToLeft : .leftToRight)
-        }
-        .sheet(isPresented: $showLanguagePicker) {
-            JungleLanguagePickerSheet()
                 .environment(\.layoutDirection, lang.currentLanguage.isRTL ? .rightToLeft : .leftToRight)
         }
     }
@@ -243,7 +238,25 @@ struct JunglePlayHubView: View {
                         .clipShape(Circle())
                 }
 
-                Button(action: { showLanguagePicker = true }) {
+                Menu {
+                    Button(action: { lang.setFollowSystem() }) {
+                        if lang.isFollowingSystem {
+                            Label(lang.systemDefaultText, systemImage: "checkmark")
+                        } else {
+                            Text(lang.systemDefaultText)
+                        }
+                    }
+                    Divider()
+                    ForEach(JungleLanguage.allCases) { item in
+                        Button(action: { lang.setLanguage(item) }) {
+                            if !lang.isFollowingSystem && lang.currentLanguage == item {
+                                Label(item.displayName, systemImage: "checkmark")
+                            } else {
+                                Text(item.displayName)
+                            }
+                        }
+                    }
+                } label: {
                     HStack(spacing: 3) {
                         Text(lang.currentLanguage.flag)
                             .font(.system(size: 13))
@@ -255,12 +268,13 @@ struct JunglePlayHubView: View {
                     .fixedSize()
                     .foregroundColor(.white)
                     .padding(.horizontal, 7)
-                    .frame(height: 30)
+                    .frame(height: 32)
                     .background(Color(red: 0.04, green: 0.15, blue: 0.11).opacity(0.84))
                     .overlay(RoundedRectangle(cornerRadius: 15).stroke(Color.white.opacity(0.28), lineWidth: 1))
                     .cornerRadius(15)
+                    .contentShape(RoundedRectangle(cornerRadius: 15))
                 }
-                .buttonStyle(.plain)
+                .menuStyle(.borderlessButton)
                 .accessibilityLabel(lang.languagePickerTitle)
 
                 Button(action: onShowRules) {

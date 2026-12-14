@@ -326,11 +326,54 @@ fun JunglePlayHubScreen(
                             }
                         }
 
-                        if (showLanguageMenu) {
-                            JungleLanguagePickerDialog(
-                                lang = lang,
-                                onDismiss = { showLanguageMenu = false }
+                        DropdownMenu(
+                            expanded = showLanguageMenu,
+                            onDismissRequest = { showLanguageMenu = false },
+                            modifier = Modifier
+                                .widthIn(min = 190.dp, max = 230.dp)
+                                .heightIn(max = 360.dp)
+                        ) {
+                            DropdownMenuItem(
+                                text = {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(lang.systemDefaultText, fontSize = 13.5.sp)
+                                        if (lang.isFollowingSystem) {
+                                            Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFF4CAF50), modifier = Modifier.size(16.dp))
+                                        }
+                                    }
+                                },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                onClick = {
+                                    lang.setFollowSystem()
+                                    showLanguageMenu = false
+                                }
                             )
+                            HorizontalDivider()
+                            JungleLanguage.entries.forEach { item ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(item.displayName, fontSize = 13.5.sp)
+                                            if (!lang.isFollowingSystem && lang.currentLanguage == item) {
+                                                Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFF4CAF50), modifier = Modifier.size(16.dp))
+                                            }
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                    onClick = {
+                                        lang.setLanguage(item)
+                                        showLanguageMenu = false
+                                    }
+                                )
+                            }
                         }
                     }
 
