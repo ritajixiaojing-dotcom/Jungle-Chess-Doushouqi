@@ -326,43 +326,11 @@ fun JunglePlayHubScreen(
                             }
                         }
 
-                        DropdownMenu(
-                            expanded = showLanguageMenu,
-                            onDismissRequest = { showLanguageMenu = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(lang.systemDefaultText)
-                                        if (lang.isFollowingSystem) {
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFF4CAF50))
-                                        }
-                                    }
-                                },
-                                onClick = {
-                                    lang.setFollowSystem()
-                                    showLanguageMenu = false
-                                }
+                        if (showLanguageMenu) {
+                            JungleLanguagePickerDialog(
+                                lang = lang,
+                                onDismiss = { showLanguageMenu = false }
                             )
-                            HorizontalDivider()
-                            JungleLanguage.entries.forEach { item ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(item.displayName)
-                                            if (!lang.isFollowingSystem && lang.currentLanguage == item) {
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFF4CAF50))
-                                            }
-                                        }
-                                    },
-                                    onClick = {
-                                        lang.setLanguage(item)
-                                        showLanguageMenu = false
-                                    }
-                                )
-                            }
                         }
                     }
 
@@ -1293,66 +1261,61 @@ fun JungleCoinsDialog(
                                 }
                             }
 
-                            val skillCost = JungleLevelSystem.SKILL_PACK_REDEEM_COST
-                            val active = engine.activeControlPlayer
-                            val missingSkill = if (active == PlayerColor.BLUE) {
-                                engine.blueShieldSkillCount == 0 || engine.blueFrenzySkillCount == 0 || engine.blueFreezeSkillCount == 0
-                            } else {
-                                engine.redShieldSkillCount == 0 || engine.redFrenzySkillCount == 0 || engine.redFreezeSkillCount == 0
-                            }
-                            val canBuySkills = engine.canRedeemSkillPack
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFFF6FAF4),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.padding(10.dp)
+                            val skillCost = JungleLevelSystem.SINGLE_SKILL_REDEEM_COST
+                            val skillRows = listOf(
+                                Triple(lang.redeemShieldTitle, lang.redeemShieldDesc(skillCost), engine.battleShieldSkillStock to Pair(Color(0xFF1565C0)) { engine.redeemShieldSkillWithCoins(); Unit }),
+                                Triple(lang.redeemFrenzyTitle, lang.redeemFrenzyDesc(skillCost), engine.battleFrenzySkillStock to Pair(Color(0xFFE65100)) { engine.redeemFrenzySkillWithCoins(); Unit }),
+                                Triple(lang.redeemFreezeTitle, lang.redeemFreezeDesc(skillCost), engine.battleFreezeSkillStock to Pair(Color(0xFF00838F)) { engine.redeemFreezeSkillWithCoins(); Unit })
+                            )
+                            skillRows.forEach { (title, desc, stockAndAction) ->
+                                val stock = stockAndAction.first
+                                val accentColor = stockAndAction.second.first
+                                val onRedeem = stockAndAction.second.second
+                                val canBuySkill = engine.totalCoins >= skillCost && stock < JungleLevelSystem.MAX_SKILL_STOCK_CAP
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = Color(0xFFF6FAF4),
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = lang.redeemSkillsTitle,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF1B3A24)
-                                        )
-                                        Text(
-                                            text = lang.redeemSkillsDesc(skillCost),
-                                            fontSize = 10.5.sp,
-                                            color = Color(0xFF607D8B)
-                                        )
-                                    }
-                                    Button(
-                                        onClick = { engine.redeemSkillPackWithCoins() },
-                                        enabled = canBuySkills,
-                                        shape = RoundedCornerShape(9.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color(0xFF3949AB),
-                                            disabledContainerColor = Color(0xFFE0E0E0)
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                        modifier = Modifier.height(32.dp)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.padding(10.dp)
                                     ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "$title · ${lang.skillOwnedBadge(stock)}",
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFF1B3A24)
+                                            )
+                                            Text(
+                                                text = desc,
+                                                fontSize = 10.5.sp,
+                                                color = Color(0xFF607D8B)
+                                            )
+                                        }
+                                        Button(
+                                            onClick = onRedeem,
+                                            enabled = canBuySkill,
+                                            shape = RoundedCornerShape(9.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = accentColor,
+                                                disabledContainerColor = Color(0xFFE0E0E0)
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            modifier = Modifier.height(32.dp)
                                         ) {
-                                            if (missingSkill && engine.isBattleMode) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
                                                 JungleGoldCoinIcon(size = 12.dp)
                                                 Text(
                                                     text = lang.redeemActionText(skillCost),
                                                     fontSize = 11.sp,
                                                     fontWeight = FontWeight.Black,
-                                                    color = if (canBuySkills) Color.White else Color.Gray
-                                                )
-                                            } else {
-                                                Text(
-                                                    text = lang.skillsAlreadyFullMsg,
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = Color.Gray
+                                                    color = if (canBuySkill) Color.White else Color.Gray
                                                 )
                                             }
                                         }

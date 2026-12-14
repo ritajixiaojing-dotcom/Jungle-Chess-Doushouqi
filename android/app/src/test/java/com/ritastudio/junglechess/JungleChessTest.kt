@@ -3,6 +3,7 @@ package com.ritastudio.junglechess
 import com.ritastudio.junglechess.engine.*
 import com.ritastudio.junglechess.localization.JungleLanguage
 import com.ritastudio.junglechess.localization.JungleLanguageManager
+import com.ritastudio.junglechess.localization.JungleLanguageRegion
 import com.ritastudio.junglechess.model.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -159,12 +160,23 @@ class JungleChessTest {
     }
 
     @Test
-    fun testAll7LanguagesLocalization() {
-        assertEquals("Traditional Chinese must be removed (7 languages)", 7, JungleLanguage.entries.size)
+    fun testAll29LanguagesLocalization() {
+        assertEquals("Exactly 29 languages across 5 regions", 29, JungleLanguage.entries.size)
+        assertEquals(5, JungleLanguageRegion.entries.size)
+        assertEquals(29, JungleLanguageRegion.entries.sumOf { it.languages.size })
         assertFalse(JungleLanguage.entries.any { it.code.equals("zh-Hant", ignoreCase = true) })
+        assertEquals(setOf("ur", "ar", "fa"), JungleLanguage.entries.filter { it.isRTL }.map { it.code }.toSet())
         assertEquals(JungleLanguage.ZH_HANS, JungleLanguage.fromCode("zh-Hant"))
         assertEquals(JungleLanguage.ZH_HANS, JungleLanguage.fromCode("zh-TW"))
         assertEquals(JungleLanguage.ZH_HANS, JungleLanguage.fromCode("zh-HK"))
+        assertEquals(JungleLanguage.FIL, JungleLanguage.fromCode("tl-PH"))
+        assertEquals(JungleLanguage.ID, JungleLanguage.fromCode("in-ID"))
+        assertEquals(JungleLanguage.AR, JungleLanguage.fromCode("arz-EG"))
+        assertEquals(JungleLanguage.FA, JungleLanguage.fromCode("prs-AF"))
+        assertEquals(JungleLanguage.PT, JungleLanguage.fromCode("pt-BR"))
+        assertEquals(JungleLanguage.PT, JungleLanguage.fromCode("pt-PT"))
+        assertEquals(JungleLanguage.PCM, JungleLanguage.fromCode("pcm-NG"))
+        assertEquals(JungleLanguage.HA, JungleLanguage.fromCode("ha-NG"))
 
         val lang = JungleLanguageManager.shared
 
@@ -175,6 +187,13 @@ class JungleChessTest {
             assertFalse("Rule title empty for $l", lang.ruleSheetTitle.isBlank())
             assertFalse("Win condition empty for $l", lang.ruleWinConditionDesc.isBlank())
             assertFalse("Frenzy banner empty for $l", lang.frenzyBannerText.isBlank())
+            assertFalse("Shield coin text empty for $l", lang.shieldSkillCoinText(15).isBlank())
+            assertFalse("Frenzy coin text empty for $l", lang.frenzySkillCoinText(15).isBlank())
+            assertFalse("Freeze coin text empty for $l", lang.freezeSkillCoinText(15).isBlank())
+
+            for (region in JungleLanguageRegion.entries) {
+                assertFalse("Region title empty for $region in $l", lang.regionTitle(region).isBlank())
+            }
 
             for (animal in AnimalType.entries) {
                 assertFalse("Animal name empty for $animal in $l", lang.animalName(animal).isBlank())
@@ -189,6 +208,7 @@ class JungleChessTest {
                 assertFalse("Player name empty for $player in $l", lang.playerName(player).isBlank())
             }
         }
+        lang.setLanguage(JungleLanguage.ZH_HANS)
     }
 
     @Test
@@ -1048,8 +1068,8 @@ class JungleChessTest {
         assertFalse("Lv.1 beginner should not use skills", lv1.allowSkillUsage)
         assertTrue("Lv.38 boss uses full skills with 0 noise", lv38.allowSkillUsage && lv38.scoreWindow == 0 && lv38.qDepth == 5)
 
-        // Every level 1..38 has distinct localized titles across all 7 languages
-        assertEquals(7, JungleLanguage.entries.size)
+        // Every level 1..38 has distinct localized titles across all 29 languages
+        assertEquals(29, JungleLanguage.entries.size)
         for (lang in JungleLanguage.entries) {
             JungleLanguageManager.shared.setLanguage(lang)
             val titles = (1..38).map { JungleLanguageManager.shared.levelTitle(it) }
@@ -1377,6 +1397,7 @@ class JungleChessTest {
         // Blue activates Shield Teleport capturing Red Wolf on Blue Den gate (7,3) -> +1 coin
         engine.currentTurn = PlayerColor.BLUE
         engine.isThinking = false
+        engine.blueShieldSkillCount = 1
         engine.activateShieldRecallSkill(PlayerColor.BLUE, preferredDefender = Position(7, 0))
         assertEquals(2, engine.battleRoundCoins)
         assertEquals(2, engine.totalCoins)
@@ -1501,29 +1522,63 @@ class JungleChessTest {
         assertEquals(11, engine.totalCoins)
         assertEquals(10, engine.freeHintBulbsRemaining)
 
-        // Deplete a skill so skill pack becomes redeemable
-        engine.activateShieldRecallSkill(PlayerColor.BLUE)
+        // Battle mode starts with 0 free skill charges
         assertEquals(0, engine.blueShieldSkillCount)
-        assertFalse(engine.redeemSkillPackWithCoins()) // Only 11 < 15 -> blocked cleanly without negative balance!
+        assertEquals(0, engine.blueFrenzySkillCount)
+        assertEquals(0, engine.blueFreezeSkillCount)
+        assertFalse(engine.redeemShieldSkillWithCoins()) // Only 11 < 15 -> blocked cleanly without negative balance!
+        assertFalse(engine.redeemFrenzySkillWithCoins())
+        assertFalse(engine.redeemFreezeSkillWithCoins())
         assertEquals(11, engine.totalCoins)
 
-        // Earn enough coins -> Buy Skill Pack (15c) & Unlock Moonlight Theme (30c)
-        engine.board = mapOf(
-            Position(1, 3) to Piece(type = AnimalType.LION, owner = PlayerColor.BLUE),
-            Position(0, 0) to Piece(type = AnimalType.RAT, owner = PlayerColor.RED)
-        )
-        engine.currentTurn = PlayerColor.BLUE
-        engine.makeMove(Position(1, 3), Position(0, 3)) // +5 chest -> 16c
-        assertTrue(engine.totalCoins >= 16)
+        // Earn coins -> redeem Shield (15c), Frenzy (15c), and Freeze (15c) individually
+        repeat(7) {
+            engine.enterBattleMode(level = 1, vsAI = true)
+            engine.board = mapOf(
+                Position(1, 3) to Piece(type = AnimalType.LION, owner = PlayerColor.BLUE),
+                Position(0, 0) to Piece(type = AnimalType.RAT, owner = PlayerColor.RED)
+            )
+            engine.currentTurn = PlayerColor.BLUE
+            engine.makeMove(Position(1, 3), Position(0, 3))
+        }
+        assertTrue(engine.totalCoins >= 46)
 
         engine.enterBattleMode(level = 1, vsAI = true)
-        engine.activateFreezeSkill(PlayerColor.BLUE)
-        assertTrue(engine.redeemSkillPackWithCoins()) // 16 - 15 = 1c, freeze restored to 1!
-        assertEquals(1, engine.totalCoins)
+        val beforeShieldCoins = engine.totalCoins
+        assertTrue(engine.redeemShieldSkillWithCoins())
+        assertEquals(beforeShieldCoins - 15, engine.totalCoins)
+        assertEquals(1, engine.battleShieldSkillStock)
+        assertEquals(1, engine.blueShieldSkillCount)
+        assertEquals(0, engine.battleFrenzySkillStock)
+        assertEquals(0, engine.battleFreezeSkillStock)
+
+        val beforeFrenzyCoins = engine.totalCoins
+        assertTrue(engine.redeemFrenzySkillWithCoins())
+        assertEquals(beforeFrenzyCoins - 15, engine.totalCoins)
+        assertEquals(1, engine.battleFrenzySkillStock)
+        assertEquals(1, engine.blueFrenzySkillCount)
+
+        val beforeFreezeCoins = engine.totalCoins
+        assertTrue(engine.redeemFreezeSkillWithCoins())
+        assertEquals(beforeFreezeCoins - 15, engine.totalCoins)
+        assertEquals(1, engine.battleFreezeSkillStock)
         assertEquals(1, engine.blueFreezeSkillCount)
         assertTrue("Total coins must never go negative", engine.totalCoins >= 0)
 
-        // Insufficient coins cannot unlock 30-coin theme
+        // Using a skill in Battle mode consumes 1 stock; Learning mode keeps 1 free skill each
+        engine.resetGame()
+        assertEquals(1, engine.blueFreezeSkillCount)
+        engine.activateFreezeSkill(PlayerColor.BLUE)
+        assertEquals(0, engine.blueFreezeSkillCount)
+        assertEquals(0, engine.battleFreezeSkillStock)
+
+        engine.enterLearningMode()
+        assertEquals(1, engine.blueShieldSkillCount)
+        assertEquals(1, engine.blueFrenzySkillCount)
+        assertEquals(1, engine.blueFreezeSkillCount)
+
+        engine.enterBattleMode(level = 1, vsAI = true)
+        assertEquals(0, engine.blueFreezeSkillCount)
         assertFalse(engine.selectOrUnlockBoardTheme(JungleBoardTheme.MOONLIGHT_GROVE))
         assertEquals(JungleBoardTheme.EMERALD_FOREST, engine.activeBoardTheme)
 

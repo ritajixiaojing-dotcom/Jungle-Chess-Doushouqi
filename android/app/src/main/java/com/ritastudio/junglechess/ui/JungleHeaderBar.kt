@@ -158,49 +158,16 @@ fun JungleHeaderBar(
                         )
                     }
 
-                    DropdownMenu(
-                        expanded = showLanguageMenu,
-                        onDismissRequest = { showLanguageMenu = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(lang.systemDefaultText)
-                                    if (lang.isFollowingSystem) {
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFF4CAF50))
-                                    }
-                                }
-                            },
-                            onClick = {
-                                lang.setFollowSystem()
+                    if (showLanguageMenu) {
+                        JungleLanguagePickerDialog(
+                            lang = lang,
+                            onDismiss = { showLanguageMenu = false },
+                            onLanguageChanged = {
                                 if (!engine.isBattleMode || engine.battleHintUnlockedThisTurn) {
                                     engine.computePlayerOptimalMove()
                                 }
-                                showLanguageMenu = false
                             }
                         )
-                        HorizontalDivider()
-                        JungleLanguage.entries.forEach { item ->
-                            DropdownMenuItem(
-                                text = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(item.displayName)
-                                        if (!lang.isFollowingSystem && lang.currentLanguage == item) {
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFF4CAF50))
-                                        }
-                                    }
-                                },
-                                onClick = {
-                                    lang.setLanguage(item)
-                                    if (!engine.isBattleMode || engine.battleHintUnlockedThisTurn) {
-                                        engine.computePlayerOptimalMove()
-                                    }
-                                    showLanguageMenu = false
-                                }
-                            )
-                        }
                     }
                 }
 

@@ -58,6 +58,64 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         val shared = JungleLanguageManager()
     }
 // MARK: - Localized Accessors
+
+    private fun extra(key: String, vararg args: String, fallback: String): String {
+        val template = JungleExtraTranslations.lookup(currentLanguage, key) ?: return fallback
+        return if (args.isEmpty()) template else JungleExtraTranslations.format(template, *args)
+    }
+
+    fun regionTitle(region: JungleLanguageRegion): String = when (region) {
+        JungleLanguageRegion.EAST_ASIA -> when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "东亚"
+            JungleLanguage.EN -> "East Asia"
+            JungleLanguage.JA -> "東アジア"
+            JungleLanguage.KO -> "동아시아"
+            JungleLanguage.ES -> "Asia Oriental"
+            JungleLanguage.FR -> "Asie de l'Est"
+            JungleLanguage.DE -> "Ostasien"
+            else -> extra("region_east_asia", fallback = "East Asia")
+        }
+        JungleLanguageRegion.SOUTHEAST_ASIA -> when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "东南亚"
+            JungleLanguage.EN -> "Southeast Asia"
+            JungleLanguage.JA -> "東南アジア"
+            JungleLanguage.KO -> "동남아시아"
+            JungleLanguage.ES -> "Sudeste Asiático"
+            JungleLanguage.FR -> "Asie du Sud-Est"
+            JungleLanguage.DE -> "Südostasien"
+            else -> extra("region_southeast_asia", fallback = "Southeast Asia")
+        }
+        JungleLanguageRegion.SOUTH_ASIA -> when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "南亚"
+            JungleLanguage.EN -> "South Asia"
+            JungleLanguage.JA -> "南アジア"
+            JungleLanguage.KO -> "남아시아"
+            JungleLanguage.ES -> "Asia del Sur"
+            JungleLanguage.FR -> "Asie du Sud"
+            JungleLanguage.DE -> "Südasien"
+            else -> extra("region_south_asia", fallback = "South Asia")
+        }
+        JungleLanguageRegion.MIDDLE_EAST_AFRICA -> when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "中东与非洲"
+            JungleLanguage.EN -> "Middle East & Africa"
+            JungleLanguage.JA -> "中東・アフリカ"
+            JungleLanguage.KO -> "중동 및 아프리카"
+            JungleLanguage.ES -> "Oriente Medio y África"
+            JungleLanguage.FR -> "Moyen-Orient et Afrique"
+            JungleLanguage.DE -> "Naher Osten & Afrika"
+            else -> extra("region_middle_east_africa", fallback = "Middle East & Africa")
+        }
+        JungleLanguageRegion.EUROPE_AMERICAS -> when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "欧美与拉美"
+            JungleLanguage.EN -> "Europe & Americas"
+            JungleLanguage.JA -> "欧米・ラテンアメリカ"
+            JungleLanguage.KO -> "유럽 및 아메리카"
+            JungleLanguage.ES -> "Europa y Américas"
+            JungleLanguage.FR -> "Europe et Amériques"
+            JungleLanguage.DE -> "Europa & Amerika"
+            else -> extra("region_europe_americas", fallback = "Europe & Americas")
+        }
+    }
     
     val appTitle: String
         get() {
@@ -69,7 +127,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Ajedrez de la Selva (Jungle Chess)"
         JungleLanguage.FR -> "Jeu des Animaux (Jungle Chess)"
         JungleLanguage.DE -> "Dschungelschach (Jungle Chess)"
-        }
+                else -> extra("k001", fallback = "Jungle Chess")
+}
     }
     
     val systemDefaultText: String
@@ -82,7 +141,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🌐 Idioma del Sistema"
         JungleLanguage.FR -> "🌐 Par défaut du système"
         JungleLanguage.DE -> "🌐 Systemeinstellung"
-        }
+                else -> extra("k002", fallback = "🌐 System Default")
+}
     }
     
     fun playerName(player: PlayerColor): String {
@@ -96,7 +156,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Rojo"
             JungleLanguage.FR -> "Rouge"
             JungleLanguage.DE -> "Rot"
-            }
+                        else -> extra("k003", fallback = "Red")
+}
         PlayerColor.BLUE ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "蓝方"
@@ -106,7 +167,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Azul"
             JungleLanguage.FR -> "Bleu"
             JungleLanguage.DE -> "Blau"
-            }
+                        else -> extra("k004", fallback = "Blue")
+}
         }
     }
     
@@ -121,7 +183,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Rata"
             JungleLanguage.FR -> "Rat"
             JungleLanguage.DE -> "Ratte"
-            }
+                        else -> extra("k005", fallback = "Rat")
+}
         AnimalType.CAT ->
             when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "猫"
@@ -131,7 +194,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Gato"
             JungleLanguage.FR -> "Chat"
             JungleLanguage.DE -> "Katze"
-            }
+                        else -> extra("k006", fallback = "Cat")
+}
         AnimalType.DOG ->
             when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "狗"
@@ -141,7 +205,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Perro"
             JungleLanguage.FR -> "Chien"
             JungleLanguage.DE -> "Hund"
-            }
+                        else -> extra("k007", fallback = "Dog")
+}
         AnimalType.WOLF ->
             when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "狼"
@@ -151,7 +216,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Lobo"
             JungleLanguage.FR -> "Loup"
             JungleLanguage.DE -> "Wolf"
-            }
+                        else -> extra("k008", fallback = "Wolf")
+}
         AnimalType.LEOPARD ->
             when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "豹"
@@ -161,7 +227,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Leopardo"
             JungleLanguage.FR -> "Léopard"
             JungleLanguage.DE -> "Leopard"
-            }
+                        else -> extra("k009", fallback = "Leopard")
+}
         AnimalType.TIGER ->
             when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "虎"
@@ -171,7 +238,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Tigre"
             JungleLanguage.FR -> "Tigre"
             JungleLanguage.DE -> "Tiger"
-            }
+                        else -> extra("k010", fallback = "Tiger")
+}
         AnimalType.LION ->
             when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "狮"
@@ -181,7 +249,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "León"
             JungleLanguage.FR -> "Lion"
             JungleLanguage.DE -> "Löwe"
-            }
+                        else -> extra("k011", fallback = "Lion")
+}
         AnimalType.ELEPHANT ->
             when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "象"
@@ -191,7 +260,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Elefante"
             JungleLanguage.FR -> "Éléphant"
             JungleLanguage.DE -> "Elefant"
-            }
+                        else -> extra("k012", fallback = "Elephant")
+}
         }
     }
 
@@ -206,7 +276,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Rata"
             JungleLanguage.FR -> "Rat"
             JungleLanguage.DE -> "Ratte"
-            }
+                        else -> extra("k005", fallback = "Rat")
+}
         AnimalType.CAT ->
             when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "花猫"
@@ -216,7 +287,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Gato"
             JungleLanguage.FR -> "Chat"
             JungleLanguage.DE -> "Katze"
-            }
+                        else -> extra("k006", fallback = "Cat")
+}
         AnimalType.DOG ->
             when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "猎狗"
@@ -226,7 +298,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Perro"
             JungleLanguage.FR -> "Chien"
             JungleLanguage.DE -> "Hund"
-            }
+                        else -> extra("k007", fallback = "Dog")
+}
         AnimalType.WOLF ->
             when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "野狼"
@@ -236,7 +309,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Lobo"
             JungleLanguage.FR -> "Loup"
             JungleLanguage.DE -> "Wolf"
-            }
+                        else -> extra("k008", fallback = "Wolf")
+}
         AnimalType.LEOPARD ->
             when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "金钱豹"
@@ -246,7 +320,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Leopardo"
             JungleLanguage.FR -> "Léopard"
             JungleLanguage.DE -> "Leopard"
-            }
+                        else -> extra("k009", fallback = "Leopard")
+}
         AnimalType.TIGER ->
             when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "老虎"
@@ -256,7 +331,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Tigre"
             JungleLanguage.FR -> "Tigre"
             JungleLanguage.DE -> "Tiger"
-            }
+                        else -> extra("k010", fallback = "Tiger")
+}
         AnimalType.LION ->
             when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "狮子"
@@ -266,7 +342,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "León"
             JungleLanguage.FR -> "Lion"
             JungleLanguage.DE -> "Löwe"
-            }
+                        else -> extra("k011", fallback = "Lion")
+}
         AnimalType.ELEPHANT ->
             when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "大象"
@@ -276,7 +353,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Elefante"
             JungleLanguage.FR -> "Éléphant"
             JungleLanguage.DE -> "Elefant"
-            }
+                        else -> extra("k012", fallback = "Elephant")
+}
         }
     }
 
@@ -290,7 +368,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.ES -> "Rata"
                 JungleLanguage.FR -> "Rat"
                 JungleLanguage.DE -> "Ratte"
-            }
+                            else -> extra("k005", fallback = "Rat")
+}
             AnimalType.CAT -> when (currentLanguage) {
                 JungleLanguage.ZH_HANS -> "猫"
                 JungleLanguage.EN -> "Cat"
@@ -299,7 +378,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.ES -> "Gato"
                 JungleLanguage.FR -> "Chat"
                 JungleLanguage.DE -> "Katze"
-            }
+                            else -> extra("k006", fallback = "Cat")
+}
             AnimalType.DOG -> when (currentLanguage) {
                 JungleLanguage.ZH_HANS -> "狗"
                 JungleLanguage.EN -> "Dog"
@@ -308,7 +388,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.ES -> "Perro"
                 JungleLanguage.FR -> "Chien"
                 JungleLanguage.DE -> "Hund"
-            }
+                            else -> extra("k007", fallback = "Dog")
+}
             AnimalType.WOLF -> when (currentLanguage) {
                 JungleLanguage.ZH_HANS -> "狼"
                 JungleLanguage.EN -> "Wolf"
@@ -317,7 +398,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.ES -> "Lobo"
                 JungleLanguage.FR -> "Loup"
                 JungleLanguage.DE -> "Wolf"
-            }
+                            else -> extra("k008", fallback = "Wolf")
+}
             AnimalType.LEOPARD -> when (currentLanguage) {
                 JungleLanguage.ZH_HANS -> "豹"
                 JungleLanguage.EN -> "Leopard"
@@ -326,7 +408,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.ES -> "Leopardo"
                 JungleLanguage.FR -> "Léopard"
                 JungleLanguage.DE -> "Leopard"
-            }
+                            else -> extra("k009", fallback = "Leopard")
+}
             AnimalType.TIGER -> when (currentLanguage) {
                 JungleLanguage.ZH_HANS -> "虎"
                 JungleLanguage.EN -> "Tiger"
@@ -335,7 +418,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.ES -> "Tigre"
                 JungleLanguage.FR -> "Tigre"
                 JungleLanguage.DE -> "Tiger"
-            }
+                            else -> extra("k010", fallback = "Tiger")
+}
             AnimalType.LION -> when (currentLanguage) {
                 JungleLanguage.ZH_HANS -> "狮"
                 JungleLanguage.EN -> "Lion"
@@ -344,7 +428,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.ES -> "León"
                 JungleLanguage.FR -> "Lion"
                 JungleLanguage.DE -> "Löwe"
-            }
+                            else -> extra("k011", fallback = "Lion")
+}
             AnimalType.ELEPHANT -> when (currentLanguage) {
                 JungleLanguage.ZH_HANS -> "象"
                 JungleLanguage.EN -> "Elephant"
@@ -353,7 +438,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.ES -> "Elefante"
                 JungleLanguage.FR -> "Éléphant"
                 JungleLanguage.DE -> "Elefant"
-            }
+                            else -> extra("k012", fallback = "Elephant")
+}
         }
     }
 
@@ -380,7 +466,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Come Elefante e inferiores (excepto Rata); come mismo rango"
             JungleLanguage.FR -> "Capture Éléphant et inférieurs (sauf Rat); même rang"
             JungleLanguage.DE -> "Schlägt Elefant und schwächer (außer Ratte); gleicher Rang"
-            }
+                        else -> extra("k013", fallback = "Captures Elephant & below (except Rat); captures equal rank")
+}
         AnimalType.LION ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "能吃狮及以下(🦁🐯🐆🐺🐶🐱🐭)；可飞跃小河；同级可互吃"
@@ -390,7 +477,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Come León e inferiores; salta el río; come mismo rango"
             JungleLanguage.FR -> "Capture Lion et inférieurs; saute la rivière; même rang"
             JungleLanguage.DE -> "Schlägt Löwe und schwächer; springt über Fluss; gleicher Rang"
-            }
+                        else -> extra("k014", fallback = "Captures Lion & below; jumps across river; captures equal rank")
+}
         AnimalType.TIGER ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "能吃虎及以下(🐯🐆🐺🐶🐱🐭)；可飞跃小河；同级可互吃"
@@ -400,7 +488,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Come Tigre e inferiores; salta el río; come mismo rango"
             JungleLanguage.FR -> "Capture Tigre et inférieurs; saute la rivière; même rang"
             JungleLanguage.DE -> "Schlägt Tiger und schwächer; springt über Fluss; gleicher Rang"
-            }
+                        else -> extra("k015", fallback = "Captures Tiger & below; jumps across river; captures equal rank")
+}
         AnimalType.LEOPARD ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "能吃豹及以下(🐆🐺🐶🐱🐭)；同级可互吃(先手必胜)"
@@ -410,7 +499,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Come Leopardo e inferiores; come mismo rango"
             JungleLanguage.FR -> "Capture Léopard et inférieurs; même rang"
             JungleLanguage.DE -> "Schlägt Leopard und schwächer; gleicher Rang"
-            }
+                        else -> extra("k016", fallback = "Captures Leopard & below; captures equal rank")
+}
         AnimalType.WOLF ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "能吃狼及以下(🐺🐶🐱🐭)；同级可互吃(先手必胜)"
@@ -420,7 +510,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Come Lobo e inferiores; come mismo rango"
             JungleLanguage.FR -> "Capture Loup et inférieurs; même rang"
             JungleLanguage.DE -> "Schlägt Wolf und schwächer; gleicher Rang"
-            }
+                        else -> extra("k017", fallback = "Captures Wolf & below; captures equal rank")
+}
         AnimalType.DOG ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "能吃狗及以下(🐶🐱🐭)；同级可互吃(先手必胜)"
@@ -430,7 +521,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Come Perro e inferiores; come mismo rango"
             JungleLanguage.FR -> "Capture Chien et inférieurs; même rang"
             JungleLanguage.DE -> "Schlägt Hund und schwächer; gleicher Rang"
-            }
+                        else -> extra("k018", fallback = "Captures Dog & below; captures equal rank")
+}
         AnimalType.CAT ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "能吃猫及以下(🐱🐭)；同级可互吃(先手必胜)"
@@ -440,7 +532,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Come Gato y Rata; come mismo rango"
             JungleLanguage.FR -> "Capture Chat et Rat; même rang"
             JungleLanguage.DE -> "Schlägt Katze und Ratte; gleicher Rang"
-            }
+                        else -> extra("k019", fallback = "Captures Cat & Rat; captures equal rank")
+}
         AnimalType.RAT ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "⭐克制大象(🐘)！能吃同级鼠；唯一能下水游泳"
@@ -450,7 +543,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "⭐ ¡Vence al Elefante (🐘)! El único que nada"
             JungleLanguage.FR -> "⭐ Bat l'Éléphant (🐘) ! Le seul qui nage"
             JungleLanguage.DE -> "⭐ Besiegt Elefant (🐘)! Einziges Schwimmtier"
-            }
+                        else -> extra("k020", fallback = "⭐ Beats Elephant (🐘)! Can swim in river")
+}
         }
     }
     
@@ -465,7 +559,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "🌱 Fácil"
             JungleLanguage.FR -> "🌱 Facile"
             JungleLanguage.DE -> "🌱 Leicht"
-            }
+                        else -> extra("k021", fallback = "🌱 Casual")
+}
         AIDifficulty.MEDIUM ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "🌿 棋艺进阶"
@@ -475,7 +570,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "🌿 Medio"
             JungleLanguage.FR -> "🌿 Moyen"
             JungleLanguage.DE -> "🌿 Normal"
-            }
+                        else -> extra("k022", fallback = "🌿 Balanced")
+}
         AIDifficulty.HARD ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "👑 智谋大师"
@@ -485,7 +581,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "👑 Difícil"
             JungleLanguage.FR -> "👑 Difficile"
             JungleLanguage.DE -> "👑 Schwer"
-            }
+                        else -> extra("k023", fallback = "👑 Master")
+}
         }
     }
     
@@ -499,7 +596,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.ES -> "👤 vs IA"
                 JungleLanguage.FR -> "👤 vs IA"
                 JungleLanguage.DE -> "👤 Gegen KI"
-            }
+                            else -> extra("k024", fallback = "👤 vs AI")
+}
         } else {
             when (currentLanguage) {
                 JungleLanguage.ZH_HANS -> "👥 双人同屏"
@@ -509,7 +607,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.ES -> "👥 2 Jugadores"
                 JungleLanguage.FR -> "👥 2 Joueurs"
                 JungleLanguage.DE -> "👥 2 Spieler"
-            }
+                            else -> extra("k025", fallback = "👥 2 Players")
+}
         }
     }
     
@@ -523,7 +622,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🚀 Sugerencia\n(Movimiento)"
         JungleLanguage.FR -> "🚀 Coup Clé\n(Conseil)"
         JungleLanguage.DE -> "🚀 Zugtipp\n(Bester Zug)"
-        }
+                else -> extra("k026", fallback = "🚀 Smart Move\n(Hint)")
+}
     }
     
     val undoBtn: String
@@ -536,7 +636,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Deshacer"
         JungleLanguage.FR -> "Annuler"
         JungleLanguage.DE -> "Zurück"
-        }
+                else -> extra("k027", fallback = "Undo")
+}
     }
     
     val restartBtn: String
@@ -549,7 +650,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Reiniciar"
         JungleLanguage.FR -> "Recommencer"
         JungleLanguage.DE -> "Neustart"
-        }
+                else -> extra("k028", fallback = "Restart")
+}
     }
     
     val rulePromptHint: String
@@ -562,7 +664,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "📖 Toca una pieza para ver movimientos y capturas."
         JungleLanguage.FR -> "📖 Touchez une pièce pour voir mouvements et cibles."
         JungleLanguage.DE -> "📖 Figur antippen, um Züge und Schlagziele zu sehen."
-        }
+                else -> extra("k029", fallback = "📖 Tap any piece to view moves & targets.")
+}
     }
     
     val redTrapLabel: String
@@ -575,7 +678,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Trampa"
         JungleLanguage.FR -> "Piège"
         JungleLanguage.DE -> "Falle"
-        }
+                else -> extra("k030", fallback = "Trap")
+}
     }
     
     val blueTrapLabel: String
@@ -588,7 +692,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Trampa"
         JungleLanguage.FR -> "Piège"
         JungleLanguage.DE -> "Falle"
-        }
+                else -> extra("k030", fallback = "Trap")
+}
     }
     
     val redDenLabel: String
@@ -601,7 +706,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Guarida"
         JungleLanguage.FR -> "Tanière"
         JungleLanguage.DE -> "Höhle"
-        }
+                else -> extra("k031", fallback = "Den")
+}
     }
     
     val blueDenLabel: String
@@ -614,7 +720,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Guarida"
         JungleLanguage.FR -> "Tanière"
         JungleLanguage.DE -> "Höhle"
-        }
+                else -> extra("k031", fallback = "Den")
+}
     }
     
     fun shieldSkillText(count: Int): String {
@@ -626,7 +733,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🛡️ Teletransporte Guardián (${count})"
         JungleLanguage.FR -> "🛡️ Téléportation Défensive (${count})"
         JungleLanguage.DE -> "🛡️ Wächter-Teleport (${count})"
-        }
+                else -> extra("k032", "${count}", fallback = "🛡️ Guardian Teleport (${count})")
+}
     }
     
     fun frenzySkillText(count: Int): String {
@@ -638,7 +746,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "✨ Salto Magistral (${count})"
         JungleLanguage.FR -> "✨ Saut Magistral (${count})"
         JungleLanguage.DE -> "✨ Meister-Sprung (${count})"
-        }
+                else -> extra("k033", "${count}", fallback = "✨ Master Leap (${count})")
+}
     }
     
     fun freezeSkillText(count: Int): String {
@@ -650,8 +759,42 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "❄️ Congelación (${count})"
         JungleLanguage.FR -> "❄️ Gel Glacial (${count})"
         JungleLanguage.DE -> "❄️ Frosteinfrierung (${count})"
-        }
+                else -> extra("k034", "${count}", fallback = "❄️ Frost Freeze (${count})")
+}
     }
+
+    fun shieldSkillCoinText(cost: Int): String = when (currentLanguage) {
+        JungleLanguage.ZH_HANS -> "🛡️ 神兽守穴·${cost}币"
+        JungleLanguage.EN -> "🛡️ Guard·${cost}c"
+        JungleLanguage.JA -> "🛡️ 神獣·${cost}幣"
+        JungleLanguage.KO -> "🛡️ 수호신·${cost}c"
+        JungleLanguage.ES -> "🛡️ Guard·${cost}m"
+        JungleLanguage.FR -> "🛡️ Garde·${cost}p"
+        JungleLanguage.DE -> "🛡️ Schutz·${cost}M"
+            else -> extra("k035", "${cost}", fallback = "🛡️ Guard·${cost}c")
+}
+
+    fun frenzySkillCoinText(cost: Int): String = when (currentLanguage) {
+        JungleLanguage.ZH_HANS -> "✨ 妙手越级·${cost}币"
+        JungleLanguage.EN -> "✨ Leap·${cost}c"
+        JungleLanguage.JA -> "✨ 妙手·${cost}幣"
+        JungleLanguage.KO -> "✨ 묘수·${cost}c"
+        JungleLanguage.ES -> "✨ Salto·${cost}m"
+        JungleLanguage.FR -> "✨ Saut·${cost}p"
+        JungleLanguage.DE -> "✨ Sprung·${cost}M"
+            else -> extra("k036", "${cost}", fallback = "✨ Leap·${cost}c")
+}
+
+    fun freezeSkillCoinText(cost: Int): String = when (currentLanguage) {
+        JungleLanguage.ZH_HANS -> "❄️ 寒冰禁锢·${cost}币"
+        JungleLanguage.EN -> "❄️ Freeze·${cost}c"
+        JungleLanguage.JA -> "❄️ 氷結·${cost}幣"
+        JungleLanguage.KO -> "❄️ 빙결·${cost}c"
+        JungleLanguage.ES -> "❄️ Hielo·${cost}m"
+        JungleLanguage.FR -> "❄️ Gel·${cost}p"
+        JungleLanguage.DE -> "❄️ Frost·${cost}M"
+            else -> extra("k037", "${cost}", fallback = "❄️ Freeze·${cost}c")
+}
 
     val aiSkillsTitle: String
         get() {
@@ -663,7 +806,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Habilidades IA"
         JungleLanguage.FR -> "Compétences IA"
         JungleLanguage.DE -> "KI-Skills"
-        }
+                else -> extra("k038", fallback = "AI Skills")
+}
     }
     
     val victoryTitle: String
@@ -676,7 +820,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🎉 ¡Victoria!"
         JungleLanguage.FR -> "🎉 Victoire !"
         JungleLanguage.DE -> "🎉 Sieg!"
-        }
+                else -> extra("k039", fallback = "🎉 Victory!")
+}
     }
     
     val defeatTitle: String
@@ -689,7 +834,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "💔 Derrota"
         JungleLanguage.FR -> "💔 Défaite"
         JungleLanguage.DE -> "💔 Niederlage"
-        }
+                else -> extra("k040", fallback = "💔 Defeat")
+}
     }
     
     val playAgainBtn: String
@@ -702,7 +848,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Jugar otra vez"
         JungleLanguage.FR -> "Rejouer"
         JungleLanguage.DE -> "Nochmal spielen"
-        }
+                else -> extra("k041", fallback = "Play Again")
+}
     }
     
     val ruleSheetTitle: String
@@ -715,7 +862,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "📖 Reglas de Ajedrez de la Selva"
         JungleLanguage.FR -> "📖 Règles du Combat des Animaux"
         JungleLanguage.DE -> "📖 Dschungelschach Regeln"
-        }
+                else -> extra("k042", fallback = "📖 Jungle Chess Rules")
+}
     }
     
     val ruleHierarchyTitle: String
@@ -728,7 +876,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "1. Jerarquía de Animales (Mayor a Menor)"
         JungleLanguage.FR -> "1. Hiérarchie des Animaux (Plus Fort au Plus Faible)"
         JungleLanguage.DE -> "1. Tier-Rangfolge (Stärkste zuerst)"
-        }
+                else -> extra("k043", fallback = "1. Animal Rank Hierarchy (Highest to Lowest)")
+}
     }
     
     val ruleSpecialAbilitiesTitle: String
@@ -741,7 +890,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "2. Terrenos y Habilidades Especiales"
         JungleLanguage.FR -> "2. Terrains et Capacités Spéciales"
         JungleLanguage.DE -> "2. Spezial-Terrain & Fähigkeiten"
-        }
+                else -> extra("k044", fallback = "2. Special Terrain & Abilities")
+}
     }
     
     val ruleWinConditionTitle: String
@@ -754,7 +904,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "3. Condiciones de Victoria"
         JungleLanguage.FR -> "3. Conditions de Victoire"
         JungleLanguage.DE -> "3. Siegbedingungen"
-        }
+                else -> extra("k045", fallback = "3. Win / Loss Conditions")
+}
     }
     
     val ruleWinConditionDesc: String
@@ -767,7 +918,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Entrar en la guarida enemiga o capturar todas las piezas rivales otorga la victoria inmediata."
         JungleLanguage.FR -> "Entrer dans la tanière ennemie ou capturer toutes les pièces adverses assure la victoire immédiate."
         JungleLanguage.DE -> "Das Betreten der gegnerischen Höhle oder das Schlagen aller gegnerischen Figuren führt zum Sieg."
-        }
+                else -> extra("k046", fallback = "Entering the opponent's Den immediately wins the match; capturing all opposing pieces also wins.")
+}
     }
     
     val languagePickerTitle: String
@@ -780,7 +932,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🌐 Idioma"
         JungleLanguage.FR -> "🌐 Langue"
         JungleLanguage.DE -> "🌐 Sprache"
-        }
+                else -> extra("k047", fallback = "🌐 Language")
+}
     }
     
     val closeBtn: String
@@ -793,7 +946,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Entendido, Inicio"
         JungleLanguage.FR -> "Compris, Accueil"
         JungleLanguage.DE -> "Verstanden, Menü"
-        }
+                else -> extra("k048", fallback = "Got it, Home")
+}
     }
 
     val backToGameCloseBtn: String
@@ -805,7 +959,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Entendido, Volver"
             JungleLanguage.FR -> "Compris, Retour"
             JungleLanguage.DE -> "Verstanden, Zurück"
-        }
+                    else -> extra("k049", fallback = "Got it, Back to Game")
+}
     
     val highlightBtn: String
         get() {
@@ -817,7 +972,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Resaltar"
         JungleLanguage.FR -> "Surbrillance"
         JungleLanguage.DE -> "Hervorheben"
-        }
+                else -> extra("k050", fallback = "Highlight")
+}
     }
     
     val depth3DeductionTitle: String
@@ -830,7 +986,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🔮 Predicción a 3 pasos:"
         JungleLanguage.FR -> "🔮 Prévision à 3 coups :"
         JungleLanguage.DE -> "🔮 3-Züge Vorschau:"
-        }
+                else -> extra("k051", fallback = "🔮 3-Step Forecast:")
+}
     }
     
     val deducingBestMove: String
@@ -843,7 +1000,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Calculando la mejor jugada..."
         JungleLanguage.FR -> "Calcul du meilleur coup en cours..."
         JungleLanguage.DE -> "Berechne optimalen Zug..."
-        }
+                else -> extra("k052", fallback = "Calculating optimal move...")
+}
     }
     
     val frenzyBannerText: String
@@ -856,7 +1014,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "✨【Salto Magistral Activado】: ¡Durante 2 turnos tus animales pueden comer rangos superiores!"
         JungleLanguage.FR -> "✨【Saut Magistral Activé】: Pendant 2 tours, vos animaux capturent les rangs supérieurs !"
         JungleLanguage.DE -> "✨【Meister-Sprung Aktiviert】: Für 2 Runden können deine Tiere stärkere Figuren schlagen!"
-        }
+                else -> extra("k053", fallback = "✨【Master Leap Activated】: For 2 turns, all your pieces can capture higher-ranked opponents!")
+}
     }
     
     fun shieldBannerText(pieceName: String): String {
@@ -868,7 +1027,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🛡️【Teletransporte Guardián】: ¡[${pieceName}] se ha teletransportado para defender la guarida!"
         JungleLanguage.FR -> "🛡️【Téléportation Défensive】: [${pieceName}] téléporté pour défendre la tanière !"
         JungleLanguage.DE -> "🛡️【Wächter-Teleport】: [${pieceName}] zum Schutz der Höhle teleportiert!"
-        }
+                else -> extra("k054", "${pieceName}", fallback = "🛡️【Guardian Teleport】: [${pieceName}] teleported to defend the home den choke point!")
+}
     }
 
     fun freezeBannerText(pieceName: String): String {
@@ -880,7 +1040,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "❄️【Congelación】: ¡El [${pieceName}] enemigo ha sido congelado y no puede mover!"
         JungleLanguage.FR -> "❄️【Gel Glacial】: Le [${pieceName}] adverse est gelé et immobilisé pour le prochain tour !"
         JungleLanguage.DE -> "❄️【Frosteinfrierung】: Gegnerischer [${pieceName}] eingefroren, kann nächste Runde nicht ziehen!"
-        }
+                else -> extra("k232", "${pieceName}", fallback = "❄️【Frost Freeze】: Enemy [${pieceName}] is frozen solid and cannot move next turn!")
+}
     }
 
     fun aiShieldBannerText(pieceName: String): String {
@@ -892,7 +1053,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🤖 ¡La IA enemiga activó【Teletransporte Guardián】! [${pieceName}] defiende la guarida!"
         JungleLanguage.FR -> "🤖 L'IA ennemie a activé【Téléportation Défensive】! [${pieceName}] défend la tanière !"
         JungleLanguage.DE -> "🤖 Gegnerische KI aktiviert【Wächter-Teleport】! [${pieceName}] verteidigt Höhle!"
-        }
+                else -> extra("k056", "${pieceName}", fallback = "🤖 Enemy AI triggered【Guardian Teleport】! [${pieceName}] recalled to defend den!")
+}
     }
 
     val aiFrenzyBannerText: String
@@ -905,7 +1067,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🤖 ¡La IA enemiga activó【Salto Magistral】! ¡Cualquier pieza puede capturar!"
         JungleLanguage.FR -> "🤖 L'IA ennemie a activé【Saut Magistral】! Les pièces rouges peuvent capturer !"
         JungleLanguage.DE -> "🤖 Gegnerische KI aktiviert【Meister-Sprung】! Alle roten Figuren können schlagen!"
-        }
+                else -> extra("k057", fallback = "🤖 Enemy AI triggered【Master Leap】! All red pieces can leapfrog capture!")
+}
     }
 
     fun aiFreezeBannerText(pieceName: String): String {
@@ -917,7 +1080,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🤖 ¡La IA enemiga activó【Congelación】! ¡Tu [${pieceName}] está congelado!"
         JungleLanguage.FR -> "🤖 L'IA ennemie a activé【Gel Glacial】! Votre [${pieceName}] est gelé !"
         JungleLanguage.DE -> "🤖 Gegnerische KI aktiviert【Frosteinfrierung】! Dein [${pieceName}] ist eingefroren!"
-        }
+                else -> extra("k058", "${pieceName}", fallback = "🤖 Enemy AI triggered【Frost Freeze】! Your [${pieceName}] is frozen for 1 turn!")
+}
     }
     
     val eatElephantBadge: String
@@ -930,7 +1094,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Comer Elefante"
         JungleLanguage.FR -> "Capturer Éléphant"
         JungleLanguage.DE -> "Elefant schlagen"
-        }
+                else -> extra("k059", fallback = "Eat Elephant")
+}
     }
     
     val protectElephantBadge: String
@@ -943,7 +1108,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Cazar Rata"
         JungleLanguage.FR -> "Chasser le Rat"
         JungleLanguage.DE -> "Ratte jagen"
-        }
+                else -> extra("k060", fallback = "Hunt Rat")
+}
     }
     
     fun captureTargetBadge(type: AnimalType): String {
@@ -956,7 +1122,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Comer ${name}"
         JungleLanguage.FR -> "Capturer ${name}"
         JungleLanguage.DE -> "${name} schlagen"
-        }
+                else -> extra("k061", "${name}", fallback = "Eat ${name}")
+}
     }
     
     val jumpRiverBadge: String
@@ -969,7 +1136,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Saltar Río"
         JungleLanguage.FR -> "Sauter Rivière"
         JungleLanguage.DE -> "Flusssprung"
-        }
+                else -> extra("k062", fallback = "Jump River")
+}
     }
     
     val winGameBadge: String
@@ -982,7 +1150,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Victoria"
         JungleLanguage.FR -> "Victoire"
         JungleLanguage.DE -> "Siegzug"
-        }
+                else -> extra("k063", fallback = "Checkmate")
+}
     }
     
     fun doctrineName(doctrine: StrategicDoctrine): String {
@@ -996,7 +1165,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.ES -> "🐯 Salto de Tigre"
                 JungleLanguage.FR -> "🐯 Saut du Tigre"
                 JungleLanguage.DE -> "🐯 Tiger-Flusssprung"
-            }
+                            else -> extra("k233", fallback = "🐯 Tiger River Leap")
+}
         StrategicDoctrine.LION_BLITZ ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "🦁 狮王飞河跃进"
@@ -1006,7 +1176,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "🦁 Salto de León"
             JungleLanguage.FR -> "🦁 Saut du Lion"
             JungleLanguage.DE -> "🦁 Löwen-Flusssprung"
-            }
+                        else -> extra("k064", fallback = "🦁 Lion River Leap")
+}
         StrategicDoctrine.ELEPHANT_PUSH ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "🐘 象王稳步推进"
@@ -1016,7 +1187,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "🐘 Avance de Elefante"
             JungleLanguage.FR -> "🐘 Poussée de l'Éléphant"
             JungleLanguage.DE -> "🐘 Elefanten-Vormarsch"
-            }
+                        else -> extra("k065", fallback = "🐘 Elephant Advance")
+}
         StrategicDoctrine.RAT_SUBMERGE ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "🐭 灵鼠潜河入穴"
@@ -1026,7 +1198,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "🐭 Infiltración de Rata"
             JungleLanguage.FR -> "🐭 Infiltration du Rat"
             JungleLanguage.DE -> "🐭 Ratten-Infiltration"
-            }
+                        else -> extra("k066", fallback = "🐭 Rat River Infiltration")
+}
         StrategicDoctrine.PACK_HUNT ->
             when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "🐺 狼豹多路包抄"
@@ -1036,7 +1209,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "🐺 Flanqueo de Lobos"
             JungleLanguage.FR -> "🐺 Attaque en Meute"
             JungleLanguage.DE -> "🐺 Wolf-Leopard-Flanken"
-            }
+                        else -> extra("k067", fallback = "🐺 Wolf & Leopard Flank")
+}
         }
     }
     
@@ -1050,7 +1224,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🎯 Mejor Jugada"
         JungleLanguage.FR -> "🎯 Meilleur Coup"
         JungleLanguage.DE -> "🎯 Bester Zug"
-        }
+                else -> extra("k068", fallback = "🎯 Best Move")
+}
     }
 
     val recommendedSourceBadge: String
@@ -1063,7 +1238,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.ES -> "💡Mover"
                 JungleLanguage.FR -> "💡Jouer"
                 JungleLanguage.DE -> "💡Ziehen"
-            }
+                            else -> extra("k234", fallback = "💡Move")
+}
         }
 
     val recommendedTargetBadge: String
@@ -1076,7 +1252,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.ES -> "🎯Aquí"
                 JungleLanguage.FR -> "🎯Ici"
                 JungleLanguage.DE -> "🎯Hier"
-            }
+                            else -> extra("k235", fallback = "🎯Here")
+}
         }
 
     val lastOpponentMoveBadge: String
@@ -1089,7 +1266,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.ES -> "⚡Último"
                 JungleLanguage.FR -> "⚡Adversaire"
                 JungleLanguage.DE -> "⚡Gegner"
-            }
+                            else -> extra("k069", fallback = "⚡Opponent")
+}
         }
 
     val lastOpponentSourceBadge: String
@@ -1102,7 +1280,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.ES -> "Desde"
                 JungleLanguage.FR -> "Départ"
                 JungleLanguage.DE -> "Start"
-            }
+                            else -> extra("k070", fallback = "From")
+}
         }
     
     fun recommendedMoveHeadline(type: AnimalType): String {
@@ -1115,7 +1294,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "👉 Jugada recomendada: Mover [${name}]"
         JungleLanguage.FR -> "👉 Coup recommandé : Déplacer [${name}]"
         JungleLanguage.DE -> "👉 Empfohlener Zug: [${name}] ziehen"
-        }
+                else -> extra("k071", "${name}", fallback = "👉 Best Move: Move [${name}]")
+}
     }
     
     val recommendedMoveDetail: String
@@ -1128,7 +1308,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "¡Avanza la formación para presionar al rival!"
         JungleLanguage.FR -> "Avancez la formation pour maintenir la pression !"
         JungleLanguage.DE -> "Formierung vorrücken und Druck aufbauen!"
-        }
+                else -> extra("k072", fallback = "Advance pieces to maintain pressure!")
+}
     }
     
     fun forecastStep1(type: AnimalType): String {
@@ -1141,7 +1322,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "1️⃣ Avanza [${name}]"
         JungleLanguage.FR -> "1️⃣ Avancer [${name}]"
         JungleLanguage.DE -> "1️⃣ [${name}] vorrücken"
-        }
+                else -> extra("k073", "${name}", fallback = "1️⃣ Advance [${name}]")
+}
     }
     
         fun forecastStep2(type: AnimalType?): String {
@@ -1155,7 +1337,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.ES -> "2️⃣ Rival [${name}] responde"
                 JungleLanguage.FR -> "2️⃣ L'adversaire [${name}] réagit"
                 JungleLanguage.DE -> "2️⃣ Gegner [${name}] reagiert"
-            }
+                            else -> extra("k074", "${name}", fallback = "2️⃣ Opponent [${name}] reacts")
+}
         } else {
             when (currentLanguage) {
                 JungleLanguage.ZH_HANS -> "2️⃣ 对方应对"
@@ -1165,7 +1348,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.ES -> "2️⃣ Rival responde"
                 JungleLanguage.FR -> "2️⃣ L'adversaire réagit"
                 JungleLanguage.DE -> "2️⃣ Gegner reagiert"
-            }
+                            else -> extra("k075", fallback = "2️⃣ Opponent reacts")
+}
         }
     }
 
@@ -1179,7 +1363,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.ES -> "3️⃣ Tomar la iniciativa"
                 JungleLanguage.FR -> "3️⃣ Prendre l'initiative"
                 JungleLanguage.DE -> "3️⃣ Initiative sichern"
-            }
+                            else -> extra("k076", fallback = "3️⃣ Seize board control")
+}
         }
     
     // MARK: - 🎯 妙手建议与对局提示全套国际化
@@ -1194,7 +1379,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🏆 ¡Jugada Ganadora!"
         JungleLanguage.FR -> "🏆 Coup Gagnant !"
         JungleLanguage.DE -> "🏆 Siegeszug!"
-        }
+                else -> extra("k077", fallback = "🏆 Winning Move!")
+}
     }
 
     val adviceWinDetail: String
@@ -1207,7 +1393,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "¡La guarida enemiga está desprotegida! ¡Ocúpala para ganar ya!"
         JungleLanguage.FR -> "La tanière ennemie est sans défense ! Capturez-la pour gagner !"
         JungleLanguage.DE -> "Gegnerische Höhle ist ungeschützt! Sofort betreten und gewinnen!"
-        }
+                else -> extra("k078", fallback = "Enemy Den is unprotected! Capture it now to win immediately!")
+}
     }
 
     fun adviceWinForecast(piece: String, winner: String): String {
@@ -1219,7 +1406,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "1️⃣ [${piece}] entra a guarida ➔ 🏆 ¡${winner} Gana!"
         JungleLanguage.FR -> "1️⃣ [${piece}] pénètre dans la tanière ➔ 🏆 ${winner} Gagne !"
         JungleLanguage.DE -> "1️⃣ [${piece}] zieht in Höhle ➔ 🏆 ${winner} Siegt!"
-        }
+                else -> extra("k079", "${piece}", "${winner}", fallback = "1️⃣ [${piece}] enters Den ➔ 🏆 ${winner} Wins!")
+}
     }
 
     val adviceWinBadge: String
@@ -1232,7 +1420,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🏆 Victoria"
         JungleLanguage.FR -> "🏆 Victoire"
         JungleLanguage.DE -> "🏆 Höhlen-Sieg"
-        }
+                else -> extra("k080", fallback = "🏆 Win Game")
+}
     }
 
     val adviceCounterKillHeadline: String
@@ -1245,7 +1434,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🛡️【¡Defender Entrada!】"
         JungleLanguage.FR -> "🛡️【Défendre l'Entrée】"
         JungleLanguage.DE -> "🛡️【Höhleneingang sichern】"
-        }
+                else -> extra("k081", fallback = "🛡️【Defend Den·Resolve Threat】")
+}
     }
 
     fun adviceCounterKillDetail(piece: String, inv: String): String {
@@ -1257,7 +1447,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "¡Usa tu [${piece}] para capturar al [${inv}] frente a la guarida!"
         JungleLanguage.FR -> "Utilisez [${piece}] pour intercepter le [${inv}] !"
         JungleLanguage.DE -> "Schlage [${inv}] vor der Höhle mit [${piece}]!"
-        }
+                else -> extra("k082", "${piece}", "${inv}", fallback = "Use [${piece}] to capture [${inv}] at your Den entrance!")
+}
     }
 
     val adviceCounterKillBadge: String
@@ -1270,7 +1461,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🛡️ Defender"
         JungleLanguage.FR -> "🛡️ Défendre"
         JungleLanguage.DE -> "🛡️ Verteidigen"
-        }
+                else -> extra("k083", fallback = "🛡️ Defend Den")
+}
     }
 
     val adviceBlockGateHeadline: String
@@ -1283,7 +1475,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🛡️【¡Bloquear Paso Clave!】"
         JungleLanguage.FR -> "🛡️【Bloquer l'accès au repaire】"
         JungleLanguage.DE -> "🛡️【Engpass blockieren】"
-        }
+                else -> extra("k084", fallback = "🛡️【Block Choke Point】")
+}
     }
 
     fun adviceBlockGateDetail(piece: String, inv: String): String {
@@ -1295,7 +1488,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "¡[${inv}] se acerca! Mueve [${piece}] para bloquear la entrada."
         JungleLanguage.FR -> "L'adversaire [${inv}] approche ! Déplacez [${piece}] pour bloquer l'accès."
         JungleLanguage.DE -> "Gegnerischer [${inv}] nähert sich! Mit [${piece}] den Eingang sperren!"
-        }
+                else -> extra("k085", "${inv}", "${piece}", fallback = "Opponent [${inv}] approaches Den! Move [${piece}] to block the entrance!")
+}
     }
 
     val adviceBlockGateBadge: String
@@ -1308,7 +1502,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🛡️ Bloquear"
         JungleLanguage.FR -> "🛡️ Bloquer"
         JungleLanguage.DE -> "🛡️ Blockieren"
-        }
+                else -> extra("k086", fallback = "🛡️ Block Den")
+}
     }
 
     val adviceFallBackHeadline: String
@@ -1321,7 +1516,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🛡️【¡Regreso de Emergencia!】"
         JungleLanguage.FR -> "🛡️【Repli d'Urgence】"
         JungleLanguage.DE -> "🛡️【Notfall-Rückzug】"
-        }
+                else -> extra("k087", fallback = "🛡️【Emergency Fallback】")
+}
     }
 
     fun adviceFallBackDetail(piece: String, inv: String): String {
@@ -1333,7 +1529,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "¡Guarida en peligro! Retrocede [${piece}] para interceptar a [${inv}]."
         JungleLanguage.FR -> "Tanière en danger ! Rapatriez [${piece}] pour intercepter [${inv}]."
         JungleLanguage.DE -> "Höhle in Gefahr! Mit [${piece}] zurückeilen und [${inv}] abfangen!"
-        }
+                else -> extra("k088", "${piece}", "${inv}", fallback = "Den in danger! Rush [${piece}] back to intercept [${inv}]!")
+}
     }
 
     val adviceFallBackBadge: String
@@ -1346,7 +1543,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🛡️ Retroceder"
         JungleLanguage.FR -> "🛡️ Repli"
         JungleLanguage.DE -> "🛡️ Rückzug"
-        }
+                else -> extra("k089", fallback = "🛡️ Fall Back")
+}
     }
 
     fun adviceHomeDefenseForecast(piece: String): String {
@@ -1358,7 +1556,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "1️⃣ [${piece}] retrocede ➔ 2️⃣ Ataque rival frenado ➔ 3️⃣ Guarida segura"
         JungleLanguage.FR -> "1️⃣ [${piece}] se replie ➔ 2️⃣ Attaque ennemie bloquée ➔ 3️⃣ Tanière sécurisée"
         JungleLanguage.DE -> "1️⃣ [${piece}] eilt zurück ➔ 2️⃣ Angriff gestoppt ➔ 3️⃣ Höhle gesichert"
-        }
+                else -> extra("k090", "${piece}", fallback = "1️⃣ [${piece}] rushes back ➔ 2️⃣ Enemy attack stalled ➔ 3️⃣ Secure Den")
+}
     }
 
     val adviceRatSwimEvadeHeadline: String
@@ -1371,7 +1570,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🌊【Bucear en Río·Escape Seguro】"
         JungleLanguage.FR -> "🌊【Plongée dans la Rivière】"
         JungleLanguage.DE -> "🌊【Ins Wasser tauchen·Sicherer Rückzug】"
-        }
+                else -> extra("k091", fallback = "🌊【Dive into River·Safe Escape】")
+}
     }
 
     val adviceRatSwimEvadeDetail: String
@@ -1384,7 +1584,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "¡Enemigo cerca! Salta al río donde las fieras terrestres no pueden entrar."
         JungleLanguage.FR -> "Menace proche ! Sautez dans la rivière, les fauves ne peuvent pas nager !"
         JungleLanguage.DE -> "Gegner nah! Springe in den Fluss, Landtiere können nicht folgen!"
-        }
+                else -> extra("k092", fallback = "Threat close by! Jump into the river where land animals cannot follow!")
+}
     }
 
     val adviceRatSwimEvadeBadge: String
@@ -1397,7 +1598,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🌊 Al Río"
         JungleLanguage.FR -> "🌊 Nager"
         JungleLanguage.DE -> "🌊 Ins Wasser"
-        }
+                else -> extra("k093", fallback = "🌊 Dive River")
+}
     }
 
     val adviceRatSwimEvadeForecast: String
@@ -1410,7 +1612,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "1️⃣ Rata salta al río ➔ 2️⃣ Fieras no pueden seguir ➔ 3️⃣ Infiltrar guarida"
         JungleLanguage.FR -> "1️⃣ Le Rat plonge ➔ 2️⃣ Poursuite impossible ➔ 3️⃣ Contourner le repaire"
         JungleLanguage.DE -> "1️⃣ Ratte taucht ab ➔ 2️⃣ Gegner kann nicht folgen ➔ 3️⃣ Gegenangriff"
-        }
+                else -> extra("k094", fallback = "1️⃣ Rat dives into river ➔ 2️⃣ Beasts cannot follow ➔ 3️⃣ Flank enemy Den")
+}
     }
 
     val adviceRatFleeHeadline: String
@@ -1423,7 +1626,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🚨【¡Fiera Cerca! Retirada de Rata】"
         JungleLanguage.FR -> "🚨【Fauve proche ! Fuite du Rat】"
         JungleLanguage.DE -> "🚨【Raubtier nah! Ratte flieht】"
-        }
+                else -> extra("k095", fallback = "🚨【Beast Nearby·Rat Retreat】")
+}
     }
 
     val adviceRatFleeDetail: String
@@ -1436,7 +1640,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "¡Fiera enemiga al lado! Da un paso atrás o hacia el río para escapar."
         JungleLanguage.FR -> "Un prédateur est adjacent ! Reculez vers la rivière pour vous sauver !"
         JungleLanguage.DE -> "Raubtier steht neben dir! Nach hinten oder zum Fluss ausweichen!"
-        }
+                else -> extra("k096", fallback = "Enemy predator is next to you! Step back towards the river to escape danger!")
+}
     }
 
     val adviceRatFleeBadge: String
@@ -1449,7 +1654,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🛡️ Escapar"
         JungleLanguage.FR -> "🛡️ Fuir"
         JungleLanguage.DE -> "🛡️ Flucht"
-        }
+                else -> extra("k097", fallback = "🛡️ Rat Flee")
+}
     }
 
     val adviceRatFleeForecast: String
@@ -1462,7 +1668,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "1️⃣ Rata sale del peligro ➔ 2️⃣ Esquiva al cazador ➔ 3️⃣ Conserva la pieza"
         JungleLanguage.FR -> "1️⃣ Le Rat s'échappe ➔ 2️⃣ Évite le prédateur ➔ 3️⃣ Préserve la pièce"
         JungleLanguage.DE -> "1️⃣ Ratte entkommt ➔ 2️⃣ Schlag abgewendet ➔ 3️⃣ Figur gerettet"
-        }
+                else -> extra("k098", fallback = "1️⃣ Rat leaves danger zone ➔ 2️⃣ Avoid predator ➔ 3️⃣ Keep piece safe")
+}
     }
 
     fun advicePieceRetreatHeadline(piece: String): String {
@@ -1474,7 +1681,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🚨【Retirada Táctica: [${piece}]】"
         JungleLanguage.FR -> "🚨【Retraite Tactique : [${piece}]】"
         JungleLanguage.DE -> "🚨【Taktischer Rückzug: [${piece}]】"
-        }
+                else -> extra("k099", "${piece}", fallback = "🚨【Tactical Retreat: [${piece}]】")
+}
     }
 
     fun advicePieceRetreatDetail(piece: String): String {
@@ -1486,7 +1694,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "¡Te acecha un enemigo superior! Mueve [${piece}] a una casilla segura."
         JungleLanguage.FR -> "Un prédateur vous guette ! Mettez [${piece}] en sécurité immédiatement."
         JungleLanguage.DE -> "Stärkerer Gegner lauert! [${piece}] sofort auf sicheres Feld ziehen!"
-        }
+                else -> extra("k100", "${piece}", fallback = "Enemy predators are lurking! Move [${piece}] to a safe tile immediately!")
+}
     }
 
     val advicePieceRetreatBadge: String
@@ -1499,7 +1708,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🛡️ Esquivar"
         JungleLanguage.FR -> "🛡️ Éviter"
         JungleLanguage.DE -> "🛡️ Ausweichen"
-        }
+                else -> extra("k101", fallback = "🛡️ Evade Danger")
+}
     }
 
     fun advicePieceRetreatForecast(piece: String): String {
@@ -1511,7 +1721,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "1️⃣ [${piece}] se retira ➔ 2️⃣ Rival falla ataque ➔ 3️⃣ Conserva fuerza"
         JungleLanguage.FR -> "1️⃣ [${piece}] recule ➔ 2️⃣ Attaque adverse déjouée ➔ 3️⃣ Garder la force"
         JungleLanguage.DE -> "1️⃣ [${piece}] weicht aus ➔ 2️⃣ Gegner schlägt ins Leere ➔ 3️⃣ Kraft bewahrt"
-        }
+                else -> extra("k102", "${piece}", fallback = "1️⃣ [${piece}] retreats ➔ 2️⃣ Enemy strike misses ➔ 3️⃣ Preserve army")
+}
     }
 
     val adviceHuntRiverRatHeadline: String
@@ -1524,7 +1735,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🐭【Despejar Rata en Agua·Abrir Paso】"
         JungleLanguage.FR -> "🐭【Voie Fluviale·Prendre le Rat】"
         JungleLanguage.DE -> "🐭【Flussratte fangen·Weg frei】"
-        }
+                else -> extra("k103", fallback = "🐭【Clear River Rat·Open Path】")
+}
     }
 
     val adviceHuntRiverRatDetail: String
@@ -1537,7 +1749,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "¡La rata rival bloquea el río! Captúrala en el agua para despejar el salto fluvial."
         JungleLanguage.FR -> "Le rat adverse bloque le saut ! Capturez-le dans l'eau pour libérer le passage."
         JungleLanguage.DE -> "Gegnerische Ratte blockiert den Sprung! Im Wasser schlagen und Weg freimachen!"
-        }
+                else -> extra("k104", fallback = "Enemy Rat blocks the river! Capture it in water to clear the river-jumping path!")
+}
     }
 
     val adviceHuntRiverRatBadge: String
@@ -1550,7 +1763,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🌊 Despejar Río"
         JungleLanguage.FR -> "🌊 Voie Libre"
         JungleLanguage.DE -> "🌊 Fluss frei"
-        }
+                else -> extra("k105", fallback = "🌊 Clear River")
+}
     }
 
     val adviceHuntRiverRatForecast: String
@@ -1563,7 +1777,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "1️⃣ Rata captura rata rival ➔ 2️⃣ Desbloquea salto ➔ 3️⃣ ¡Tigre y León saltan el río!"
         JungleLanguage.FR -> "1️⃣ Le Rat capture le rat rival ➔ 2️⃣ Voie libérée ➔ 3️⃣ Tigre et Lion sautent !"
         JungleLanguage.DE -> "1️⃣ Ratte schlägt Ratte ➔ 2️⃣ Flusssprung frei ➔ 3️⃣ Tiger & Löwe springen über!"
-        }
+                else -> extra("k106", fallback = "1️⃣ Rat captures enemy Rat ➔ 2️⃣ Unblock river jump ➔ 3️⃣ Tiger & Lion leap across!")
+}
     }
 
     val adviceUnderwaterPursuitHeadline: String
@@ -1576,7 +1791,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🐭【Persecución Submarina】"
         JungleLanguage.FR -> "🐭【Traque Aquatique】"
         JungleLanguage.DE -> "🐭【Unterwasser-Verfolgung】"
-        }
+                else -> extra("k107", fallback = "🐭【Underwater Stealth·Pursuit】")
+}
     }
 
     val adviceUnderwaterPursuitDetail: String
@@ -1589,7 +1805,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "¡Acerca tu rata al enemigo en el agua para despejar el río!"
         JungleLanguage.FR -> "Rapprochez votre Rat de l'adversaire pour libérer le fleuve !"
         JungleLanguage.DE -> "Ratte im Fluss näher an Gegner heranführen, um den Fluss zu befreien!"
-        }
+                else -> extra("k108", fallback = "Move your Rat closer to the enemy Rat in the river to clear the waterway!")
+}
     }
 
     val adviceUnderwaterPursuitBadge: String
@@ -1602,7 +1819,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🌊 Despejar"
         JungleLanguage.FR -> "🌊 Poursuite"
         JungleLanguage.DE -> "🌊 Verfolgung"
-        }
+                else -> extra("k109", fallback = "🌊 River Pursuit")
+}
     }
 
     val adviceUnderwaterPursuitForecast: String
@@ -1615,7 +1833,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "1️⃣ Rata avanza en río ➔ 2️⃣ Acorrala a rival ➔ 3️⃣ Abre paso al salto"
         JungleLanguage.FR -> "1️⃣ Le Rat avance dans l'eau ➔ 2️⃣ Bloque le rival ➔ 3️⃣ Prépare le saut"
         JungleLanguage.DE -> "1️⃣ Ratte rückt im Wasser vor ➔ 2️⃣ Gegner bedrängt ➔ 3️⃣ Sprungweg frei"
-        }
+                else -> extra("k110", fallback = "1️⃣ Rat advances in water ➔ 2️⃣ Corner enemy Rat ➔ 3️⃣ Clear river jump lane")
+}
     }
 
     val adviceProtectElephantHeadline: String
@@ -1628,7 +1847,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🐱【Capturar Rata·Proteger Elefante】"
         JungleLanguage.FR -> "🐱【Prendre le Rat·Protéger l'Éléphant】"
         JungleLanguage.DE -> "🐱【Ratte fangen·Elefant schützen】"
-        }
+                else -> extra("k111", fallback = "🐱【Guard Elephant·Take Rat】")
+}
     }
 
     fun adviceProtectElephantDetail(piece: String): String {
@@ -1640,7 +1860,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "¡Rata enemiga cerca del Elefante! ¡Usa [${piece}] para atraparla!"
         JungleLanguage.FR -> "Le rat adverse menace l'Éléphant ! Utilisez [${piece}] pour le neutraliser !"
         JungleLanguage.DE -> "Gegnerische Ratte bedroht den Elefanten! Mit [${piece}] Ratte schlagen!"
-        }
+                else -> extra("k112", "${piece}", fallback = "Enemy Rat threatens your Elephant! Use [${piece}] to eliminate the Rat!")
+}
     }
 
     val adviceProtectElephantBadge: String
@@ -1653,7 +1874,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🐱 Proteger Elefante"
         JungleLanguage.FR -> "🐱 Protéger l'Éléphant"
         JungleLanguage.DE -> "🐱 Elefant beschützen"
-        }
+                else -> extra("k113", fallback = "🐱 Guard Elephant")
+}
     }
 
     fun adviceProtectElephantForecast(piece: String): String {
@@ -1665,7 +1887,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "1️⃣ [${piece}] captura Rata ➔ 2️⃣ Elefante a salvo ➔ 3️⃣ ¡Elefante imparable!"
         JungleLanguage.FR -> "1️⃣ [${piece}] élimine le Rat ➔ 2️⃣ Danger écarté ➔ 3️⃣ L'Éléphant est inarrêtable !"
         JungleLanguage.DE -> "1️⃣ [${piece}] schlägt Ratte ➔ 2️⃣ Gefahr gebannt ➔ 3️⃣ Elefant stürmt ungehindert vor!"
-        }
+                else -> extra("k114", "${piece}", fallback = "1️⃣ [${piece}] captures Rat ➔ 2️⃣ Elephant danger resolved ➔ 3️⃣ Elephant charges freely!")
+}
     }
 
     val adviceElephantEscapeHeadline: String
@@ -1678,7 +1901,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🐘【Escape de Elefante·Evitar Rata】"
         JungleLanguage.FR -> "🐘【Évasion de l'Éléphant】"
         JungleLanguage.DE -> "🐘【Elefant weicht Ratte aus】"
-        }
+                else -> extra("k115", fallback = "🐘【Elephant Evade·Flee Rat】")
+}
     }
 
     val adviceElephantEscapeDetail: String
@@ -1691,7 +1915,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "¡La rata enemiga está al lado! ¡Mueve el Elefante para ponerlo a salvo!"
         JungleLanguage.FR -> "Le rat adverse est adjacent ! Reculez l'Éléphant immédiatement !"
         JungleLanguage.DE -> "Ratte steht direkt daneben! Elefant sofort außer Reichweite ziehen!"
-        }
+                else -> extra("k116", fallback = "Enemy Rat is adjacent! Retreat Elephant immediately to avoid capture!")
+}
     }
 
     val adviceElephantEscapeBadge: String
@@ -1704,7 +1929,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🐘 Elefante a Salvo"
         JungleLanguage.FR -> "🐘 Éléphant Sauf"
         JungleLanguage.DE -> "🐘 Elefant in Sicherheit"
-        }
+                else -> extra("k117", fallback = "🐘 Elephant Flee")
+}
     }
 
     val adviceElephantEscapeForecast: String
@@ -1717,7 +1943,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "1️⃣ Elefante se aleja ➔ 2️⃣ Gato/Perro flanquean ➔ 3️⃣ Eliminar rata"
         JungleLanguage.FR -> "1️⃣ L'Éléphant prend distance ➔ 2️⃣ Chat/Chien encerclent ➔ 3️⃣ Neutraliser le rat"
         JungleLanguage.DE -> "1️⃣ Elefant gewinnt Distanz ➔ 2️⃣ Katze/Hund flankieren ➔ 3️⃣ Ratte ausschalten"
-        }
+                else -> extra("k118", fallback = "1️⃣ Elephant steps back ➔ 2️⃣ Cat/Dog flank ➔ 3️⃣ Eliminate threat")
+}
     }
 
     val adviceFlankRatHeadline: String
@@ -1730,7 +1957,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🐺【Acorralar Rata·Guardar Elefante】"
         JungleLanguage.FR -> "🐺【Encercler le Rat·Garder l'Éléphant】"
         JungleLanguage.DE -> "🐺【Ratte umstellen·Elefant decken】"
-        }
+                else -> extra("k119", fallback = "🐺【Flank Rat·Protect Elephant】")
+}
     }
 
     fun adviceFlankRatDetail(piece: String): String {
@@ -1742,7 +1970,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "¡Mueve [${piece}] para cortar el paso a la rata y blindar al Elefante!"
         JungleLanguage.FR -> "Avancez [${piece}] pour encercler le rat et sécuriser l'Éléphant !"
         JungleLanguage.DE -> "Mit [${piece}] die Ratte stellen und den Elefanten absichern!"
-        }
+                else -> extra("k120", "${piece}", fallback = "Move [${piece}] closer to pinch the enemy Rat and keep Elephant safe!")
+}
     }
 
     val adviceFlankRatBadge: String
@@ -1755,7 +1984,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🐺 Acorralar"
         JungleLanguage.FR -> "🐺 Encercler"
         JungleLanguage.DE -> "🐺 Umstellen"
-        }
+                else -> extra("k121", fallback = "🐺 Flank Rat")
+}
     }
 
     fun adviceFlankRatForecast(piece: String): String {
@@ -1767,7 +1997,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "1️⃣ [${piece}] acorrala a rata ➔ 2️⃣ Rata retrocede ➔ 3️⃣ Elefante a salvo"
         JungleLanguage.FR -> "1️⃣ [${piece}] cerne le rat ➔ 2️⃣ Fait fuir le rival ➔ 3️⃣ Éléphant protégé"
         JungleLanguage.DE -> "1️⃣ [${piece}] bedrängt Ratte ➔ 2️⃣ Ratte weicht zurück ➔ 3️⃣ Elefant sicher"
-        }
+                else -> extra("k122", "${piece}", fallback = "1️⃣ [${piece}] corners Rat ➔ 2️⃣ Force Rat back ➔ 3️⃣ Guard Elephant")
+}
     }
 
     fun adviceProfitableTradeHeadline(piece: String, cap: String, isRatElephant: Boolean): String {
@@ -1780,7 +2011,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "⚡️【¡Gran Canje: Rata por Elefante!】"
             JungleLanguage.FR -> "⚡️【Échange Royal : Rat contre Éléphant !】"
             JungleLanguage.DE -> "⚡️【Genialer Tausch: Ratte gegen Elefant!】"
-            }
+                        else -> extra("k123", fallback = "⚡️【High-Value Trade: Rat for Elephant!】")
+}
         } else {
             return when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "⚡️【巧妙兑子·以${piece}换${cap}】"
@@ -1790,7 +2022,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "⚡️【Intercambio Favorable: [${piece}] por [${cap}]】"
             JungleLanguage.FR -> "⚡️【Échange Favorable : [${piece}] contre [${cap}]】"
             JungleLanguage.DE -> "⚡️【Günstiger Abtausch: [${piece}] gegen [${cap}]】"
-            }
+                        else -> extra("k124", "${piece}", "${cap}", fallback = "⚡️【Favorable Trade: [${piece}] for [${cap}]】")
+}
         }
     }
 
@@ -1803,7 +2036,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "¡Aunque contraataquen tras comer [${cap}], ganas +${netProfit} de ventaja táctica!"
         JungleLanguage.FR -> "Capturer [${cap}] provoquera une riposte, mais vous gagnez +${netProfit} en valeur !"
         JungleLanguage.DE -> "Das Schlagen von [${cap}] bringt Gegenangriff, aber +${netProfit} taktischen Vorteil!"
-        }
+                else -> extra("k125", "${cap}", "${netProfit}", fallback = "Trading [${cap}] will invite counter-attack, but you gain +${netProfit} net army advantage!")
+}
     }
 
     fun adviceProfitableTradeBadge(netProfit: Int): String {
@@ -1815,7 +2049,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🟣 Gana +${netProfit}"
         JungleLanguage.FR -> "🟣 Gain +${netProfit}"
         JungleLanguage.DE -> "🟣 Gewinn+${netProfit}"
-        }
+                else -> extra("k126", "${netProfit}", fallback = "🟣 Gain +${netProfit}")
+}
     }
 
     val enemyStrongPiece: String
@@ -1828,7 +2063,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Fiera rival"
         JungleLanguage.FR -> "Fauve ennemi"
         JungleLanguage.DE -> "Gegner"
-        }
+                else -> extra("k127", fallback = "Enemy")
+}
     }
 
     fun adviceProfitableTradeForecast(piece: String, cap: String, capVal: Int, oppKiller: String, pieceVal: Int, netProfit: Int): String {
@@ -1840,7 +2076,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "1️⃣ [${piece}] come [${cap}] (+${capVal}) ➔ 2️⃣ Rival [${oppKiller}] contraataca (-${pieceVal}) ➔ 3️⃣ ¡Ganancia neta +${netProfit}!"
         JungleLanguage.FR -> "1️⃣ [${piece}] prend [${cap}] (+${capVal}) ➔ 2️⃣ L'adversaire riposte (-${pieceVal}) ➔ 3️⃣ Gain net +${netProfit} !"
         JungleLanguage.DE -> "1️⃣ [${piece}] schlägt [${cap}] (+${capVal}) ➔ 2️⃣ Gegnertausch [${oppKiller}] (-${pieceVal}) ➔ 3️⃣ Netto-Vorteil +${netProfit}!"
-        }
+                else -> extra("k128", "${piece}", "${cap}", "${capVal}", "${oppKiller}", "${piece}", "${pieceVal}", "${netProfit}", fallback = "1️⃣ [${piece}] eats [${cap}] (+${capVal}) ➔ 2️⃣ Opponent [${oppKiller}] eats [${piece}] (-${pieceVal}) ➔ 3️⃣ Net gain +${netProfit}!")
+}
     }
 
     val adviceBadTradeHeadline: String
@@ -1853,7 +2090,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "⚠️【Intercambio Desfavorable】"
         JungleLanguage.FR -> "⚠️【Échange Désavantageux】"
         JungleLanguage.DE -> "⚠️【Verlustreicher Abtausch】"
-        }
+                else -> extra("k129", fallback = "⚠️【Unfavorable Trade·Caution】")
+}
     }
 
     fun adviceBadTradeDetail(cap: String, loss: Int): String {
@@ -1865,7 +2103,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "¡Comer [${cap}] causará contraataque y pérdida de -${loss}!"
         JungleLanguage.FR -> "Prendre [${cap}] mènera à une riposte avec perte de -${loss} !"
         JungleLanguage.DE -> "Das Schlagen von [${cap}] führt zu Gegenangriff und Verlust von -${loss}!"
-        }
+                else -> extra("k130", "${cap}", "${loss}", fallback = "Capturing [${cap}] leads to losing valuable piece, net loss -${loss}!")
+}
     }
 
     val adviceBadTradeBadge: String
@@ -1878,7 +2117,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "⚠️ Mal Canje"
         JungleLanguage.FR -> "⚠️ Mauvais Troc"
         JungleLanguage.DE -> "⚠️ Verlust-Zug"
-        }
+                else -> extra("k131", fallback = "⚠️ Loss Trade")
+}
     }
 
     fun adviceBadTradeForecast(cap: String): String {
@@ -1890,7 +2130,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "1️⃣ Come [${cap}] ➔ 2️⃣ Contraataque ➔ 3️⃣ Pérdida táctica"
         JungleLanguage.FR -> "1️⃣ Prendre [${cap}] ➔ 2️⃣ Contre-attaqué ➔ 3️⃣ Perte nette"
         JungleLanguage.DE -> "1️⃣ [${cap}] schlagen ➔ 2️⃣ Ausgeschaltet ➔ 3️⃣ Punkteverlust"
-        }
+                else -> extra("k132", "${cap}", fallback = "1️⃣ Eat [${cap}] ➔ 2️⃣ Countered ➔ 3️⃣ Net army loss")
+}
     }
 
     fun adviceFreeCaptureHeadline(cap: String, isJumpRiver: Boolean): String {
@@ -1903,7 +2144,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "🌊【Salto Fluvial: Captura a ${cap}】"
             JungleLanguage.FR -> "🌊【Frappe par Saut : Capture ${cap}】"
             JungleLanguage.DE -> "🌊【Flusssprung-Schlag: ${cap} schlagen】"
-            }
+                        else -> extra("k133", "${cap}", fallback = "🌊【River Jump Strike: Capture ${cap}】")
+}
         } else {
             return when (currentLanguage ) {
             JungleLanguage.ZH_HANS -> "👑【巧妙夺取·吃掉${cap}】"
@@ -1913,7 +2155,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "👑【Captura Gratuita: Come [${cap}]】"
             JungleLanguage.FR -> "👑【Capture Sans Risque : Prendre [${cap}]】"
             JungleLanguage.DE -> "👑【Verlustfreier Schlag: ${cap} fangen】"
-            }
+                        else -> extra("k134", "${cap}", fallback = "👑【Free Capture: Take [${cap}]】")
+}
         }
     }
 
@@ -1926,7 +2169,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "¡Usa [${piece}] para comer [${cap}] sin peligro! Ganas +${value} gratis."
         JungleLanguage.FR -> "Capturez [${cap}] avec [${piece}] en toute sécurité ! +${value} net !"
         JungleLanguage.DE -> "Mit [${piece}] [${cap}] gefahrlos schlagen! Freier Gewinn von +${value}!"
-        }
+                else -> extra("k135", "${piece}", "${cap}", "${value}", fallback = "Use [${piece}] to take [${cap}] safely! You gain free +${value} army value!")
+}
     }
 
     fun adviceFreeCaptureBadge(cap: String): String {
@@ -1938,7 +2182,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "👑 Come ${cap}"
         JungleLanguage.FR -> "👑 Prendre ${cap}"
         JungleLanguage.DE -> "👑 ${cap} schlagen"
-        }
+                else -> extra("k136", "${cap}", fallback = "👑 Free ${cap}")
+}
     }
 
     fun adviceFreeCaptureForecast(piece: String, cap: String): String {
@@ -1950,7 +2195,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "1️⃣ [${piece}] captura [${cap}] seguro ➔ 2️⃣ Defensa rival rota ➔ 3️⃣ ¡Control total!"
         JungleLanguage.FR -> "1️⃣ [${piece}] prend [${cap}] sans danger ➔ 2️⃣ Ligne ennemie brisée ➔ 3️⃣ Domination !"
         JungleLanguage.DE -> "1️⃣ [${piece}] schlägt [${cap}] sicher ➔ 2️⃣ Gegnertruppe wankt ➔ 3️⃣ Totale Dominanz!"
-        }
+                else -> extra("k137", "${piece}", "${cap}", fallback = "1️⃣ [${piece}] captures [${cap}] safely ➔ 2️⃣ Enemy line breaks ➔ 3️⃣ Total control!")
+}
     }
 
     val adviceAssaultDenHeadline: String
@@ -1963,7 +2209,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🏰【Entrar a la Guarida·Victoria】"
         JungleLanguage.FR -> "🏰【Entrée dans le Repaire·Victoire】"
         JungleLanguage.DE -> "🏰【Höhlen-Besetzung·Siegzug】"
-        }
+                else -> extra("k138", fallback = "🏰【Den Assault·Final Move】")
+}
     }
 
     val adviceAssaultDenDetail: String
@@ -1976,7 +2223,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "¡La guarida rival está a tiro! ¡Entra y sentencia la partida!"
         JungleLanguage.FR -> "La tanière adverse est à portée ! Entrez pour sceller la victoire !"
         JungleLanguage.DE -> "Gegnerische Höhle liegt direkt vor dir! Eintreten und Sieg sichern!"
-        }
+                else -> extra("k139", fallback = "Enemy Den is right ahead! Step in to secure immediate victory!")
+}
     }
 
     val adviceAssaultDenBadge: String
@@ -1989,7 +2237,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🏆 Entrar Guarida"
         JungleLanguage.FR -> "🏆 Entrer"
         JungleLanguage.DE -> "🏆 Höhle betreten"
-        }
+                else -> extra("k140", fallback = "🏆 Enter Den")
+}
     }
 
     val adviceApproachDenHeadline: String
@@ -2002,7 +2251,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "⚡️【Avance Estratégico·Hacia Guarida】"
         JungleLanguage.FR -> "⚡️【Avancée Stratégique·Vers Repaire】"
         JungleLanguage.DE -> "⚡️【Strategischer Vorstoß·Höhle nah】"
-        }
+                else -> extra("k141", fallback = "⚡️【Strategic Advance·Approach Den】")
+}
     }
 
     fun adviceApproachDenDetail(piece: String): String {
@@ -2014,7 +2264,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "¡[${piece}] ha penetrado en zona rival! ¡Sigue avanzando!"
         JungleLanguage.FR -> "[${piece}] a percé les lignes adverses ! Continuez d'avancer !"
         JungleLanguage.DE -> "[${piece}] ist im gegnerischen Bereich! Weiter vorrücken!"
-        }
+                else -> extra("k142", "${piece}", fallback = "[${piece}] penetrated opponent zone! Keep pressing forward!")
+}
     }
 
     val adviceApproachDenBadge: String
@@ -2027,7 +2278,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🎯 Hacia Guarida"
         JungleLanguage.FR -> "🎯 Vers Repaire"
         JungleLanguage.DE -> "🎯 Höhle nah"
-        }
+                else -> extra("k143", fallback = "🎯 Approach Den")
+}
     }
 
     // MARK: - 走步攻略与战术卡片 UI 纯正本地化
@@ -2041,7 +2293,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "💡 Toca círculos verdes para mover, u otras piezas para ver reglas\nVisión Estratégica · Dominio Táctico · Hacia la Victoria"
             JungleLanguage.JA -> "💡 緑の丸をタップして移動、他の駒をタップしてルールを確認\n深謀遠慮 · 智勇兼備 · 必勝の手筋"
             JungleLanguage.KO -> "💡 녹색 원을 탭하여 이동하거나 다른 말을 탭하여 규칙을 확인하세요\n심모원려 · 지용겸비 · 필승의 한 수"
-        }
+                    else -> extra("k144", fallback = "💡 Tap green circles to move, or other pieces to view skills\nStrategic Vision · Tactical Mastery · Victorious Play")
+}
 
     val tacticalMotto: String
         get() = when (currentLanguage) {
@@ -2052,7 +2305,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Visión Estratégica · Victoria Táctica"
             JungleLanguage.JA -> "深謀遠慮 · 必勝の手筋"
             JungleLanguage.KO -> "심모원려 · 결승천리"
-        }
+                    else -> extra("k145", fallback = "Strategic Vision · Tactical Victory")
+}
 
     val depth3DefaultMotto: String
         get() = when (currentLanguage) {
@@ -2063,7 +2317,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Anticipar jugadas · Paso a paso"
             JungleLanguage.JA -> "先見の明 · 着実に歩を進める"
             JungleLanguage.KO -> "선견지명 · 한 걸음씩 착실히"
-        }
+                    else -> extra("k146", fallback = "Foresee Moves · Advance Strategically")
+}
 
     val aiThinkingText: String
         get() = when (currentLanguage) {
@@ -2074,7 +2329,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Gran maestro calculando tácticas..."
             JungleLanguage.JA -> "AIが最善手を綿密に推演中..."
             JungleLanguage.KO -> "AI가 최선의 수를 정밀 계산 중..."
-        }
+                    else -> extra("k147", fallback = "Grandmaster is calculating tactics...")
+}
 
     val aiRealtimeBadge: String
         get() = when (currentLanguage) {
@@ -2085,7 +2341,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "IA Directo"
             JungleLanguage.JA -> "AI リアルタイム"
             JungleLanguage.KO -> "AI 실시간 연산"
-        }
+                    else -> extra("k148", fallback = "AI Realtime")
+}
 
     val waitingMoveHint: String
         get() = when (currentLanguage) {
@@ -2096,7 +2353,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Mueve una pieza para ver la deducción en 3 pasos"
             JungleLanguage.JA -> "着手後に3手の戦術推演プロセスをここに表示します"
             JungleLanguage.KO -> "착수 후 3단계 전술 추론 과정이 실시간 표시됩니다"
-        }
+                    else -> extra("k149", fallback = "Make a move to see 3-step master tactical deduction")
+}
 
     val tacticalDeepSearchHint: String
         get() = when (currentLanguage) {
@@ -2107,7 +2365,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "💡 Visión Estratégica · Gran Maestría\nCada jugada es evaluada con análisis profundo"
             JungleLanguage.JA -> "💡 深謀遠慮 · 智勇兼備 · 必勝の手筋\n全手順を多分岐の深層ゲーム木で評価"
             JungleLanguage.KO -> "💡 심모원려 · 지용겸비 · 필승의 한 수\n모든 수는 심층 탐색을 통해 최적화됩니다"
-        }
+                    else -> extra("k150", fallback = "💡 Strategic Vision · Tactical Mastery\nEvery move is evaluated via deep minimax game tree")
+}
 
     fun moveCountLabel(count: Int): String = when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "第${count}步"
@@ -2117,7 +2376,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "T${count}"
         JungleLanguage.FR -> "C${count}"
         JungleLanguage.DE -> "Z${count}"
-    }
+            else -> extra("k151", "${count}", fallback = "M${count}")
+}
 
     val soundToggleAccessibility: String
         get() = when (currentLanguage) {
@@ -2128,7 +2388,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Alternar sonido"
             JungleLanguage.FR -> "Activer/Couper le son"
             JungleLanguage.DE -> "Ton umschalten"
-        }
+                    else -> extra("k152", fallback = "Toggle Sound")
+}
 
     fun pvpShieldBannerText(player: String, pieceName: String): String = when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "🛡️ ${player}【神兽天降】：【${pieceName}】已回防大本营咽喉要道！"
@@ -2138,7 +2399,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "🛡️ ${player} [Guardia]: ¡[${pieceName}] defiende la guarida!"
         JungleLanguage.FR -> "🛡️ ${player} [Garde] : [${pieceName}] défend la tanière !"
         JungleLanguage.DE -> "🛡️ ${player} [Wächter]: [${pieceName}] schützt die Höhle!"
-    }
+            else -> extra("k153", "${player}", "${pieceName}", fallback = "🛡️ ${player} [Guardian Teleport]: [${pieceName}] defended the home den gate!")
+}
 
     fun pvpFrenzyBannerText(player: String): String = when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "✨ ${player}启动【妙手越级】：2回合内可越级捕食对方棋子！"
@@ -2148,7 +2410,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "✨ ${player} [Salto Magistral]: ¡Captura rangos superiores 2 turnos!"
         JungleLanguage.FR -> "✨ ${player} [Saut Magistral] : Capture supérieure pendant 2 tours !"
         JungleLanguage.DE -> "✨ ${player} [Meister-Sprung]: Schlägt höhere Ränge für 2 Züge!"
-    }
+            else -> extra("k154", "${player}", fallback = "✨ ${player} [Master Leap]: Can capture higher ranks for 2 turns!")
+}
 
     fun pvpFreezeBannerText(player: String, pieceName: String): String = when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "❄️ ${player}启动【寒冰禁锢】：对手【${pieceName}】被冰封 1 回合！"
@@ -2158,7 +2421,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "❄️ ${player} [Congelación]: ¡[${pieceName}] rival congelado 1 turno!"
         JungleLanguage.FR -> "❄️ ${player} [Gel] : [${pieceName}] adverse gelé 1 tour !"
         JungleLanguage.DE -> "❄️ ${player} [Frost]: Gegnerischer [${pieceName}] 1 Zug eingefroren!"
-    }
+            else -> extra("k155", "${player}", "${pieceName}", fallback = "❄️ ${player} [Frost Freeze]: Opponent's [${pieceName}] frozen for 1 turn!")
+}
 
     fun freezeThawedSkipBanner(skippedPlayer: String): String = when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "❄️ ${skippedPlayer}因主力冰封无路可走，跳过本回合后寒冰融化！"
@@ -2168,7 +2432,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "❄️ $skippedPlayer sin jugadas por congelación — ¡turno saltado y deshielo!"
         JungleLanguage.FR -> "❄️ $skippedPlayer gelé sans coup légal — tour passé et dégel !"
         JungleLanguage.DE -> "❄️ $skippedPlayer eingefroren ohne Zug — Zug übersprungen & aufgetaut!"
-    }
+            else -> extra("k156", "${skippedPlayer}", fallback = "❄️ $skippedPlayer has no unfrozen moves — turn skipped and ice thawed!")
+}
 
     val drawTitle: String
         get() = when (currentLanguage) {
@@ -2179,7 +2444,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "🤝 Empate"
             JungleLanguage.FR -> "🤝 Match nul"
             JungleLanguage.DE -> "🤝 Unentschieden"
-        }
+                    else -> extra("k157", fallback = "🤝 Draw")
+}
 
     val drawReasonRepetition: String
         get() = when (currentLanguage) {
@@ -2190,7 +2456,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Tablas por triple repetición o 120 jugadas sin progreso."
             JungleLanguage.FR -> "Partie nulle par triple répétition ou 120 demi-coups sans progrès."
             JungleLanguage.DE -> "Remis durch dreimalige Stellungswiederholung oder 120 Halbzüge ohne Fortschritt."
-        }
+                    else -> extra("k158", fallback = "Game drawn by threefold repetition or 120-ply non-progress rule.")
+}
 
     val winByCaptureDesc: String
         get() = when (currentLanguage) {
@@ -2201,7 +2468,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "¡Capturaste todas las piezas rivales!"
             JungleLanguage.FR -> "Toutes les pièces adverses ont été capturées !"
             JungleLanguage.DE -> "Alle gegnerischen Tiere geschlagen!"
-        }
+                    else -> extra("k159", fallback = "Eliminated all opposing animals!")
+}
 
     val winByStalemateDesc: String
         get() = when (currentLanguage) {
@@ -2212,7 +2480,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "¡El rival se quedó sin movimientos legales!"
             JungleLanguage.FR -> "L'adversaire n'a plus aucun coup légal !"
             JungleLanguage.DE -> "Der Gegner hat keine gültigen Züge mehr!"
-        }
+                    else -> extra("k160", fallback = "Opponent has no legal moves left (stalemate win)!")
+}
 
     val ruleTrapDesc: String
         get() = when (currentLanguage) {
@@ -2223,7 +2492,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "🪤 Trampas: En la trampa rival, la pieza pierde su rango y puede ser capturada por cualquiera."
             JungleLanguage.FR -> "🪤 Pièges : Sur un piège ennemi, la force tombe à 0 et toute pièce adverse peut capturer."
             JungleLanguage.DE -> "🪤 Fallen: Auf gegnerischen Fallen sinkt die Stärke auf 0 – jedes feindliche Tier kann schlagen."
-        }
+                    else -> extra("k161", fallback = "🪤 Traps: Any animal on an enemy trap loses its rank (becomes vulnerable to all enemy pieces and weakened on normal outward attacks).")
+}
 
     val ruleSkillShieldDesc: String
         get() = when (currentLanguage) {
@@ -2234,7 +2504,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "🛡️ Guardia (1/partida): Teletransporta un defensor clave a la entrada de tu guarida."
             JungleLanguage.FR -> "🛡️ Garde (1/partie) : Téléporte un défenseur clé devant votre tanière."
             JungleLanguage.DE -> "🛡️ Wächter-Teleport (1x/Spiel): Teleportiert einen starken Verteidiger vor die eigene Höhle."
-        }
+                    else -> extra("k162", fallback = "🛡️ Guardian Teleport (1/game): Teleports a strong defender back to your home den gate.")
+}
 
     val ruleSkillFrenzyDesc: String
         get() = when (currentLanguage) {
@@ -2245,7 +2516,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "✨ Salto Magistral (1/partida): Durante 2 turnos puedes capturar piezas de rango superior."
             JungleLanguage.FR -> "✨ Saut Magistral (1/partie) : Pendant 2 tours, capturez des pièces de rang supérieur."
             JungleLanguage.DE -> "✨ Meister-Sprung (1x/Spiel): Erlaubt 2 Züge lang das Schlagen ranghöherer Figuren."
-        }
+                    else -> extra("k163", fallback = "✨ Master Leap (1/game): For 2 turns, your pieces can capture higher-ranked enemies.")
+}
 
     val ruleSkillFreezeDesc: String
         get() = when (currentLanguage) {
@@ -2256,7 +2528,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "❄️ Congelación (1/partida): Congela 1 turno a la pieza rival más peligrosa."
             JungleLanguage.FR -> "❄️ Gel (1/partie) : Gèle la pièce ennemie la plus menaçante pendant 1 tour."
             JungleLanguage.DE -> "❄️ Frost (1x/Spiel): Friert die gefährlichste gegnerische Figur für 1 Zug ein."
-        }
+                    else -> extra("k164", fallback = "❄️ Frost Freeze (1/game): Freezes the opponent's strongest threatening piece for 1 turn.")
+}
 
     val ruleDrawDesc: String
         get() = when (currentLanguage) {
@@ -2267,7 +2540,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "🤝 Bloqueo y Tablas: Sin jugadas legales (sin hielo) pierdes; triple repetición o 120 jugadas sin captura es empate."
             JungleLanguage.FR -> "🤝 Pat et Nulle : Sans coup légal (hors gel), défaite ; triple répétition ou 120 coups sans prise font nulle."
             JungleLanguage.DE -> "🤝 Zugzwang & Remis: Keine legalen Züge (ohne Frost) bedeuten Niederlage; 3x Wiederholung oder 120 Züge ohne Schlag = Remis."
-        }
+                    else -> extra("k165", fallback = "🤝 Stalemate & Draw: Having no legal moves (when unfrozen) loses; threefold repetition or 120 plies without capture is a draw.")
+}
 
     // ── v2.0 Play Hub, 38-Level Progression & Battle Mode ─────────────────────
 
@@ -2280,7 +2554,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Desafío de 38 Niveles · Batalla y Aprendizaje"
             JungleLanguage.FR -> "Défi 38 Niveaux · Combat Classé & Apprentissage"
             JungleLanguage.DE -> "38-Stufen-Herausforderung · Kampf & Lernmodus"
-        }
+                    else -> extra("k166", fallback = "38-Level Jungle Challenge · Ranked Battle & Study")
+}
 
     val playNowBtn: String
         get() = when (currentLanguage) {
@@ -2289,7 +2564,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "JUGAR"
             JungleLanguage.FR -> "JOUER"
             JungleLanguage.DE -> "SPIELEN"
-        }
+                    else -> extra("k167", fallback = "PLAY")
+}
 
     val battleModeTitle: String
         get() = when (currentLanguage) {
@@ -2300,7 +2576,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "⚔️ Modo Batalla"
             JungleLanguage.FR -> "⚔️ Mode Combat"
             JungleLanguage.DE -> "⚔️ Kampfmodus"
-        }
+                    else -> extra("k168", fallback = "⚔️ Battle Mode")
+}
 
     val battleModeDesc: String
         get() = when (currentLanguage) {
@@ -2311,7 +2588,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Sin deshacer · Juega solo · 8 bombillas gratis"
             JungleLanguage.FR -> "Sans annuler · Jouez seul · 8 ampoules gratuites"
             JungleLanguage.DE -> "Kein Zurück · Allein spielen · 8 Gratis-Tipps"
-        }
+                    else -> extra("k169", fallback = "No Undo · Play On Your Own · 8 Free Hint Bulbs")
+}
 
     val battleModeTag: String
         get() = when (currentLanguage) {
@@ -2322,7 +2600,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Rango"
             JungleLanguage.FR -> "Classé"
             JungleLanguage.DE -> "Rangliste"
-        }
+                    else -> extra("k170", fallback = "Ranked")
+}
 
     val learningModeTitle: String
         get() = when (currentLanguage) {
@@ -2333,7 +2612,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "🎓 Modo Aprendizaje"
             JungleLanguage.FR -> "🎓 Mode Apprentissage"
             JungleLanguage.DE -> "🎓 Lernmodus"
-        }
+                    else -> extra("k171", fallback = "🎓 Learning Mode")
+}
 
     val learningModeDesc: String
         get() = when (currentLanguage) {
@@ -2344,7 +2624,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Asistencia total · Cálculo / Mejor jugada / Alertas"
             JungleLanguage.FR -> "Aide complète · Calcul / Meilleur coup / Alertes"
             JungleLanguage.DE -> "Volle Hilfe · Vorschau / Bester Zug / Warnungen"
-        }
+                    else -> extra("k172", fallback = "Full Assist · Live Forecast / Best Move / Danger Alerts")
+}
 
     val learningModeTag: String
         get() = when (currentLanguage) {
@@ -2355,7 +2636,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Clásico"
             JungleLanguage.FR -> "Classique"
             JungleLanguage.DE -> "Klassik"
-        }
+                    else -> extra("k173", fallback = "Classic")
+}
 
     val levelProgressHeader: String
         get() = when (currentLanguage) {
@@ -2366,7 +2648,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Nivel seleccionado"
             JungleLanguage.FR -> "Niveau sélectionné"
             JungleLanguage.DE -> "Gewählte Stufe"
-        }
+                    else -> extra("k174", fallback = "Selected Level")
+}
 
     val levelSelectTitle: String
         get() = when (currentLanguage) {
@@ -2377,7 +2660,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Los 38 Niveles"
             JungleLanguage.FR -> "Les 38 Niveaux"
             JungleLanguage.DE -> "Alle 38 Stufen"
-        }
+                    else -> extra("k175", fallback = "All 38 Battle Levels")
+}
 
     fun levelClearedCountText(cleared: Int): String {
         val clamped = cleared.coerceIn(0, 38)
@@ -2389,7 +2673,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Completados $clamped / 38"
             JungleLanguage.FR -> "Terminés $clamped / 38"
             JungleLanguage.DE -> "Geschafft $clamped / 38"
-        }
+                    else -> extra("k176", "${clamped}", fallback = "Cleared $clamped / 38")
+}
     }
 
     val levelLockedMsg: String
@@ -2401,7 +2686,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Gana el nivel anterior para desbloquear"
             JungleLanguage.FR -> "Gagnez le niveau précédent pour débloquer"
             JungleLanguage.DE -> "Vorherige Stufe gewinnen zum Freischalten"
-        }
+                    else -> extra("k177", fallback = "Win previous level to unlock")
+}
 
     val currentBadge: String
         get() = when (currentLanguage) {
@@ -2412,7 +2698,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Activo"
             JungleLanguage.FR -> "Actif"
             JungleLanguage.DE -> "Aktiv"
-        }
+                    else -> extra("k178", fallback = "Active")
+}
 
     fun hintBulbFraction(count: Int): String = if (count <= 8) "$count/8" else "$count"
 
@@ -2426,7 +2713,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Bombillas: $frac"
             JungleLanguage.FR -> "Ampoules: $frac"
             JungleLanguage.DE -> "Tipps: $frac"
-        }
+                    else -> extra("k179", "${frac}", fallback = "Free Bulbs: $frac")
+}
     }
 
     fun battleHintBulbBtn(count: Int): String {
@@ -2439,7 +2727,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "💡 Pista ($frac)"
             JungleLanguage.FR -> "💡 Indice ($frac)"
             JungleLanguage.DE -> "💡 Tipp ($frac)"
-        }
+                    else -> extra("k180", "${frac}", fallback = "💡 Hint ($frac)")
+}
     }
 
     val battleHintActiveBtn: String
@@ -2451,7 +2740,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "✨ Jugar pista"
             JungleLanguage.FR -> "✨ Jouer l'indice"
             JungleLanguage.DE -> "✨ Tipp ausführen"
-        }
+                    else -> extra("k181", fallback = "✨ Execute Hint")
+}
 
     val battleNoUndoBadge: String
         get() = when (currentLanguage) {
@@ -2462,7 +2752,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "🚫 Sin deshacer"
             JungleLanguage.FR -> "🚫 Sans annuler"
             JungleLanguage.DE -> "🚫 Kein Zurück"
-        }
+                    else -> extra("k182", fallback = "🚫 No Undo")
+}
 
     val battleIndependentPrompt: String
         get() = when (currentLanguage) {
@@ -2473,7 +2764,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Modo Batalla sin deshacer ni pistas automáticas. Juega por tu cuenta o usa 1 de las 8 bombillas gratis."
             JungleLanguage.FR -> "Mode Combat sans annulation ni aide auto. Jouez seul ou utilisez 1 des 8 ampoules gratuites."
             JungleLanguage.DE -> "Kampfmodus ohne Zurücknehmen & Auto-Tipps. Spiele allein oder nutze 1 der 8 Gratis-Tipps."
-        }
+                    else -> extra("k183", fallback = "Battle Mode disables undo and auto-hints. Think for yourself, or spend 1 of 8 free Hint Bulbs for a single turn.")
+}
 
     fun battleHintRevealedBanner(moveText: String): String = when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "💡 本回合灯泡已解锁建议：$moveText（可点「帮我走这一步」）"
@@ -2483,7 +2775,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "💡 Pista desbloqueada: $moveText (toca Jugar pista o muévela tú)"
         JungleLanguage.FR -> "💡 Indice débloqué : $moveText (touchez Jouer l'indice ou jouez)"
         JungleLanguage.DE -> "💡 Tipp für diesen Zug: $moveText (auf Tipp ausführen tippen)"
-    }
+            else -> extra("k184", "${moveText}", fallback = "💡 Hint unlocked for this turn: $moveText (tap Execute Hint or play it yourself)")
+}
 
     val noHintBulbsRemainingMsg: String
         get() = when (currentLanguage) {
@@ -2494,7 +2787,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Usaste las 8 bombillas gratis (0/8). ¡Ahora confía en tu estrategia!"
             JungleLanguage.FR -> "Les 8 ampoules gratuites sont épuisées (0/8). À vous de jouer !"
             JungleLanguage.DE -> "Alle 8 Gratis-Tipps verbraucht (0/8). Jetzt zählt dein eigenes Können!"
-        }
+                    else -> extra("k185", fallback = "All 8 free hint bulbs used (0/8). Rely on your own skill now!")
+}
 
     val backToPlayHubLabel: String
         get() = when (currentLanguage) {
@@ -2505,7 +2799,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Inicio"
             JungleLanguage.FR -> "Accueil"
             JungleLanguage.DE -> "Menü"
-        }
+                    else -> extra("k186", fallback = "Hub")
+}
 
     fun battleAiLabel(level: Int): String = "Lv.$level ${levelTitle(level)}"
 
@@ -2518,7 +2813,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "2J Batalla · Sin deshacer"
             JungleLanguage.FR -> "2J Combat · Sans annuler"
             JungleLanguage.DE -> "2S Kampf · Kein Zurück"
-        }
+                    else -> extra("k187", fallback = "2P Battle · No Undo")
+}
 
     fun nextLevelBtn(nextLevel: Int): String {
         val clamped = nextLevel.coerceIn(1, 38)
@@ -2530,7 +2826,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Siguiente Lv.$clamped"
             JungleLanguage.FR -> "Suivant Lv.$clamped"
             JungleLanguage.DE -> "Nächste Lv.$clamped"
-        }
+                    else -> extra("k188", "${clamped}", fallback = "Next: Lv.$clamped")
+}
     }
 
     fun levelUnlockedToast(newLevel: Int): String {
@@ -2543,7 +2840,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "🎉 ¡Subiste de rango! Lv.$newLevel $title"
             JungleLanguage.FR -> "🎉 Rang supérieur ! Lv.$newLevel $title"
             JungleLanguage.DE -> "🎉 Aufstieg! Lv.$newLevel $title freigeschaltet"
-        }
+                    else -> extra("k189", "${newLevel}", "${title}", fallback = "🎉 Rank Up! Unlocked Lv.$newLevel $title")
+}
     }
 
     val all38ClearedToast: String
@@ -2555,7 +2853,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "🏆 ¡Gloria Suprema! ¡Superaste los 38 niveles del Ajedrez Animal!"
             JungleLanguage.FR -> "🏆 Gloire Suprême ! Vous avez vaincu les 38 niveaux !"
             JungleLanguage.DE -> "🏆 Höchster Ruhm! Alle 38 Stufen bezwungen!"
-        }
+                    else -> extra("k190", fallback = "🏆 Supreme Glory! You conquered all 38 Jungle Chess levels!")
+}
 
     val ruleBattleModeDesc: String
         get() = when (currentLanguage) {
@@ -2566,7 +2865,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "⚔️ Batalla y 38 Niveles: Sube del Nv.1 al 38 sin deshacer ni auto-pistas. Incluye 8 bombillas gratis en total para ayudas puntuales."
             JungleLanguage.FR -> "⚔️ Combat & 38 Niveaux : Grimpez du Nv.1 au 38 sans annuler ni aide auto. Comprend 8 ampoules gratuites au total."
             JungleLanguage.DE -> "⚔️ Kampf & 38 Stufen: Steige von St.1 bis 38 ohne Zurück & Auto-Hilfe. Enthält insgesamt 8 kostenlose Tipp-Lampen."
-        }
+                    else -> extra("k191", fallback = "⚔️ Battle & 38 Levels: Climb Lv.1–Lv.38! Battle Mode disables Undo and auto-hints for pure play; includes 8 free Hint Bulbs total for emergency 1-turn guidance.")
+}
 
     fun levelTitle(level: Int): String {
         val clamped = level.coerceIn(1, 38)
@@ -2649,7 +2949,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> es[idx]
             JungleLanguage.FR -> fr[idx]
             JungleLanguage.DE -> de[idx]
-        }
+                else -> extra("lv_$clamped", fallback = en[idx])
+}
     }
 
     fun levelOrderSubtitle(baseRating: Int): String = when (currentLanguage) {
@@ -2660,7 +2961,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Poder base $baseRating · Débil → Fuerte"
         JungleLanguage.FR -> "Force base $baseRating · Faible → Fort"
         JungleLanguage.DE -> "Basisstärke $baseRating · Schwach → Stark"
-    }
+            else -> extra("k192", "${baseRating}", fallback = "Base Power $baseRating · Weak → Strong")
+}
 
     fun levelPowerShortBadge(aiRating: Int, scoreGap: Int): String {
         val gapStr = if (scoreGap >= 0) "+$scoreGap" else "$scoreGap"
@@ -2669,7 +2971,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.EN, JungleLanguage.ES, JungleLanguage.FR, JungleLanguage.DE -> "⚡$aiRating ($gapStr)"
             JungleLanguage.JA -> "戦力$aiRating ($gapStr)"
             JungleLanguage.KO -> "전투$aiRating ($gapStr)"
-        }
+                    else -> "⚡$aiRating ($gapStr)"
+}
     }
 
     fun battlePowerDeltaBadge(aiRating: Int, scoreGap: Int): String {
@@ -2682,7 +2985,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "IA $aiRating · Dif $gapStr"
             JungleLanguage.FR -> "IA $aiRating · Écart $gapStr"
             JungleLanguage.DE -> "KI $aiRating · Diff $gapStr"
-        }
+                    else -> extra("k193", "${aiRating}", "${gapStr}", fallback = "AI $aiRating · Gap $gapStr")
+}
     }
 
     fun battleCoinsBarText(total: Int, round: Int, streak: Int = 0): String {
@@ -2699,7 +3003,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Monedas: $total · +$round$streakTag"
             JungleLanguage.FR -> "Pièces : $total · +$round$streakTag"
             JungleLanguage.DE -> "Münzen: $total · +$round$streakTag"
-        }
+                    else -> extra("k194", "${total}", "${round}", "${streakTag}", fallback = "Coins: $total · +$round$streakTag")
+}
     }
 
     fun totalCoinsBadge(total: Int): String = when (currentLanguage) {
@@ -2710,7 +3015,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Monedas $total"
         JungleLanguage.FR -> "Pièces $total"
         JungleLanguage.DE -> "Münzen $total"
-    }
+            else -> extra("k195", "${total}", fallback = "Coins $total")
+}
 
     fun victoryCoinsSummary(round: Int, total: Int, chestBonus: Int = 0, streak: Int = 0): String {
         val multSuffix = when {
@@ -2727,7 +3033,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
                 JungleLanguage.ES -> "Partida +$round (Cofre +$chestBonus$multSuffix) · Total $total"
                 JungleLanguage.FR -> "Partie +$round (Coffre +$chestBonus$multSuffix) · Total $total"
                 JungleLanguage.DE -> "Runde +$round (Truhe +$chestBonus$multSuffix) · Gesamt $total"
-            }
+                            else -> extra("k196", "${round}", "${chestBonus}", "${multSuffix}", "${total}", fallback = "Round +$round (Chest +$chestBonus$multSuffix) · Coins $total")
+}
         }
         return when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "本局吃子 +$round 金币 · 余额 $total 金币"
@@ -2737,7 +3044,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Esta partida +$round · Total $total"
             JungleLanguage.FR -> "Cette partie +$round · Total $total"
             JungleLanguage.DE -> "Diese Runde +$round · Gesamt $total"
-        }
+                    else -> extra("k197", "${round}", "${total}", fallback = "Round +$round Coins · Coins $total")
+}
     }
 
     val coinsDialogTitle: String
@@ -2749,7 +3057,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Taller de Monedas"
             JungleLanguage.FR -> "Atelier & Pièces"
             JungleLanguage.DE -> "Münzen-Werkstatt"
-        }
+                    else -> extra("k198", fallback = "Coins Workshop & Stats")
+}
 
     val totalCoinsLabel: String
         get() = when (currentLanguage) {
@@ -2760,7 +3069,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Monedas Actuales"
             JungleLanguage.FR -> "Pièces Disponibles"
             JungleLanguage.DE -> "Verfügbare Münzen"
-        }
+                    else -> extra("k199", fallback = "Available Coins")
+}
 
     val roundCoinsLabel: String
         get() = when (currentLanguage) {
@@ -2771,7 +3081,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Esta Partida"
             JungleLanguage.FR -> "Cette Partie"
             JungleLanguage.DE -> "Diese Runde"
-        }
+                    else -> extra("k200", fallback = "This Game")
+}
 
     val battleWinsLabel: String
         get() = when (currentLanguage) {
@@ -2782,7 +3093,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Victorias"
             JungleLanguage.FR -> "Victoires"
             JungleLanguage.DE -> "Siege"
-        }
+                    else -> extra("k201", fallback = "Battle Wins")
+}
 
     fun streakBadgeText(streak: Int): String = when {
         streak >= 3 -> when (currentLanguage) {
@@ -2793,7 +3105,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "🔥 Racha $streak (×2)"
             JungleLanguage.FR -> "🔥 Série $streak (×2)"
             JungleLanguage.DE -> "🔥 ${streak}er Serie (×2)"
-        }
+                    else -> extra("k202", "${streak}", fallback = "🔥 $streak Win Streak (×2 Coins)")
+}
         streak == 2 -> when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "🔥 2 连胜（赏金 ×1.5）"
             JungleLanguage.EN -> "🔥 2 Win Streak (×1.5 Coins)"
@@ -2802,7 +3115,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "🔥 Racha 2 (×1.5)"
             JungleLanguage.FR -> "🔥 Série 2 (×1.5)"
             JungleLanguage.DE -> "🔥 2er Serie (×1.5)"
-        }
+                    else -> extra("k203", fallback = "🔥 2 Win Streak (×1.5 Coins)")
+}
         else -> when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "连胜 $streak（连胜2局起享 ×1.5～×2 赏金）"
             JungleLanguage.EN -> "Streak $streak (2+ wins unlock ×1.5–×2 bonus)"
@@ -2811,7 +3125,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Racha $streak (2+ victorias = ×1.5–×2)"
             JungleLanguage.FR -> "Série $streak (2+ victoires = ×1.5–×2)"
             JungleLanguage.DE -> "Serie $streak (ab 2 Siegen ×1.5–×2)"
-        }
+                    else -> extra("k204", "${streak}", fallback = "Streak $streak (2+ wins unlock ×1.5–×2 bonus)")
+}
     }
 
     fun wealthTitle(tierIndex: Int): String = when (tierIndex) {
@@ -2823,7 +3138,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "💎 Leyenda Bestia"
             JungleLanguage.FR -> "💎 Légende Jungle"
             JungleLanguage.DE -> "💎 Bestien-Legende"
-        }
+                    else -> extra("k205", fallback = "💎 Beast Legend")
+}
         3 -> when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "👑 黄金领主"
             JungleLanguage.EN -> "👑 Gold Lord"
@@ -2832,7 +3148,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "👑 Señor Dorado"
             JungleLanguage.FR -> "👑 Seigneur d'Or"
             JungleLanguage.DE -> "👑 Gold-Fürst"
-        }
+                    else -> extra("k206", fallback = "👑 Gold Lord")
+}
         2 -> when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "🦁 赏金狮卫"
             JungleLanguage.EN -> "🦁 Bounty Guard"
@@ -2841,7 +3158,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "🦁 Guardia León"
             JungleLanguage.FR -> "🦁 Garde Lion"
             JungleLanguage.DE -> "🦁 Prämien-Löwe"
-        }
+                    else -> extra("k207", fallback = "🦁 Bounty Guard")
+}
         1 -> when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "🐾 丛林猎手"
             JungleLanguage.EN -> "🐾 Jungle Hunter"
@@ -2850,7 +3168,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "🐾 Cazador Selva"
             JungleLanguage.FR -> "🐾 Chasseur Jungle"
             JungleLanguage.DE -> "🐾 Dschungel-Jäger"
-        }
+                    else -> extra("k208", fallback = "🐾 Jungle Hunter")
+}
         else -> when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "🌱 见习小兽"
             JungleLanguage.EN -> "🌱 Scout Novice"
@@ -2859,7 +3178,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "🌱 Aprendiz"
             JungleLanguage.FR -> "🌱 Apprenti"
             JungleLanguage.DE -> "🌱 Neuling"
-        }
+                    else -> extra("k209", fallback = "🌱 Scout Novice")
+}
     }
 
     val redeemSectionTitle: String
@@ -2871,7 +3191,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "🎁 Canjear Ventajas"
             JungleLanguage.FR -> "🎁 Échanger des Bonus"
             JungleLanguage.DE -> "🎁 Extras freischalten"
-        }
+                    else -> extra("k210", fallback = "🎁 Redeem Battle Boosts")
+}
 
     val redeemBulbTitle: String
         get() = when (currentLanguage) {
@@ -2882,7 +3203,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "💡 Bombilla +1"
             JungleLanguage.FR -> "💡 Ampoule +1"
             JungleLanguage.DE -> "💡 Tipp-Lampe +1"
-        }
+                    else -> extra("k211", fallback = "💡 Hint Bulb +1")
+}
 
     fun redeemBulbDesc(cost: Int): String = when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "花 $cost 金币增加 1 个「帮我走」提示"
@@ -2892,7 +3214,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Usa $cost monedas para +1 bombilla"
         JungleLanguage.FR -> "$cost pièces pour +1 ampoule d'indice"
         JungleLanguage.DE -> "$cost Münzen für +1 Tipp-Lampe"
-    }
+            else -> extra("k212", "${cost}", fallback = "Spend $cost Coins for 1 extra Hint Bulb")
+}
 
     val redeemSkillsTitle: String
         get() = when (currentLanguage) {
@@ -2903,7 +3226,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "⚡ Recargar 3 Poderes"
             JungleLanguage.FR -> "⚡ Recharger 3 Pouvoirs"
             JungleLanguage.DE -> "⚡ 3 Kräfte auffüllen"
-        }
+                    else -> extra("k213", fallback = "⚡ Refill 3 Superpowers")
+}
 
     fun redeemSkillsDesc(cost: Int): String = when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "花 $cost 金币将本局 🛡️/✨/❄️ 补满为 1 次"
@@ -2913,7 +3237,88 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "$cost monedas para recargar 🛡️/✨/❄️"
         JungleLanguage.FR -> "$cost pièces pour recharger 🛡️/✨/❄️"
         JungleLanguage.DE -> "$cost Münzen für 🛡️/✨/❄️ Nachschub"
-    }
+            else -> extra("k214", "${cost}", fallback = "Spend $cost Coins to refill 🛡️/✨/❄️ this match")
+}
+
+    fun skillOwnedBadge(count: Int): String = when (currentLanguage) {
+        JungleLanguage.ZH_HANS -> "拥有 $count"
+        JungleLanguage.EN -> "Owned $count"
+        JungleLanguage.JA -> "所持 $count"
+        JungleLanguage.KO -> "보유 $count"
+        JungleLanguage.ES -> "Tienes $count"
+        JungleLanguage.FR -> "Stock $count"
+        JungleLanguage.DE -> "Besitz $count"
+            else -> extra("k215", "${count}", fallback = "Owned $count")
+}
+
+    val redeemShieldTitle: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "🛡️ 神兽天降守穴 +1"
+            JungleLanguage.EN -> "🛡️ Guardian Teleport +1"
+            JungleLanguage.JA -> "🛡️ 神獣防衛ワープ +1"
+            JungleLanguage.KO -> "🛡️ 수호신 소환 +1"
+            JungleLanguage.ES -> "🛡️ Teletransporte Guardián +1"
+            JungleLanguage.FR -> "🛡️ Téléportation Défensive +1"
+            JungleLanguage.DE -> "🛡️ Wächter-Teleport +1"
+                    else -> extra("k216", fallback = "🛡️ Guardian Teleport +1")
+}
+
+    fun redeemShieldDesc(cost: Int): String = when (currentLanguage) {
+        JungleLanguage.ZH_HANS -> "花 $cost 金币兑换 1 次「神兽天降守穴」（对战模式使用）"
+        JungleLanguage.EN -> "Spend $cost Coins for 1 Guardian Teleport in Battle Mode"
+        JungleLanguage.JA -> "${cost}コインで「神獣防衛ワープ」を1回追加（対戦用）"
+        JungleLanguage.KO -> "${cost}코인으로 「수호신 소환」 1회 교환"
+        JungleLanguage.ES -> "$cost monedas para +1 Teletransporte Guardián"
+        JungleLanguage.FR -> "$cost pièces pour +1 Téléportation Défensive"
+        JungleLanguage.DE -> "$cost Münzen für +1 Wächter-Teleport"
+            else -> extra("k217", "${cost}", fallback = "Spend $cost Coins for 1 Guardian Teleport in Battle Mode")
+}
+
+    val redeemFrenzyTitle: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "✨ 妙手越级 +1"
+            JungleLanguage.EN -> "✨ Master Leap +1"
+            JungleLanguage.JA -> "✨ 妙手跳躍 +1"
+            JungleLanguage.KO -> "✨ 묘수 도약 +1"
+            JungleLanguage.ES -> "✨ Salto Magistral +1"
+            JungleLanguage.FR -> "✨ Saut Magistral +1"
+            JungleLanguage.DE -> "✨ Meister-Sprung +1"
+                    else -> extra("k218", fallback = "✨ Master Leap +1")
+}
+
+    fun redeemFrenzyDesc(cost: Int): String = when (currentLanguage) {
+        JungleLanguage.ZH_HANS -> "花 $cost 金币兑换 1 次「妙手越级」（对战模式使用）"
+        JungleLanguage.EN -> "Spend $cost Coins for 1 Master Leap in Battle Mode"
+        JungleLanguage.JA -> "${cost}コインで「妙手跳躍」を1回追加（対戦用）"
+        JungleLanguage.KO -> "${cost}코인으로 「묘수 도약」 1회 교환"
+        JungleLanguage.ES -> "$cost monedas para +1 Salto Magistral"
+        JungleLanguage.FR -> "$cost pièces pour +1 Saut Magistral"
+        JungleLanguage.DE -> "$cost Münzen für +1 Meister-Sprung"
+            else -> extra("k219", "${cost}", fallback = "Spend $cost Coins for 1 Master Leap in Battle Mode")
+}
+
+    val redeemFreezeTitle: String
+        get() = when (currentLanguage) {
+            JungleLanguage.ZH_HANS -> "❄️ 寒冰禁锢 +1"
+            JungleLanguage.EN -> "❄️ Frost Freeze +1"
+            JungleLanguage.JA -> "❄️ 氷霜結界 +1"
+            JungleLanguage.KO -> "❄️ 빙결 결계 +1"
+            JungleLanguage.ES -> "❄️ Congelación +1"
+            JungleLanguage.FR -> "❄️ Gel Glacial +1"
+            JungleLanguage.DE -> "❄️ Frosteinfrierung +1"
+                    else -> extra("k220", fallback = "❄️ Frost Freeze +1")
+}
+
+    fun redeemFreezeDesc(cost: Int): String = when (currentLanguage) {
+        JungleLanguage.ZH_HANS -> "花 $cost 金币兑换 1 次「寒冰禁锢」（对战模式使用）"
+        JungleLanguage.EN -> "Spend $cost Coins for 1 Frost Freeze in Battle Mode"
+        JungleLanguage.JA -> "${cost}コインで「氷霜結界」を1回追加（対戦用）"
+        JungleLanguage.KO -> "${cost}코인으로 「빙결 결계」 1회 교환"
+        JungleLanguage.ES -> "$cost monedas para +1 Congelación"
+        JungleLanguage.FR -> "$cost pièces pour +1 Gel Glacial"
+        JungleLanguage.DE -> "$cost Münzen für +1 Frosteinfrierung"
+            else -> extra("k221", "${cost}", fallback = "Spend $cost Coins for 1 Frost Freeze in Battle Mode")
+}
 
     val themesSectionTitle: String
         get() = when (currentLanguage) {
@@ -2924,7 +3329,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "🎨 Temas del Tablero"
             JungleLanguage.FR -> "🎨 Thèmes du Plateau"
             JungleLanguage.DE -> "🎨 Brett-Designs"
-        }
+                    else -> extra("k222", fallback = "🎨 Board Themes")
+}
 
     fun boardThemeName(key: String): String = when (key) {
         "moonlightGrove" -> when (currentLanguage) {
@@ -2935,7 +3341,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Bosque Lunar"
             JungleLanguage.FR -> "Bosquet Lunaire"
             JungleLanguage.DE -> "Mondlicht-Hain"
-        }
+                    else -> extra("k223", fallback = "Moonlight Grove")
+}
         "goldenTemple" -> when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "黄金神殿"
             JungleLanguage.EN -> "Golden Temple"
@@ -2944,7 +3351,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Templo Dorado"
             JungleLanguage.FR -> "Temple Doré"
             JungleLanguage.DE -> "Goldener Tempel"
-        }
+                    else -> extra("k224", fallback = "Golden Temple")
+}
         "autumnMaple" -> when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "秋日枫林"
             JungleLanguage.EN -> "Autumn Maple"
@@ -2953,7 +3361,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Otoño Carmesí"
             JungleLanguage.FR -> "Érable d'Automne"
             JungleLanguage.DE -> "Herbst-Ahorn"
-        }
+                    else -> extra("k225", fallback = "Autumn Maple")
+}
         else -> when (currentLanguage) {
             JungleLanguage.ZH_HANS -> "翡翠森境"
             JungleLanguage.EN -> "Emerald Forest"
@@ -2962,7 +3371,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Bosque Esmeralda"
             JungleLanguage.FR -> "Forêt Émeraude"
             JungleLanguage.DE -> "Smaragd-Wald"
-        }
+                    else -> extra("k226", fallback = "Emerald Forest")
+}
     }
 
     val themeInUseBadge: String
@@ -2974,7 +3384,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "En uso"
             JungleLanguage.FR -> "Actif"
             JungleLanguage.DE -> "Aktiv"
-        }
+                    else -> extra("k178", fallback = "Active")
+}
 
     val themeUseBtn: String
         get() = when (currentLanguage) {
@@ -2985,7 +3396,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Usar"
             JungleLanguage.FR -> "Utiliser"
             JungleLanguage.DE -> "Wählen"
-        }
+                    else -> extra("k227", fallback = "Equip")
+}
 
     fun redeemActionText(cost: Int): String = when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "兑换 $cost"
@@ -2995,7 +3407,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Canjear $cost"
         JungleLanguage.FR -> "Obtenir $cost"
         JungleLanguage.DE -> "Holen $cost"
-    }
+            else -> extra("k228", "${cost}", fallback = "Get $cost")
+}
 
     fun unlockThemeActionText(cost: Int): String = when (currentLanguage) {
         JungleLanguage.ZH_HANS -> "解锁 $cost"
@@ -3005,7 +3418,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
         JungleLanguage.ES -> "Abrir $cost"
         JungleLanguage.FR -> "Ouvrir $cost"
         JungleLanguage.DE -> "Frei $cost"
-    }
+            else -> extra("k229", "${cost}", fallback = "Unlock $cost")
+}
 
     val skillsAlreadyFullMsg: String
         get() = when (currentLanguage) {
@@ -3016,7 +3430,8 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Lleno"
             JungleLanguage.FR -> "Plein"
             JungleLanguage.DE -> "Voll"
-        }
+                    else -> extra("k230", fallback = "Full")
+}
 
     val coinsRuleDesc: String
         get() = when (currentLanguage) {
@@ -3027,6 +3442,7 @@ class JungleLanguageManager(initialLanguage: JungleLanguage = JungleLanguage.det
             JungleLanguage.ES -> "Recompensas: Rata–Lobo +1 · Leopardo–León +2 · Elefante +3 · ¡Rata vs Elefante +5! Cofres y racha hasta ×2. ¡Perder nunca resta monedas!"
             JungleLanguage.FR -> "Primes : Rat–Loup +1 · Léopard–Lion +2 · Éléphant +3 · Rat sur Éléphant +5 ! Coffres et série jusqu'à ×2. Aucune perte en cas de défaite !"
             JungleLanguage.DE -> "Belohnung: Ratte–Wolf +1 · Leopard–Löwe +2 · Elefant +3 · Ratte schlägt Elefant +5! Truhen & bis ×2 Serie. Niederlagen kosten nie Münzen!"
-        }
+                    else -> extra("k231", fallback = "Bounties: Rat–Wolf +1 · Leopard–Lion +2 · Elephant +3 · Rat-eats-Elephant Crit +5! Win chests & up to ×2 streak bonus. Losses never deduct coins!")
+}
 
 }

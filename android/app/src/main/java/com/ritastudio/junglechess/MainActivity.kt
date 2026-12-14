@@ -1,5 +1,6 @@
 package com.ritastudio.junglechess
 
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -20,5 +21,15 @@ class MainActivity : ComponentActivity() {
                 JungleScreen()
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        JungleLanguageManager.shared.refreshSystemLocaleIfFollowing()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        JungleLanguageManager.shared.refreshSystemLocaleIfFollowing()
     }
 }

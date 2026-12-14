@@ -42,7 +42,9 @@ object JungleLevelSystem {
     const val INITIAL_FREE_HINT_BULBS = 8
     const val MAX_HINT_BULBS_CAP = 99
     const val BULB_REDEEM_COST = 6
+    const val SINGLE_SKILL_REDEEM_COST = 15
     const val SKILL_PACK_REDEEM_COST = 15
+    const val MAX_SKILL_STOCK_CAP = 99
     const val PLAYER_BASE_RATING = 1200
 
     fun baseCaptureReward(attackerRank: Int, capturedRank: Int): Pair<Int, Boolean> {
@@ -253,6 +255,9 @@ class JungleProgressStore(context: Context? = null) {
     private var memBattleWinStreak: Int = 0
     private var memActiveBoardTheme: JungleBoardTheme = JungleBoardTheme.EMERALD_FOREST
     private var memUnlockedThemes: Set<JungleBoardTheme> = setOf(JungleBoardTheme.EMERALD_FOREST)
+    private var memBattleShieldSkills: Int = 0
+    private var memBattleFrenzySkills: Int = 0
+    private var memBattleFreezeSkills: Int = 0
 
     var maxUnlockedLevel: Int
         get() = (prefs?.getInt(KEY_MAX_UNLOCKED_LEVEL, JungleLevelSystem.MIN_LEVEL) ?: memMaxUnlockedLevel)
@@ -350,6 +355,33 @@ class JungleProgressStore(context: Context? = null) {
             prefs?.edit()?.putString(KEY_UNLOCKED_THEMES, normalized.joinToString(",") { it.storageKey })?.apply()
         }
 
+    var battleShieldSkills: Int
+        get() = (prefs?.getInt(KEY_BATTLE_SHIELD_SKILLS, memBattleShieldSkills) ?: memBattleShieldSkills)
+            .coerceIn(0, JungleLevelSystem.MAX_SKILL_STOCK_CAP)
+        set(value) {
+            val clamped = value.coerceIn(0, JungleLevelSystem.MAX_SKILL_STOCK_CAP)
+            memBattleShieldSkills = clamped
+            prefs?.edit()?.putInt(KEY_BATTLE_SHIELD_SKILLS, clamped)?.apply()
+        }
+
+    var battleFrenzySkills: Int
+        get() = (prefs?.getInt(KEY_BATTLE_FRENZY_SKILLS, memBattleFrenzySkills) ?: memBattleFrenzySkills)
+            .coerceIn(0, JungleLevelSystem.MAX_SKILL_STOCK_CAP)
+        set(value) {
+            val clamped = value.coerceIn(0, JungleLevelSystem.MAX_SKILL_STOCK_CAP)
+            memBattleFrenzySkills = clamped
+            prefs?.edit()?.putInt(KEY_BATTLE_FRENZY_SKILLS, clamped)?.apply()
+        }
+
+    var battleFreezeSkills: Int
+        get() = (prefs?.getInt(KEY_BATTLE_FREEZE_SKILLS, memBattleFreezeSkills) ?: memBattleFreezeSkills)
+            .coerceIn(0, JungleLevelSystem.MAX_SKILL_STOCK_CAP)
+        set(value) {
+            val clamped = value.coerceIn(0, JungleLevelSystem.MAX_SKILL_STOCK_CAP)
+            memBattleFreezeSkills = clamped
+            prefs?.edit()?.putInt(KEY_BATTLE_FREEZE_SKILLS, clamped)?.apply()
+        }
+
     fun resetAllForTesting() {
         memMaxUnlockedLevel = JungleLevelSystem.MIN_LEVEL
         memSelectedLevel = JungleLevelSystem.MIN_LEVEL
@@ -361,6 +393,9 @@ class JungleProgressStore(context: Context? = null) {
         memBattleWinStreak = 0
         memActiveBoardTheme = JungleBoardTheme.EMERALD_FOREST
         memUnlockedThemes = setOf(JungleBoardTheme.EMERALD_FOREST)
+        memBattleShieldSkills = 0
+        memBattleFrenzySkills = 0
+        memBattleFreezeSkills = 0
         prefs?.edit()?.clear()?.apply()
     }
 
@@ -376,5 +411,8 @@ class JungleProgressStore(context: Context? = null) {
         private const val KEY_WIN_STREAK = "battle_win_streak"
         private const val KEY_ACTIVE_THEME = "active_board_theme"
         private const val KEY_UNLOCKED_THEMES = "unlocked_board_themes"
+        private const val KEY_BATTLE_SHIELD_SKILLS = "battle_shield_skills"
+        private const val KEY_BATTLE_FRENZY_SKILLS = "battle_frenzy_skills"
+        private const val KEY_BATTLE_FREEZE_SKILLS = "battle_freeze_skills"
     }
 }

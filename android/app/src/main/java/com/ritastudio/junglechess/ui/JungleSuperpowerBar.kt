@@ -1,5 +1,6 @@
 package com.ritastudio.junglechess.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,6 +17,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ritastudio.junglechess.engine.JungleGameEngine
+import com.ritastudio.junglechess.engine.JungleLevelSystem
 import com.ritastudio.junglechess.localization.JungleLanguageManager
 import com.ritastudio.junglechess.model.PlayerColor
 
@@ -68,6 +70,10 @@ fun JungleSuperpowerBar(
         val activeFrenzyCount = if (activePlayer == PlayerColor.BLUE) engine.blueFrenzySkillCount else engine.redFrenzySkillCount
         val activeFreezeCount = if (activePlayer == PlayerColor.BLUE) engine.blueFreezeSkillCount else engine.redFreezeSkillCount
         val controlsLocked = engine.isThinking || engine.winner != null || engine.isDraw || engine.currentTurn != activePlayer
+        val skillCost = JungleLevelSystem.SINGLE_SKILL_REDEEM_COST
+        val shieldNeedsPurchase = engine.isBattleMode && activeShieldCount == 0
+        val frenzyNeedsPurchase = engine.isBattleMode && activeFrenzyCount == 0
+        val freezeNeedsPurchase = engine.isBattleMode && activeFreezeCount == 0
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -75,23 +81,31 @@ fun JungleSuperpowerBar(
         ) {
             // Shield Skill
             Button(
-                onClick = { engine.activateShieldRecallSkill(activePlayer) },
-                enabled = activeShieldCount > 0 && !controlsLocked,
+                onClick = {
+                    if (shieldNeedsPurchase) onOpenCoinsShop() else engine.activateShieldRecallSkill(activePlayer)
+                },
+                enabled = !controlsLocked && (activeShieldCount > 0 || engine.isBattleMode),
                 modifier = Modifier
                     .weight(1f)
                     .height(36.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF1565C0),
+                    containerColor = if (activeShieldCount > 0) Color(0xFF1565C0) else Color(0xFF28243E),
                     disabledContainerColor = Color(0xFFE0E0E0)
                 ),
+                border = if (shieldNeedsPurchase && !controlsLocked) BorderStroke(1.dp, Color(0xFFFFC740)) else null,
                 shape = RoundedCornerShape(10.dp),
-                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp)
+                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 2.dp)
             ) {
                 Text(
-                    text = lang.shieldSkillText(activeShieldCount),
+                    text = if (shieldNeedsPurchase) lang.shieldSkillCoinText(skillCost) else lang.shieldSkillText(activeShieldCount),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (activeShieldCount > 0 && !controlsLocked) Color.White else Color.Gray,
+                    color = when {
+                        controlsLocked -> Color.Gray
+                        activeShieldCount > 0 -> Color.White
+                        shieldNeedsPurchase -> Color(0xFFFFE08C)
+                        else -> Color.Gray
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -99,23 +113,31 @@ fun JungleSuperpowerBar(
 
             // Frenzy Skill
             Button(
-                onClick = { engine.activateFrenzySkill(activePlayer) },
-                enabled = activeFrenzyCount > 0 && !controlsLocked,
+                onClick = {
+                    if (frenzyNeedsPurchase) onOpenCoinsShop() else engine.activateFrenzySkill(activePlayer)
+                },
+                enabled = !controlsLocked && (activeFrenzyCount > 0 || engine.isBattleMode),
                 modifier = Modifier
                     .weight(1f)
                     .height(36.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFE65100),
+                    containerColor = if (activeFrenzyCount > 0) Color(0xFFE65100) else Color(0xFF38223C),
                     disabledContainerColor = Color(0xFFE0E0E0)
                 ),
+                border = if (frenzyNeedsPurchase && !controlsLocked) BorderStroke(1.dp, Color(0xFFFFC740)) else null,
                 shape = RoundedCornerShape(10.dp),
-                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp)
+                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 2.dp)
             ) {
                 Text(
-                    text = lang.frenzySkillText(activeFrenzyCount),
+                    text = if (frenzyNeedsPurchase) lang.frenzySkillCoinText(skillCost) else lang.frenzySkillText(activeFrenzyCount),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (activeFrenzyCount > 0 && !controlsLocked) Color.White else Color.Gray,
+                    color = when {
+                        controlsLocked -> Color.Gray
+                        activeFrenzyCount > 0 -> Color.White
+                        frenzyNeedsPurchase -> Color(0xFFFFE08C)
+                        else -> Color.Gray
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -123,23 +145,31 @@ fun JungleSuperpowerBar(
 
             // Freeze Skill
             Button(
-                onClick = { engine.activateFreezeSkill(activePlayer) },
-                enabled = activeFreezeCount > 0 && !controlsLocked,
+                onClick = {
+                    if (freezeNeedsPurchase) onOpenCoinsShop() else engine.activateFreezeSkill(activePlayer)
+                },
+                enabled = !controlsLocked && (activeFreezeCount > 0 || engine.isBattleMode),
                 modifier = Modifier
                     .weight(1f)
                     .height(36.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF00838F),
+                    containerColor = if (activeFreezeCount > 0) Color(0xFF00838F) else Color(0xFF1B2E3C),
                     disabledContainerColor = Color(0xFFE0E0E0)
                 ),
+                border = if (freezeNeedsPurchase && !controlsLocked) BorderStroke(1.dp, Color(0xFFFFC740)) else null,
                 shape = RoundedCornerShape(10.dp),
-                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp)
+                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 2.dp)
             ) {
                 Text(
-                    text = lang.freezeSkillText(activeFreezeCount),
+                    text = if (freezeNeedsPurchase) lang.freezeSkillCoinText(skillCost) else lang.freezeSkillText(activeFreezeCount),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (activeFreezeCount > 0 && !controlsLocked) Color.White else Color.Gray,
+                    color = when {
+                        controlsLocked -> Color.Gray
+                        activeFreezeCount > 0 -> Color.White
+                        freezeNeedsPurchase -> Color(0xFFFFE08C)
+                        else -> Color.Gray
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

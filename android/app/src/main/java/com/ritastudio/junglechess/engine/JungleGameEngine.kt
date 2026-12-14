@@ -108,6 +108,9 @@ class JungleGameEngine(
     var lastCoinPopup by mutableStateOf<CoinPopupEvent?>(null)
     var activeBoardTheme by mutableStateOf(progressStore.activeBoardTheme)
     var unlockedBoardThemes by mutableStateOf(progressStore.unlockedBoardThemes)
+    var battleShieldSkillStock by mutableStateOf(progressStore.battleShieldSkills)
+    var battleFrenzySkillStock by mutableStateOf(progressStore.battleFrenzySkills)
+    var battleFreezeSkillStock by mutableStateOf(progressStore.battleFreezeSkills)
     var battleHintUnlockedThisTurn by mutableStateOf(false)
     var battleHintBlockedNotice by mutableStateOf(false)
     var battleLevelUpMessage by mutableStateOf<String?>(null)
@@ -132,6 +135,9 @@ class JungleGameEngine(
         battleWinStreak = progressStore.battleWinStreak
         activeBoardTheme = progressStore.activeBoardTheme
         unlockedBoardThemes = progressStore.unlockedBoardThemes
+        battleShieldSkillStock = progressStore.battleShieldSkills
+        battleFrenzySkillStock = progressStore.battleFrenzySkills
+        battleFreezeSkillStock = progressStore.battleFreezeSkills
     }
 
     fun selectBattleLevel(level: Int) {
@@ -193,6 +199,9 @@ class JungleGameEngine(
         battleWinStreak = progressStore.battleWinStreak
         activeBoardTheme = progressStore.activeBoardTheme
         unlockedBoardThemes = progressStore.unlockedBoardThemes
+        battleShieldSkillStock = progressStore.battleShieldSkills
+        battleFrenzySkillStock = progressStore.battleFrenzySkills
+        battleFreezeSkillStock = progressStore.battleFreezeSkills
         battleRoundCoins = 0
         lastVictoryChestBonus = 0
         lastCoinPopup = null
@@ -305,36 +314,46 @@ class JungleGameEngine(
         return true
     }
 
-    val canRedeemSkillPack: Boolean
-        get() {
-            val active = activeControlPlayer
-            val shield = if (active == PlayerColor.BLUE) blueShieldSkillCount else redShieldSkillCount
-            val frenzy = if (active == PlayerColor.BLUE) blueFrenzySkillCount else redFrenzySkillCount
-            val freeze = if (active == PlayerColor.BLUE) blueFreezeSkillCount else redFreezeSkillCount
-            val missingAny = (shield == 0 || frenzy == 0 || freeze == 0)
-            return isBattleMode && winner == null && !isDraw && !isThinking && missingAny &&
-                totalCoins >= JungleLevelSystem.SKILL_PACK_REDEEM_COST
-        }
-
-    /** 金币补满本局三项神技（护盾/越级/冰冻） */
-    fun redeemSkillPackWithCoins(): Boolean {
-        if (!canRedeemSkillPack) return false
-        val cost = JungleLevelSystem.SKILL_PACK_REDEEM_COST
+    private fun redeemSingleBattleSkill(currentStock: Int, updateStock: (Int) -> Unit): Boolean {
+        val cost = JungleLevelSystem.SINGLE_SKILL_REDEEM_COST
+        if (totalCoins < cost || currentStock >= JungleLevelSystem.MAX_SKILL_STOCK_CAP) return false
         val nextTotal = (totalCoins - cost).coerceAtLeast(0)
         totalCoins = nextTotal
         progressStore.totalCoins = nextTotal
-        if (activeControlPlayer == PlayerColor.BLUE) {
-            blueShieldSkillCount = max(1, blueShieldSkillCount)
-            blueFrenzySkillCount = max(1, blueFrenzySkillCount)
-            blueFreezeSkillCount = max(1, blueFreezeSkillCount)
-        } else {
-            redShieldSkillCount = max(1, redShieldSkillCount)
-            redFrenzySkillCount = max(1, redFrenzySkillCount)
-            redFreezeSkillCount = max(1, redFreezeSkillCount)
-        }
+        updateStock(currentStock + 1)
         JungleSoundManager.getOrNull()?.playWin()
         return true
     }
+
+    /** 金币兑换 1 次「神兽天降守穴」（15 金币） */
+    fun redeemShieldSkillWithCoins(): Boolean =
+        redeemSingleBattleSkill(battleShieldSkillStock) { nextCount ->
+            battleShieldSkillStock = nextCount
+            progressStore.battleShieldSkills = nextCount
+            if (isBattleMode) {
+                blueShieldSkillCount = nextCount
+            }
+        }
+
+    /** 金币兑换 1 次「妙手越级」（15 金币） */
+    fun redeemFrenzySkillWithCoins(): Boolean =
+        redeemSingleBattleSkill(battleFrenzySkillStock) { nextCount ->
+            battleFrenzySkillStock = nextCount
+            progressStore.battleFrenzySkills = nextCount
+            if (isBattleMode) {
+                blueFrenzySkillCount = nextCount
+            }
+        }
+
+    /** 金币兑换 1 次「寒冰禁锢」（15 金币） */
+    fun redeemFreezeSkillWithCoins(): Boolean =
+        redeemSingleBattleSkill(battleFreezeSkillStock) { nextCount ->
+            battleFreezeSkillStock = nextCount
+            progressStore.battleFreezeSkills = nextCount
+            if (isBattleMode) {
+                blueFreezeSkillCount = nextCount
+            }
+        }
 
     /** 切换已解锁棋盘皮肤或花费金币永久解锁新皮肤 */
     fun selectOrUnlockBoardTheme(theme: JungleBoardTheme): Boolean {
@@ -457,12 +476,21 @@ class JungleGameEngine(
         lastCoinPopup = null
         currentTurn = PlayerColor.BLUE
 
-        blueShieldSkillCount = 1
-        redShieldSkillCount = 1
-        blueFrenzySkillCount = 1
-        redFrenzySkillCount = 1
-        blueFreezeSkillCount = 1
-        redFreezeSkillCount = 1
+        if (isBattleMode) {
+            blueShieldSkillCount = battleShieldSkillStock
+            blueFrenzySkillCount = battleFrenzySkillStock
+            blueFreezeSkillCount = battleFreezeSkillStock
+            redShieldSkillCount = if (isVsAI) 1 else 0
+            redFrenzySkillCount = if (isVsAI) 1 else 0
+            redFreezeSkillCount = if (isVsAI) 1 else 0
+        } else {
+            blueShieldSkillCount = 1
+            redShieldSkillCount = 1
+            blueFrenzySkillCount = 1
+            redFrenzySkillCount = 1
+            blueFreezeSkillCount = 1
+            redFreezeSkillCount = 1
+        }
         blueFrenzyRemainingTurns = 0
         redFrenzyRemainingTurns = 0
         frozenPiecePos = null
@@ -532,6 +560,10 @@ class JungleGameEngine(
                 history.add(makeSkillSnapshotRecord(anchor.key, anchor.key, anchor.value, null))
             }
             blueFrenzySkillCount -= 1
+            if (isBattleMode) {
+                battleFrenzySkillStock = blueFrenzySkillCount.coerceAtLeast(0)
+                progressStore.battleFrenzySkills = battleFrenzySkillStock
+            }
             blueFrenzyRemainingTurns = 2
             skillBannerText = if (isVsAI) lang.frenzyBannerText else lang.pvpFrenzyBannerText(lang.playerName(PlayerColor.BLUE))
         } else {
@@ -591,7 +623,15 @@ class JungleGameEngine(
         // Save existing even on friendly swap so undo restores both pieces without data loss.
         val record = makeSkillSnapshotRecord(from = bestPiecePos, to = targetGate, piece = bestPiece, existing = existing)
         history.add(record)
-        if (player == PlayerColor.BLUE) blueShieldSkillCount -= 1 else redShieldSkillCount -= 1
+        if (player == PlayerColor.BLUE) {
+            blueShieldSkillCount -= 1
+            if (isBattleMode) {
+                battleShieldSkillStock = blueShieldSkillCount.coerceAtLeast(0)
+                progressStore.battleShieldSkills = battleShieldSkillStock
+            }
+        } else {
+            redShieldSkillCount -= 1
+        }
 
         val newBoard = board.toMutableMap()
         if (existing != null && existing.owner == player) {
@@ -682,6 +722,10 @@ class JungleGameEngine(
         val name = lang.animalName(targetPiece.type)
         if (player == PlayerColor.BLUE) {
             blueFreezeSkillCount -= 1
+            if (isBattleMode) {
+                battleFreezeSkillStock = blueFreezeSkillCount.coerceAtLeast(0)
+                progressStore.battleFreezeSkills = battleFreezeSkillStock
+            }
             skillBannerText = if (isVsAI) lang.freezeBannerText(pieceName = name) else lang.pvpFreezeBannerText(lang.playerName(PlayerColor.BLUE), name)
         } else {
             redFreezeSkillCount -= 1

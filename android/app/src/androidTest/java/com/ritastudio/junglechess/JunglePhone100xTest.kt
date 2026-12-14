@@ -43,8 +43,8 @@ class JunglePhone100xTest {
 
         try {
             var completedCycles = 0
-            // Complete 20+ deep device passes spanning all 38 levels + 7 languages + real async AI + SharedPreferences
-            assertEquals(7, JungleLanguage.entries.size)
+            // Complete 20+ deep device passes spanning all 38 levels + 29 languages + real async AI + SharedPreferences
+            assertEquals(29, JungleLanguage.entries.size)
             assertFalse(JungleLanguage.entries.any { it.code.equals("zh-Hant", ignoreCase = true) })
             for (iter in 1..40) {
                 val level = ((iter - 1) % JungleLevelSystem.MAX_LEVEL) + 1

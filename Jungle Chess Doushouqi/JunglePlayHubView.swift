@@ -41,6 +41,7 @@ struct JunglePlayHubView: View {
     let onShowRules: () -> Void
     @State private var showLevelGrid = false
     @State private var showCoinsSheet = false
+    @State private var showLanguagePicker = false
 
     var body: some View {
         let selectedLevel = engine.currentBattleLevel
@@ -49,14 +50,26 @@ struct JunglePlayHubView: View {
 
         GeometryReader { geo in
             let isCompact = geo.size.height < 690
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
-                hubCanvasLayer(
-                    timelineDate: timeline.date,
-                    size: geo.size,
-                    isCompact: isCompact,
-                    selectedLevel: selectedLevel,
-                    accent: accent
-                )
+            let bottomMargin = max(CGFloat(isCompact ? 22 : 34), geo.size.height * 0.105)
+            ZStack {
+                TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+                    hubCanvasLayer(
+                        timelineDate: timeline.date,
+                        size: geo.size,
+                        isCompact: isCompact,
+                        selectedLevel: selectedLevel,
+                        accent: accent
+                    )
+                }
+
+                // 顶栏与底部学习模式按钮独立于 30fps TimelineView，避免按钮与语言选择器被高频重建导致失灵
+                VStack(spacing: 0) {
+                    topBarView(selectedLevel: selectedLevel, accent: accent)
+                    Spacer()
+                    learningModeButtonView(width: geo.size.width, isCompact: isCompact, bottomMargin: bottomMargin)
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 8)
             }
         }
         .sheet(isPresented: $showLevelGrid) {
@@ -64,9 +77,15 @@ struct JunglePlayHubView: View {
                 showLevelGrid = false
                 engine.enterBattleMode(level: lv, vsAI: true)
             }
+            .environment(\.layoutDirection, lang.currentLanguage.isRTL ? .rightToLeft : .leftToRight)
         }
         .sheet(isPresented: $showCoinsSheet) {
             JungleCoinsSheet(engine: engine)
+                .environment(\.layoutDirection, lang.currentLanguage.isRTL ? .rightToLeft : .leftToRight)
+        }
+        .sheet(isPresented: $showLanguagePicker) {
+            JungleLanguagePickerSheet()
+                .environment(\.layoutDirection, lang.currentLanguage.isRTL ? .rightToLeft : .leftToRight)
         }
     }
 
@@ -81,7 +100,6 @@ struct JunglePlayHubView: View {
         let t = timelineDate.timeIntervalSinceReferenceDate
         let ambientPhase = (t * 0.8).truncatingRemainder(dividingBy: 2.0 * Double.pi)
         let heroPulse = 0.5 + 0.5 * sin(t * 2.2)
-        let bottomMargin = max(CGFloat(isCompact ? 22 : 34), size.height * 0.105)
         let stageWidth = max(CGFloat(240), size.width - 12)
         let stageHeight = min(size.height * 0.66, max(CGFloat(isCompact ? 310 : 410), size.width * 1.10))
 
@@ -127,15 +145,6 @@ struct JunglePlayHubView: View {
             }
             .frame(width: size.width, height: max(stageHeight, size.height * 0.66))
             .position(x: size.width / 2, y: size.height * 0.445)
-
-            // 顶栏与底部学习模式按钮
-            VStack(spacing: 0) {
-                topBarView(selectedLevel: selectedLevel, accent: accent)
-                Spacer()
-                learningModeButtonView(width: size.width, isCompact: isCompact, bottomMargin: bottomMargin)
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 8)
         }
     }
 
@@ -234,21 +243,7 @@ struct JunglePlayHubView: View {
                         .clipShape(Circle())
                 }
 
-                Menu {
-                    Button(action: { lang.setFollowSystem() }) {
-                        Label(lang.systemDefaultText, systemImage: lang.isFollowingSystem ? "checkmark" : "globe")
-                    }
-                    Divider()
-                    ForEach(JungleLanguage.allCases) { item in
-                        Button(action: { lang.setLanguage(item) }) {
-                            if !lang.isFollowingSystem && lang.currentLanguage == item {
-                                Label(item.displayName, systemImage: "checkmark")
-                            } else {
-                                Text(item.displayName)
-                            }
-                        }
-                    }
-                } label: {
+                Button(action: { showLanguagePicker = true }) {
                     HStack(spacing: 3) {
                         Text(lang.currentLanguage.flag)
                             .font(.system(size: 13))
@@ -265,6 +260,8 @@ struct JunglePlayHubView: View {
                     .overlay(RoundedRectangle(cornerRadius: 15).stroke(Color.white.opacity(0.28), lineWidth: 1))
                     .cornerRadius(15)
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(lang.languagePickerTitle)
 
                 Button(action: onShowRules) {
                     Image(systemName: "questionmark")
@@ -841,46 +838,44 @@ struct JungleCoinsSheet: View {
                         .background(Color(red: 0.97, green: 0.98, blue: 0.95))
                         .cornerRadius(10)
 
-                        // 补满本局神技
-                        let skillCost = JungleLevelSystem.skillPackRedeemCost
-                        let active = engine.activeControlPlayer
-                        let missingSkill = (active == .blue)
-                            ? (engine.blueShieldSkillCount == 0 || engine.blueFrenzySkillCount == 0 || engine.blueFreezeSkillCount == 0)
-                            : (engine.redShieldSkillCount == 0 || engine.redFrenzySkillCount == 0 || engine.redFreezeSkillCount == 0)
-                        let canBuySkills = engine.canRedeemSkillPack
-                        HStack(spacing: 8) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(lang.redeemSkillsTitle)
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundColor(Color(red: 0.12, green: 0.25, blue: 0.16))
-                                Text(lang.redeemSkillsDesc(skillCost))
-                                    .font(.system(size: 10.5))
-                                    .foregroundColor(.secondary)
-                            }
-                            Spacer()
-                            Button(action: { engine.redeemSkillPackWithCoins() }) {
-                                HStack(spacing: 4) {
-                                    if missingSkill && engine.isBattleMode {
+                        // 三大对战神技（各 15 金币单独兑换）
+                        let skillCost = JungleLevelSystem.singleSkillRedeemCost
+                        let skillItems: [(title: String, desc: String, stock: Int, accent: Color, action: () -> Void)] = [
+                            (lang.redeemShieldTitle, lang.redeemShieldDesc(skillCost), engine.battleShieldSkillStock, Color.indigo, { engine.redeemShieldSkillWithCoins() }),
+                            (lang.redeemFrenzyTitle, lang.redeemFrenzyDesc(skillCost), engine.battleFrenzySkillStock, Color.purple, { engine.redeemFrenzySkillWithCoins() }),
+                            (lang.redeemFreezeTitle, lang.redeemFreezeDesc(skillCost), engine.battleFreezeSkillStock, Color.cyan, { engine.redeemFreezeSkillWithCoins() })
+                        ]
+                        ForEach(Array(skillItems.enumerated()), id: \.offset) { _, item in
+                            let canBuySkill = engine.totalCoins >= skillCost && item.stock < JungleLevelSystem.maxSkillStockCap
+                            HStack(spacing: 8) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(item.title) · \(lang.skillOwnedBadge(item.stock))")
+                                        .font(.system(size: 13, weight: .bold))
+                                        .foregroundColor(Color(red: 0.12, green: 0.25, blue: 0.16))
+                                    Text(item.desc)
+                                        .font(.system(size: 10.5))
+                                        .foregroundColor(.secondary)
+                                }
+                                Spacer()
+                                Button(action: item.action) {
+                                    HStack(spacing: 4) {
                                         JungleGoldCoinIcon(size: 12)
                                         Text(lang.redeemActionText(skillCost))
                                             .font(.system(size: 11.5, weight: .black))
-                                    } else {
-                                        Text(lang.skillsAlreadyFullMsg)
-                                            .font(.system(size: 11, weight: .bold))
                                     }
+                                    .foregroundColor(canBuySkill ? .white : .secondary)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background(canBuySkill ? item.accent : Color.gray.opacity(0.22))
+                                    .cornerRadius(9)
                                 }
-                                .foregroundColor(canBuySkills ? .white : .secondary)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .background(canBuySkills ? Color.indigo : Color.gray.opacity(0.22))
-                                .cornerRadius(9)
+                                .disabled(!canBuySkill)
+                                .buttonStyle(.plain)
                             }
-                            .disabled(!canBuySkills)
-                            .buttonStyle(.plain)
+                            .padding(10)
+                            .background(Color(red: 0.97, green: 0.98, blue: 0.95))
+                            .cornerRadius(10)
                         }
-                        .padding(10)
-                        .background(Color(red: 0.97, green: 0.98, blue: 0.95))
-                        .cornerRadius(10)
                     }
                     .padding(14)
                     .background(Color.white)
@@ -998,5 +993,109 @@ struct JungleCoinsSheet: View {
                 .foregroundColor(highlight ? Color(red: 0.80, green: 0.45, blue: 0.0) : Color(red: 0.18, green: 0.49, blue: 0.20))
         }
         .padding(.vertical, 2)
+    }
+}
+
+struct JungleLanguagePickerSheet: View {
+    @ObservedObject private var lang = JungleLanguageManager.shared
+    @Environment(\.dismiss) private var dismiss
+    var onLanguageChanged: (() -> Void)? = nil
+
+    var body: some View {
+        NavigationView {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Button(action: {
+                        lang.setFollowSystem()
+                        onLanguageChanged?()
+                        dismiss()
+                    }) {
+                        HStack(spacing: 10) {
+                            Text(lang.systemDefaultText)
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundColor(Color(red: 0.08, green: 0.24, blue: 0.14))
+                            Spacer()
+                            if lang.isFollowingSystem {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundColor(Color(red: 0.14, green: 0.55, blue: 0.26))
+                            }
+                        }
+                        .padding(13)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12)
+                                .fill(lang.isFollowingSystem ? Color(red: 0.87, green: 0.96, blue: 0.89) : Color.white)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12)
+                                .stroke(lang.isFollowingSystem ? Color(red: 0.18, green: 0.60, blue: 0.30) : Color.black.opacity(0.08), lineWidth: 1.2)
+                        )
+                    }
+                    .buttonStyle(.plain)
+
+                    ForEach(JungleLanguageRegion.allCases) { region in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("\(lang.regionTitle(region)) (\(region.languages.count))")
+                                .font(.system(size: 13, weight: .black))
+                                .foregroundColor(Color(red: 0.14, green: 0.38, blue: 0.22))
+                                .padding(.horizontal, 4)
+
+                            VStack(spacing: 6) {
+                                ForEach(region.languages) { item in
+                                    let isSelected = !lang.isFollowingSystem && lang.currentLanguage == item
+                                    Button(action: {
+                                        lang.setLanguage(item)
+                                        onLanguageChanged?()
+                                        dismiss()
+                                    }) {
+                                        HStack(spacing: 10) {
+                                            Text(item.displayName)
+                                                .font(.system(size: 14.5, weight: .semibold))
+                                                .foregroundColor(Color(red: 0.10, green: 0.18, blue: 0.14))
+                                            Spacer()
+                                            if item.isRTL {
+                                                Text("RTL")
+                                                    .font(.system(size: 10, weight: .bold))
+                                                    .foregroundColor(Color(red: 0.60, green: 0.38, blue: 0.0))
+                                                    .padding(.horizontal, 6)
+                                                    .padding(.vertical, 2)
+                                                    .background(Color.orange.opacity(0.16))
+                                                    .cornerRadius(6)
+                                            }
+                                            if isSelected {
+                                                Image(systemName: "checkmark.circle.fill")
+                                                    .foregroundColor(Color(red: 0.14, green: 0.55, blue: 0.26))
+                                            }
+                                        }
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 10)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 10)
+                                                .fill(isSelected ? Color(red: 0.87, green: 0.96, blue: 0.89) : Color.white)
+                                        )
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 10)
+                                                .stroke(isSelected ? Color(red: 0.18, green: 0.60, blue: 0.30) : Color.black.opacity(0.06), lineWidth: 1)
+                                        )
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(16)
+            }
+            .background(Color(red: 0.95, green: 0.97, blue: 0.94))
+            .navigationTitle(lang.languagePickerTitle)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(lang.closeBtn) { dismiss() }
+                        .font(.system(size: 14, weight: .bold))
+                }
+            }
+        }
     }
 }

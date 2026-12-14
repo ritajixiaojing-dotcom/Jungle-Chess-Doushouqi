@@ -13,7 +13,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.ritastudio.junglechess.R
 import com.ritastudio.junglechess.engine.JungleGameEngine
@@ -55,9 +57,11 @@ fun JungleScreen(
         JungleBoardTheme.EMERALD_FOREST -> null
     }
     val showScenicBackdrop = engine.activeScreen != GameScreen.PLAY_HUB && themeBgRes != null
+    val layoutDirection = if (lang.currentLanguage.isRTL) LayoutDirection.Rtl else LayoutDirection.Ltr
 
+    CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
     Box(modifier = Modifier.fillMaxSize()) {
-        if (showScenicBackdrop && themeBgRes != null) {
+        if (themeBgRes != null && engine.activeScreen != GameScreen.PLAY_HUB) {
             Image(
                 painter = painterResource(id = themeBgRes),
                 contentDescription = null,
@@ -129,12 +133,14 @@ fun JungleScreen(
 
                     Spacer(modifier = Modifier.weight(1f, fill = true))
 
-                    // Board (9x7 Grid) - Constant immutable size
+                    // Board (9x7 Grid) - Constant immutable size (always LTR even in RTL locales)
                     Box(
                         modifier = Modifier.size(width = boardW, height = boardH),
                         contentAlignment = Alignment.Center
                     ) {
-                        JungleBoardView(engine = engine, lang = lang)
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            JungleBoardView(engine = engine, lang = lang)
+                        }
                     }
 
                     Spacer(modifier = Modifier.weight(1f, fill = true))
@@ -210,6 +216,7 @@ fun JungleScreen(
                 lang = lang
             )
         }
+    }
     }
     }
 }

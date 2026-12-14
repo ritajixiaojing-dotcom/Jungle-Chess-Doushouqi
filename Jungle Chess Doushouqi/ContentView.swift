@@ -1339,6 +1339,9 @@ class JungleGameEngine: ObservableObject {
     @Published var lastCoinPopup: CoinPopupEvent? = nil
     @Published var activeBoardTheme: JungleBoardTheme = .emeraldForest
     @Published var unlockedBoardThemes: Set<JungleBoardTheme> = [.emeraldForest]
+    @Published var battleShieldSkillStock: Int = 0
+    @Published var battleFrenzySkillStock: Int = 0
+    @Published var battleFreezeSkillStock: Int = 0
     @Published var battleHintUnlockedThisTurn: Bool = false
     @Published var battleHintBlockedNotice: Bool = false
     @Published var battleLevelUpMessage: String? = nil
@@ -1370,6 +1373,9 @@ class JungleGameEngine: ObservableObject {
         self.battleWinStreak = store.battleWinStreak
         self.activeBoardTheme = store.activeBoardTheme
         self.unlockedBoardThemes = store.unlockedBoardThemes
+        self.battleShieldSkillStock = store.battleShieldSkills
+        self.battleFrenzySkillStock = store.battleFrenzySkills
+        self.battleFreezeSkillStock = store.battleFreezeSkills
         if CommandLine.arguments.contains("-mockOpponentMove") || CommandLine.arguments.contains("-mockMidGame") {
             self.activeScreen = .learning
         }
@@ -1446,6 +1452,9 @@ class JungleGameEngine: ObservableObject {
         battleWinStreak = progressStore.battleWinStreak
         activeBoardTheme = progressStore.activeBoardTheme
         unlockedBoardThemes = progressStore.unlockedBoardThemes
+        battleShieldSkillStock = progressStore.battleShieldSkills
+        battleFrenzySkillStock = progressStore.battleFrenzySkills
+        battleFreezeSkillStock = progressStore.battleFreezeSkills
         battleRoundCoins = 0
         lastVictoryChestBonus = 0
         lastCoinPopup = nil
@@ -1552,35 +1561,51 @@ class JungleGameEngine: ObservableObject {
         return true
     }
 
-    var canRedeemSkillPack: Bool {
-        let active = activeControlPlayer
-        let shield = (active == .blue) ? blueShieldSkillCount : redShieldSkillCount
-        let frenzy = (active == .blue) ? blueFrenzySkillCount : redFrenzySkillCount
-        let freeze = (active == .blue) ? blueFreezeSkillCount : redFreezeSkillCount
-        let missingAny = (shield == 0 || frenzy == 0 || freeze == 0)
-        return isBattleMode && winner == nil && !isDraw && !isThinking && missingAny
-            && totalCoins >= JungleLevelSystem.skillPackRedeemCost
-    }
-
-    /// 用金币补满当前对局己方三项神技次数（每项恢复至至少 1 次）
-    @discardableResult
-    func redeemSkillPackWithCoins() -> Bool {
-        guard canRedeemSkillPack else { return false }
-        let cost = JungleLevelSystem.skillPackRedeemCost
+    private func redeemSingleBattleSkill(currentStock: Int, updateStock: (Int) -> Void) -> Bool {
+        let cost = JungleLevelSystem.singleSkillRedeemCost
+        guard totalCoins >= cost, currentStock < JungleLevelSystem.maxSkillStockCap else { return false }
         let nextTotal = max(0, totalCoins - cost)
         totalCoins = nextTotal
         progressStore.totalCoins = nextTotal
-        if activeControlPlayer == .blue {
-            blueShieldSkillCount = max(1, blueShieldSkillCount)
-            blueFrenzySkillCount = max(1, blueFrenzySkillCount)
-            blueFreezeSkillCount = max(1, blueFreezeSkillCount)
-        } else {
-            redShieldSkillCount = max(1, redShieldSkillCount)
-            redFrenzySkillCount = max(1, redFrenzySkillCount)
-            redFreezeSkillCount = max(1, redFreezeSkillCount)
-        }
+        updateStock(currentStock + 1)
         playSound(type: .win)
         return true
+    }
+
+    /// 用 15 金币兑换 1 次「神兽天降守穴」
+    @discardableResult
+    func redeemShieldSkillWithCoins() -> Bool {
+        redeemSingleBattleSkill(currentStock: battleShieldSkillStock) { nextCount in
+            battleShieldSkillStock = nextCount
+            progressStore.battleShieldSkills = nextCount
+            if isBattleMode {
+                blueShieldSkillCount = nextCount
+            }
+        }
+    }
+
+    /// 用 15 金币兑换 1 次「妙手越级」
+    @discardableResult
+    func redeemFrenzySkillWithCoins() -> Bool {
+        redeemSingleBattleSkill(currentStock: battleFrenzySkillStock) { nextCount in
+            battleFrenzySkillStock = nextCount
+            progressStore.battleFrenzySkills = nextCount
+            if isBattleMode {
+                blueFrenzySkillCount = nextCount
+            }
+        }
+    }
+
+    /// 用 15 金币兑换 1 次「寒冰禁锢」
+    @discardableResult
+    func redeemFreezeSkillWithCoins() -> Bool {
+        redeemSingleBattleSkill(currentStock: battleFreezeSkillStock) { nextCount in
+            battleFreezeSkillStock = nextCount
+            progressStore.battleFreezeSkills = nextCount
+            if isBattleMode {
+                blueFreezeSkillCount = nextCount
+            }
+        }
     }
 
     /// 切换已解锁棋盘主题，或消费金币永久解锁新主题
@@ -1729,12 +1754,21 @@ class JungleGameEngine: ObservableObject {
         winAdvantagePercent = 50
         currentTurn = .blue
         
-        blueShieldSkillCount = 1
-        redShieldSkillCount = 1
-        blueFrenzySkillCount = 1
-        redFrenzySkillCount = 1
-        blueFreezeSkillCount = 1
-        redFreezeSkillCount = 1
+        if isBattleMode {
+            blueShieldSkillCount = battleShieldSkillStock
+            blueFrenzySkillCount = battleFrenzySkillStock
+            blueFreezeSkillCount = battleFreezeSkillStock
+            redShieldSkillCount = isVsAI ? 1 : 0
+            redFrenzySkillCount = isVsAI ? 1 : 0
+            redFreezeSkillCount = isVsAI ? 1 : 0
+        } else {
+            blueShieldSkillCount = 1
+            redShieldSkillCount = 1
+            blueFrenzySkillCount = 1
+            redFrenzySkillCount = 1
+            blueFreezeSkillCount = 1
+            redFreezeSkillCount = 1
+        }
         
         blueFrenzyRemainingTurns = 0
         redFrenzyRemainingTurns = 0
@@ -1801,6 +1835,10 @@ class JungleGameEngine: ObservableObject {
                 history.append(makeSkillSnapshotRecord(from: anchor.key, to: anchor.key, piece: anchor.value, existing: nil))
             }
             blueFrenzySkillCount -= 1
+            if isBattleMode {
+                battleFrenzySkillStock = max(0, blueFrenzySkillCount)
+                progressStore.battleFrenzySkills = battleFrenzySkillStock
+            }
             blueFrenzyRemainingTurns = 2
             skillBannerText = isVsAI
                 ? JungleLanguageManager.shared.frenzyBannerText
@@ -1866,6 +1904,10 @@ class JungleGameEngine: ObservableObject {
 
         if targetPlayer == .blue {
             blueShieldSkillCount -= 1
+            if isBattleMode {
+                battleShieldSkillStock = max(0, blueShieldSkillCount)
+                progressStore.battleShieldSkills = battleShieldSkillStock
+            }
         } else {
             redShieldSkillCount -= 1
         }
@@ -1955,6 +1997,10 @@ class JungleGameEngine: ObservableObject {
 
         if targetPlayer == .blue {
             blueFreezeSkillCount -= 1
+            if isBattleMode {
+                battleFreezeSkillStock = max(0, blueFreezeSkillCount)
+                progressStore.battleFreezeSkills = battleFreezeSkillStock
+            }
             skillBannerText = isVsAI
                 ? JungleLanguageManager.shared.freezeBannerText(pieceName: targetPiece.type.name)
                 : JungleLanguageManager.shared.pvpFreezeBannerText(player: JungleLanguageManager.shared.playerName(.blue), pieceName: targetPiece.type.name)
@@ -3439,11 +3485,13 @@ class JungleGameEngine: ObservableObject {
 // MARK: - 3. 界面设计
 
 struct ContentView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var engine = JungleGameEngine()
     @ObservedObject private var lang = JungleLanguageManager.shared
     @State private var showRules = CommandLine.arguments.contains("-showRules")
     @State private var showBattleLevelGrid = false
     @State private var showCoinsSheet = false
+    @State private var showLanguagePicker = false
     @State private var swipeBackOffset: CGFloat = 0
     @State private var isReturningViaSwipe = false
     
@@ -3497,9 +3545,10 @@ struct ContentView: View {
 
                             Spacer(minLength: 2)
 
-                            // 棋盘主体（根据屏幕尺寸一次性固定绝对像素尺寸，居中渲染，绝不因走子或状态变化而缩放）
+                            // 棋盘主体（根据屏幕尺寸一次性固定绝对像素尺寸，居中渲染，绝不因走子或状态变化而缩放；RTL 语系仍固定棋盘坐标系为从左到右）
                             BoardView(engine: engine, cellSize: cellSize)
                                 .frame(width: boardW, height: boardH)
+                                .environment(\.layoutDirection, .leftToRight)
 
                             Spacer(minLength: 2)
 
@@ -3548,8 +3597,10 @@ struct ContentView: View {
                 }
             }
         }
+        .environment(\.layoutDirection, lang.currentLanguage.isRTL ? .rightToLeft : .leftToRight)
         .sheet(isPresented: $showRules) {
             RuleGuideView()
+                .environment(\.layoutDirection, lang.currentLanguage.isRTL ? .rightToLeft : .leftToRight)
         }
         .sheet(isPresented: $showBattleLevelGrid) {
             JungleLevelSelectSheet(
@@ -3561,9 +3612,24 @@ struct ContentView: View {
                     engine.enterBattleMode(level: lv, vsAI: engine.isVsAI)
                 }
             }
+            .environment(\.layoutDirection, lang.currentLanguage.isRTL ? .rightToLeft : .leftToRight)
         }
         .sheet(isPresented: $showCoinsSheet) {
             JungleCoinsSheet(engine: engine)
+                .environment(\.layoutDirection, lang.currentLanguage.isRTL ? .rightToLeft : .leftToRight)
+        }
+        .sheet(isPresented: $showLanguagePicker) {
+            JungleLanguagePickerSheet {
+                if !engine.isBattleMode || engine.battleHintUnlockedThisTurn {
+                    engine.computePlayerOptimalMove()
+                }
+            }
+            .environment(\.layoutDirection, lang.currentLanguage.isRTL ? .rightToLeft : .leftToRight)
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active {
+                lang.refreshSystemLanguageIfFollowing()
+            }
         }
     }
 
@@ -3713,39 +3779,9 @@ struct ContentView: View {
             }
             .accessibilityLabel(lang.soundToggleAccessibility)
             
-            Menu {
-                Button(action: {
-                    lang.setFollowSystem()
-                    if !engine.isBattleMode || engine.battleHintUnlockedThisTurn {
-                        engine.computePlayerOptimalMove()
-                    }
-                }) {
-                    HStack {
-                        Text(lang.systemDefaultText)
-                        if lang.isFollowingSystem {
-                            Image(systemName: "checkmark")
-                        }
-                    }
-                }
-                
-                Divider()
-                
-                ForEach(JungleLanguage.allCases) { item in
-                    Button(action: {
-                        lang.setLanguage(item)
-                        if !engine.isBattleMode || engine.battleHintUnlockedThisTurn {
-                            engine.computePlayerOptimalMove()
-                        }
-                    }) {
-                        HStack {
-                            Text(item.displayName)
-                            if !lang.isFollowingSystem && lang.currentLanguage == item {
-                                Image(systemName: "checkmark")
-                            }
-                        }
-                    }
-                }
-            } label: {
+            Button(action: {
+                showLanguagePicker = true
+            }) {
                 HStack(spacing: 3) {
                     Text(lang.currentLanguage.flag)
                     Image(systemName: "globe")
@@ -3757,6 +3793,8 @@ struct ContentView: View {
                 .cornerRadius(16)
                 .shadow(color: .black.opacity(0.06), radius: 2)
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(lang.languagePickerTitle)
             
             Button(action: {
                 engine.isVsAI.toggle()
@@ -4093,51 +4131,94 @@ struct ContentView: View {
     private var superpowerBar: some View {
         let activeOwner = engine.activeControlPlayer
         let controlsLocked = engine.isThinking || engine.winner != nil || engine.isDraw || engine.currentTurn != activeOwner
+        let skillCost = JungleLevelSystem.singleSkillRedeemCost
+        let shieldNeedsPurchase = engine.isBattleMode && engine.shieldSkillCount == 0
+        let frenzyNeedsPurchase = engine.isBattleMode && engine.frenzySkillCount == 0
+        let freezeNeedsPurchase = engine.isBattleMode && engine.freezeSkillCount == 0
         return HStack(spacing: 6) {
-            Button(action: { engine.activateShieldRecallSkill(for: activeOwner) }) {
+            Button(action: {
+                if shieldNeedsPurchase {
+                    showCoinsSheet = true
+                } else {
+                    engine.activateShieldRecallSkill(for: activeOwner)
+                }
+            }) {
                 HStack(spacing: 3) {
-                    Image(systemName: "shield.righthalf.filled")
-                    Text(lang.shieldSkillText(engine.shieldSkillCount))
+                    Image(systemName: shieldNeedsPurchase ? "lock.fill" : "shield.righthalf.filled")
+                    Text(shieldNeedsPurchase ? lang.shieldSkillCoinText(skillCost) : lang.shieldSkillText(engine.shieldSkillCount))
                 }
                 .font(.system(size: 10, weight: .black))
-                .foregroundColor(engine.shieldSkillCount > 0 ? .white : .secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+                .foregroundColor(engine.shieldSkillCount > 0 ? .white : (shieldNeedsPurchase && !controlsLocked ? Color(red: 1.0, green: 0.88, blue: 0.55) : .secondary))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 7)
-                .background(engine.shieldSkillCount > 0 ? Color.indigo : Color.gray.opacity(0.3))
+                .padding(.horizontal, 4)
+                .background(engine.shieldSkillCount > 0 ? Color.indigo : (shieldNeedsPurchase && !controlsLocked ? Color(red: 0.24, green: 0.22, blue: 0.34).opacity(0.92) : Color.gray.opacity(0.3)))
                 .cornerRadius(10)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(shieldNeedsPurchase && !controlsLocked ? Color(red: 1.0, green: 0.78, blue: 0.25).opacity(0.65) : Color.clear, lineWidth: 1)
+                )
                 .shadow(color: .indigo.opacity(0.3), radius: 2)
             }
-            .disabled(engine.shieldSkillCount == 0 || controlsLocked)
+            .disabled((engine.shieldSkillCount == 0 && !engine.isBattleMode) || controlsLocked)
             
-            Button(action: { engine.activateFrenzySkill(for: activeOwner) }) {
+            Button(action: {
+                if frenzyNeedsPurchase {
+                    showCoinsSheet = true
+                } else {
+                    engine.activateFrenzySkill(for: activeOwner)
+                }
+            }) {
                 HStack(spacing: 3) {
-                    Image(systemName: "sparkles")
-                    Text(lang.frenzySkillText(engine.frenzySkillCount))
+                    Image(systemName: frenzyNeedsPurchase ? "lock.fill" : "sparkles")
+                    Text(frenzyNeedsPurchase ? lang.frenzySkillCoinText(skillCost) : lang.frenzySkillText(engine.frenzySkillCount))
                 }
                 .font(.system(size: 10, weight: .black))
-                .foregroundColor(engine.frenzySkillCount > 0 ? .white : .secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+                .foregroundColor(engine.frenzySkillCount > 0 ? .white : (frenzyNeedsPurchase && !controlsLocked ? Color(red: 1.0, green: 0.88, blue: 0.55) : .secondary))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 7)
-                .background(engine.frenzySkillCount > 0 ? Color.purple : Color.gray.opacity(0.3))
+                .padding(.horizontal, 4)
+                .background(engine.frenzySkillCount > 0 ? Color.purple : (frenzyNeedsPurchase && !controlsLocked ? Color(red: 0.28, green: 0.20, blue: 0.34).opacity(0.92) : Color.gray.opacity(0.3)))
                 .cornerRadius(10)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(frenzyNeedsPurchase && !controlsLocked ? Color(red: 1.0, green: 0.78, blue: 0.25).opacity(0.65) : Color.clear, lineWidth: 1)
+                )
                 .shadow(color: .purple.opacity(0.3), radius: 2)
             }
-            .disabled(engine.frenzySkillCount == 0 || controlsLocked)
+            .disabled((engine.frenzySkillCount == 0 && !engine.isBattleMode) || controlsLocked)
             
-            Button(action: { engine.activateFreezeSkill(for: activeOwner) }) {
+            Button(action: {
+                if freezeNeedsPurchase {
+                    showCoinsSheet = true
+                } else {
+                    engine.activateFreezeSkill(for: activeOwner)
+                }
+            }) {
                 HStack(spacing: 3) {
-                    Image(systemName: "snowflake")
-                    Text(lang.freezeSkillText(engine.freezeSkillCount))
+                    Image(systemName: freezeNeedsPurchase ? "lock.fill" : "snowflake")
+                    Text(freezeNeedsPurchase ? lang.freezeSkillCoinText(skillCost) : lang.freezeSkillText(engine.freezeSkillCount))
                 }
                 .font(.system(size: 10, weight: .black))
-                .foregroundColor(engine.freezeSkillCount > 0 ? .white : .secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+                .foregroundColor(engine.freezeSkillCount > 0 ? .white : (freezeNeedsPurchase && !controlsLocked ? Color(red: 1.0, green: 0.88, blue: 0.55) : .secondary))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 7)
-                .background(engine.freezeSkillCount > 0 ? Color.cyan.opacity(0.9) : Color.gray.opacity(0.3))
+                .padding(.horizontal, 4)
+                .background(engine.freezeSkillCount > 0 ? Color.cyan.opacity(0.9) : (freezeNeedsPurchase && !controlsLocked ? Color(red: 0.16, green: 0.27, blue: 0.34).opacity(0.92) : Color.gray.opacity(0.3)))
                 .cornerRadius(10)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(freezeNeedsPurchase && !controlsLocked ? Color(red: 1.0, green: 0.78, blue: 0.25).opacity(0.65) : Color.clear, lineWidth: 1)
+                )
                 .shadow(color: .cyan.opacity(0.3), radius: 2)
             }
-            .disabled(engine.freezeSkillCount == 0 || controlsLocked)
+            .disabled((engine.freezeSkillCount == 0 && !engine.isBattleMode) || controlsLocked)
         }
         .padding(.horizontal, 14)
     }

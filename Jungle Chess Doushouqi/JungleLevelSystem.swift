@@ -68,7 +68,9 @@ nonisolated enum JungleLevelSystem {
     static let initialFreeHintBulbs = 8
     static let maxHintBulbsCap = 99
     static let bulbRedeemCost = 6
+    static let singleSkillRedeemCost = 15
     static let skillPackRedeemCost = 15
+    static let maxSkillStockCap = 99
     static let playerBaseRating = 1200
 
     static func baseCaptureReward(attackerRank: Int, capturedRank: Int) -> (coins: Int, isCrit: Bool) {
@@ -224,6 +226,9 @@ final class JungleProgressStore {
     private var memBattleWinStreak: Int = 0
     private var memActiveBoardTheme: JungleBoardTheme = .emeraldForest
     private var memUnlockedThemes: Set<JungleBoardTheme> = [.emeraldForest]
+    private var memBattleShieldSkills: Int = 0
+    private var memBattleFrenzySkills: Int = 0
+    private var memBattleFreezeSkills: Int = 0
 
     private static let keyMaxUnlocked = "jungle_v2_max_unlocked_level"
     private static let keySelectedLevel = "jungle_v2_selected_level"
@@ -235,6 +240,9 @@ final class JungleProgressStore {
     private static let keyWinStreak = "jungle_v2_battle_win_streak"
     private static let keyActiveTheme = "jungle_v2_active_board_theme"
     private static let keyUnlockedThemes = "jungle_v2_unlocked_board_themes"
+    private static let keyBattleShieldSkills = "jungle_v2_battle_shield_skills"
+    private static let keyBattleFrenzySkills = "jungle_v2_battle_frenzy_skills"
+    private static let keyBattleFreezeSkills = "jungle_v2_battle_freeze_skills"
 
     init(defaults: UserDefaults? = UserDefaults.standard) {
         self.defaults = defaults
@@ -377,6 +385,42 @@ final class JungleProgressStore {
         }
     }
 
+    var battleShieldSkills: Int {
+        get {
+            let raw = defaults?.object(forKey: Self.keyBattleShieldSkills) as? Int ?? memBattleShieldSkills
+            return max(0, min(JungleLevelSystem.maxSkillStockCap, raw))
+        }
+        set {
+            let clamped = max(0, min(JungleLevelSystem.maxSkillStockCap, newValue))
+            memBattleShieldSkills = clamped
+            defaults?.set(clamped, forKey: Self.keyBattleShieldSkills)
+        }
+    }
+
+    var battleFrenzySkills: Int {
+        get {
+            let raw = defaults?.object(forKey: Self.keyBattleFrenzySkills) as? Int ?? memBattleFrenzySkills
+            return max(0, min(JungleLevelSystem.maxSkillStockCap, raw))
+        }
+        set {
+            let clamped = max(0, min(JungleLevelSystem.maxSkillStockCap, newValue))
+            memBattleFrenzySkills = clamped
+            defaults?.set(clamped, forKey: Self.keyBattleFrenzySkills)
+        }
+    }
+
+    var battleFreezeSkills: Int {
+        get {
+            let raw = defaults?.object(forKey: Self.keyBattleFreezeSkills) as? Int ?? memBattleFreezeSkills
+            return max(0, min(JungleLevelSystem.maxSkillStockCap, raw))
+        }
+        set {
+            let clamped = max(0, min(JungleLevelSystem.maxSkillStockCap, newValue))
+            memBattleFreezeSkills = clamped
+            defaults?.set(clamped, forKey: Self.keyBattleFreezeSkills)
+        }
+    }
+
     func resetAllForTesting() {
         memMaxUnlockedLevel = JungleLevelSystem.minLevel
         memSelectedLevel = JungleLevelSystem.minLevel
@@ -388,6 +432,9 @@ final class JungleProgressStore {
         memBattleWinStreak = 0
         memActiveBoardTheme = .emeraldForest
         memUnlockedThemes = [.emeraldForest]
+        memBattleShieldSkills = 0
+        memBattleFrenzySkills = 0
+        memBattleFreezeSkills = 0
         defaults?.set(JungleLevelSystem.minLevel, forKey: Self.keyMaxUnlocked)
         defaults?.set(JungleLevelSystem.minLevel, forKey: Self.keySelectedLevel)
         defaults?.set(0, forKey: Self.keyClearedCount)
@@ -398,5 +445,8 @@ final class JungleProgressStore {
         defaults?.set(0, forKey: Self.keyWinStreak)
         defaults?.set(JungleBoardTheme.emeraldForest.rawValue, forKey: Self.keyActiveTheme)
         defaults?.set([JungleBoardTheme.emeraldForest.rawValue], forKey: Self.keyUnlockedThemes)
+        defaults?.set(0, forKey: Self.keyBattleShieldSkills)
+        defaults?.set(0, forKey: Self.keyBattleFrenzySkills)
+        defaults?.set(0, forKey: Self.keyBattleFreezeSkills)
     }
 }
