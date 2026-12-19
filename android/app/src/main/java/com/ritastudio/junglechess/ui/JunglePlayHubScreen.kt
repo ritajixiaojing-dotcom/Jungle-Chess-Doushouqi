@@ -93,6 +93,34 @@ private val JUNGLE_FIREFLIES = listOf(
     FireflySeed(0.76f, 0.75f, 2.4f, 0.9f, 2.1f, Color(0xFFFFF59D))
 )
 
+internal data class PlayHubVerticalLayout(val stageY: Int, val dockY: Int)
+
+internal fun computePlayHubVerticalLayout(
+    totalH: Int,
+    topBarH: Int,
+    stageH: Int,
+    dockH: Int
+): PlayHubVerticalLayout {
+    val safeTotalH = totalH.coerceAtLeast(0)
+    val safeTopBarH = topBarH.coerceAtLeast(0)
+    val safeStageH = stageH.coerceAtLeast(0)
+    val safeDockH = dockH.coerceAtLeast(0)
+
+    // 学习模式条框中心位于屏幕 4/5 (0.80) 处，同时保证不超出底部安全范围且在小屏/分屏下不发生空区间崩溃
+    val desiredDockY = (safeTotalH * 0.80f - safeDockH / 2f).toInt()
+    val maxDockY = (safeTotalH - safeDockH).coerceAtLeast(0)
+    val minDockY = (safeTopBarH + 12).coerceAtMost(maxDockY)
+    val dockY = desiredDockY.coerceIn(minDockY, maxDockY)
+
+    // 小狮子及其他动物舞台框中心浮动在屏幕 2/5 (0.40) 处，且与顶部/底部留足安全间距
+    val desiredStageY = (safeTotalH * 0.40f - safeStageH / 2f).toInt()
+    val minStageY = (safeTopBarH + 8).coerceAtMost(maxDockY)
+    val maxStageY = (dockY - safeStageH - 8).coerceAtLeast(minStageY)
+    val stageY = desiredStageY.coerceIn(minStageY, maxStageY)
+
+    return PlayHubVerticalLayout(stageY = stageY, dockY = dockY)
+}
+
 /**
  * 宏大灵动的动物世界单一主界面（AAA 级游戏大厅）：
  * - 左上角常驻「现有等级」段位徽章与进度
@@ -518,21 +546,17 @@ fun JunglePlayHubScreen(
             val totalW = constraints.maxWidth
             val totalH = constraints.maxHeight
 
-            // 学习模式条框中心位于屏幕 4/5 (0.80) 处，同时保证不超出底部安全范围
-            val desiredDockY = (totalH * 0.80f - dock.height / 2f).toInt()
-            val maxDockY = (totalH - dock.height).coerceAtLeast(0)
-            val dockY = desiredDockY.coerceIn(topBar.height + 12, maxDockY)
-
-            // 小狮子及其他动物舞台框中心浮动在屏幕 2/5 (0.40) 处，且与顶部/底部留足安全间距
-            val desiredStageY = (totalH * 0.40f - stage.height / 2f).toInt()
-            val minStageY = topBar.height + 8
-            val maxStageY = (dockY - stage.height - 8).coerceAtLeast(minStageY)
-            val stageY = desiredStageY.coerceIn(minStageY, maxStageY)
+            val vertical = computePlayHubVerticalLayout(
+                totalH = totalH,
+                topBarH = topBar.height,
+                stageH = stage.height,
+                dockH = dock.height
+            )
 
             layout(totalW, totalH) {
                 topBar.placeRelative(0, 0)
-                stage.placeRelative(0, stageY)
-                dock.placeRelative(0, dockY)
+                stage.placeRelative(0, vertical.stageY)
+                dock.placeRelative(0, vertical.dockY)
             }
         }
     }

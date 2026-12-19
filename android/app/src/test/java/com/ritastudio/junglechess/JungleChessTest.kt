@@ -5,6 +5,7 @@ import com.ritastudio.junglechess.localization.JungleLanguage
 import com.ritastudio.junglechess.localization.JungleLanguageManager
 import com.ritastudio.junglechess.localization.JungleLanguageRegion
 import com.ritastudio.junglechess.model.*
+import com.ritastudio.junglechess.ui.computePlayHubVerticalLayout
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -1602,5 +1603,29 @@ class JungleChessTest {
         assertTrue(engine.selectOrUnlockBoardTheme(JungleBoardTheme.EMERALD_FOREST))
         assertEquals(coinsBeforeUnlock - 30, engine.totalCoins)
         assertEquals(JungleBoardTheme.EMERALD_FOREST, engine.activeBoardTheme)
+    }
+
+    @Test
+    fun testPlayHubVerticalLayout_NoCoerceInCrashOnCompactScreens() {
+        // Normal phone screen keeps 2/5 stage and 4/5 dock positioning unchanged
+        val normal = computePlayHubVerticalLayout(totalH = 2400, topBarH = 140, stageH = 800, dockH = 200)
+        assertEquals(560, normal.stageY)
+        assertEquals(1820, normal.dockY)
+
+        // Extreme compact, split-screen, large-font, and zero-height cases must never throw IllegalArgumentException
+        val cases = listOf(
+            listOf(0, 0, 0, 0),
+            listOf(0, 200, 500, 180),
+            listOf(100, 180, 400, 160),
+            listOf(300, 200, 500, 180),
+            listOf(320, 160, 240, 160),
+            listOf(400, 250, 300, 200),
+            listOf(-10, -5, 100, 100)
+        )
+        for ((totalH, topBarH, stageH, dockH) in cases) {
+            val result = computePlayHubVerticalLayout(totalH, topBarH, stageH, dockH)
+            assertTrue("dockY must be >= 0 for $totalH/$topBarH/$stageH/$dockH", result.dockY >= 0)
+            assertTrue("stageY must be >= 0 for $totalH/$topBarH/$stageH/$dockH", result.stageY >= 0)
+        }
     }
 }
